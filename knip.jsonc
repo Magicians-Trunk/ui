@@ -1,0 +1,21 @@
+{
+  // A Nuxt layer: every app that extends it gets its components, composables and utils. Storybook
+  // shows each component's story.
+  "entry": ["app/{components,composables,utils}/**/*.{ts,vue}", "stories/*.stories.ts"],
+  "nuxt": { "config": ["nuxt.config.ts", ".playground/nuxt.config.ts"] },
+  "storybook": { "config": [".storybook/main.ts"], "entry": [".storybook/*.ts"] },
+  // The Vitest config loads Nuxt, whose modules write their log to stdout, in front of knip's
+  // report. So knip runs no config, and takes the tests and the setup file that it names.
+  "vitest": { "config": [], "entry": ["vitest.config.ts", "**/*.test.ts", "test/started.ts"] },
+  "ignoreDependencies": [
+    // `nuxt typecheck`, in the typecheck task of vite.config.ts, runs vue-tsc. knip doesn't read
+    // the task.
+    "vue-tsc",
+    // The icon collection that Nuxt Icon loads by name.
+    "@iconify-json/lucide",
+  ],
+  "rules": {
+    // In The Trunk, the catalog is the root's. A copy out writes each version in its place.
+    "catalogReferences": "off",
+  },
+}

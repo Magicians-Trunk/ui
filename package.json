@@ -1,0 +1,63 @@
+{
+  "name": "@magicians/ui",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Magicians-Trunk/ui.git"
+  },
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.13.1",
+  "type": "module",
+  "description": "Shared Nuxt layer for every Trunk dashboard: Nuxt UI, theme, base CSS and shared components.",
+  "main": "./nuxt.config.ts",
+  "scripts": {
+    "dev": "nuxt dev .playground --host localhost",
+    "format": "vp fmt",
+    "slop:check": "aislop ci",
+    "knip": "knip"
+  },
+  "dependencies": {
+    "@nuxt/ui": "4.13.1",
+    "tailwindcss": "4.3.5",
+    "@jsonforms/core": "3.9.0",
+    "@jsonforms/vue": "3.9.0",
+    "@unovis/ts": "1.8.1",
+    "@unovis/vue": "1.8.1",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "nuxt": "4.7.1",
+    "vue": "3.5.47",
+    "electron": "45.2.1"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "1.2.139",
+    "@magicians/config": "github:Magicians-Trunk/config#ee8ca6fcb524ce3511285983f9a6ca032ca69e28",
+    "@nuxt/schema": "4.7.1",
+    "@nuxt/test-utils": "4.4.0",
+    "@storybook-vue/nuxt": "11.0.0",
+    "@types/node": "24.19.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vue/test-utils": "2.6.0",
+    "aislop": "0.24.0",
+    "axe-core": "4.14.0",
+    "electron": "45.2.1",
+    "happy-dom": "21.0.4",
+    "knip": "6.53.0",
+    "nuxt": "4.7.1",
+    "storybook": "11.0.4",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3",
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2",
+    "vue": "3.5.47",
+    "vue-router": "5.6.1",
+    "vue-tsc": "3.4.1"
+  },
+  "peerDependenciesMeta": {
+    "electron": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@magicians/ui reference",
+  // Each module that an app imports by its path. The components are Vue files, which TypeDoc can't
+  // read, so each component's story gives its props.
+  "entryPoints": ["app/**/*.ts", "desktop/**/*.ts"],
+  "exclude": ["**/*.test.ts", "app/app.config.ts"],
+  // The .vue files that a module imports have their types only in vue-tsc, so TypeDoc skips the
+  // type check (see: tsconfig.typedoc.json).
+  "tsconfig": "tsconfig.typedoc.json",
+  "skipErrorChecking": true,
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "docs/reference/api",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  // Each kind but Property. TypeDoc lists each key of an object, such as a layout's or a menu
+  // item's, as a property, so a key needs no TSDoc of its own.
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Method",
+    "Accessor",
+    "TypeAlias"
+  ],
+  "treatValidationWarningsAsErrors": true
+}
