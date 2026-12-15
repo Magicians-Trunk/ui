@@ -9,6 +9,16 @@
   "packageManager": "pnpm@11.13.1",
   "type": "module",
   "description": "Shared Nuxt layer for every Trunk dashboard: Nuxt UI, theme, base CSS and shared components.",
+  "files": [
+    "app",
+    "desktop",
+    "!desktop/**/*.test.ts",
+    "nitro-dev-worker.ts",
+    "nuxt.config.ts",
+    "test/painted.ts",
+    "LICENSE",
+    "NOTICE"
+  ],
   "main": "./nuxt.config.ts",
   "scripts": {
     "dev": "nuxt dev .playground --host localhost",

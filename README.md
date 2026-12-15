@@ -2,8 +2,7 @@
 A Nuxt layer with The Magicians Trunk's shared look and components. It brings Nuxt UI, The Trunk's theme and base styles, and the components that The Trunk's dashboards and desktop apps share. GrimSpec uses it too.
 
 ## Install @magicians/ui
-The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/ui](https://github.com/Magicians-Trunk/ui).
-Two of its dependencies, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
+Two of the package's dependencies, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
 ```
 allowBuilds:
@@ -12,7 +11,7 @@ allowBuilds:
 ```
 Then install the package:
 ```
-pnpm add github:Magicians-Trunk/ui
+pnpm add @magicians/ui
 ```
 Your app also needs `nuxt` and `vue`. The parts for a desktop app also need `electron`.
 
