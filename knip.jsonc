@@ -8,9 +8,6 @@
   // report. So knip runs no config, and takes the tests and the setup file that it names.
   "vitest": { "config": [], "entry": ["vitest.config.ts", "**/*.test.ts", "test/started.ts"] },
   "ignoreDependencies": [
-    // `nuxt typecheck`, in the typecheck task of vite.config.ts, runs vue-tsc. knip doesn't read
-    // the task.
-    "vue-tsc",
     // The icon collection that Nuxt Icon loads by name.
     "@iconify-json/lucide",
   ],
