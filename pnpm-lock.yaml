@@ -752,7 +752,7 @@ packages:
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
   '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4':
-    resolution: {gitHosted: true, integrity: sha512-SoxCdt14diTSaIB+AMNvKt83stNp4X+ATBCHRNEBnXcwViQH78xiY6MhNqtm2rLX9wpCZ2+L0mK0tsbk6gJpBw==, tarball: https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4}
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4}
     version: 0.1.0
     peerDependencies:
       '@nuxt/test-utils': 4.4.0
