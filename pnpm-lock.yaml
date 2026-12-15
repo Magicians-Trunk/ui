@@ -62,8 +62,8 @@ importers:
         specifier: 1.2.139
         version: 1.2.139
       '@magicians/config':
-        specifier: github:Magicians-Trunk/config#ee8ca6fcb524ce3511285983f9a6ca032ca69e28
-        version: https://codeload.github.com/Magicians-Trunk/config/tar.gz/ee8ca6fcb524ce3511285983f9a6ca032ca69e28(d2a30ff02647d62dd827ce8b37bae5aa)
+        specifier: github:Magicians-Trunk/config#eb14745c4b297aab901f62e3605c5055fc6a69b4
+        version: https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4(d2a30ff02647d62dd827ce8b37bae5aa)
       '@nuxt/schema':
         specifier: 4.7.1
         version: 4.7.1
@@ -751,8 +751,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/ee8ca6fcb524ce3511285983f9a6ca032ca69e28':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/Magicians-Trunk/config/tar.gz/ee8ca6fcb524ce3511285983f9a6ca032ca69e28}
+  '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4':
+    resolution: {gitHosted: true, integrity: sha512-SoxCdt14diTSaIB+AMNvKt83stNp4X+ATBCHRNEBnXcwViQH78xiY6MhNqtm2rLX9wpCZ2+L0mK0tsbk6gJpBw==, tarball: https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4}
     version: 0.1.0
     peerDependencies:
       '@nuxt/test-utils': 4.4.0
@@ -7444,7 +7444,7 @@ snapshots:
   '@keyv/serialize@1.1.1':
     optional: true
 
-  '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/ee8ca6fcb524ce3511285983f9a6ca032ca69e28(d2a30ff02647d62dd827ce8b37bae5aa)':
+  '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/eb14745c4b297aab901f62e3605c5055fc6a69b4(d2a30ff02647d62dd827ce8b37bae5aa)':
     dependencies:
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       vite-plus: 1.10.0(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1)
