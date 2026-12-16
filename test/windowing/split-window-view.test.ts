@@ -12,7 +12,7 @@ let wideNow = true;
 vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, wideNow));
 
 /** A window of the made-up app's splits, as an app's component uses it. */
-async function windowOf(fold = true, start = first(), titleBar?: () => number) {
+async function windowOf(fold = true, start = first()) {
   const layout = ref<Layout>(start);
   let placed!: ReturnType<typeof useSplitWindow>;
   const page = await mountSuspended(
@@ -22,7 +22,6 @@ async function windowOf(fold = true, start = first(), titleBar?: () => number) {
           layout,
           keep: () => 'page',
           fold: () => fold,
-          titleBar,
         });
         return () => h('div');
       },
@@ -65,17 +64,6 @@ describe('useSplitWindow', () => {
       ['right', false, 'right', false, true],
     ]);
     expect(placed.edges.value).toHaveLength(2);
-    page.unmount();
-  });
-
-  it('gives the panels the room of a title bar that goes', async () => {
-    const titled = ref(true);
-    const { placed, page } = await windowOf(true, first(), () => (titled.value ? 2 : 0));
-    resize(2560, 900);
-    const { rem } = placed.fit();
-    expect(placed.box.value).toMatchObject({ y: 2 * rem, h: 900 - 2 * rem });
-    titled.value = false;
-    expect(placed.box.value).toMatchObject({ y: 0, h: 900 });
     page.unmount();
   });
 
