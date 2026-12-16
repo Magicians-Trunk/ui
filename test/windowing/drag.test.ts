@@ -257,7 +257,7 @@ describe('a frame that lets a panel land on less than everywhere', () => {
     // Seven panels have no room at 1000 pixels: the frame folds two, the last unless the person keeps one.
     const start = columns(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     const ids = start.root.type === 'split' ? start.root.children.map(({ id }) => id) : [];
-    const edgeMoved = (room?: Room) => {
+    const edgeMoved = (room?: Room, delta = 30) => {
       const { drag, fake, layout } = host(start);
       if (room) {
         fake.fit = () => ({ room });
@@ -267,13 +267,17 @@ describe('a frame that lets a panel land on less than everywhere', () => {
       // Let go off the window: nothing moves.
       drag.end(-5, -5);
       drag.resizeStart(start.root.id, 3);
-      drag.resizeMove(30);
+      drag.resizeMove(delta);
       return sizes(layout());
     };
     // The edge between the fourth and fifth moves while the last two fold.
     expect(edgeMoved()).not.toEqual(sizes(start));
-    // Keeping the last folds the fifth, and the edge beside it stays where it is.
-    expect(edgeMoved({ keep: ids[6] })).toEqual(sizes(start));
+    // Keeping the last folds the fifth and sixth. The edge beside them gives the fourth room from
+    // the last, the nearest open one past them, and the folded ones keep their weight.
+    const keep = { keep: ids[6] };
+    const [still, moved] = [edgeMoved(keep, 0), edgeMoved(keep)];
+    const changed = moved.map((size, i) => Math.sign(Math.round((size - still[i]!) * 1e6)));
+    expect(changed).toEqual([0, 0, 0, 1, 0, 0, -1]);
   });
 
   it('resizes by the rem the frame draws at, so a group stops at its least in rem', () => {

@@ -180,7 +180,8 @@ function hitAt(
 }
 
 /**
- * Moves the edge between a split's children `index` and `index + 1`. `delta` is the whole
+ * Moves the edge between a split's children `index` and `index + 1`. It gives room from the nearest
+ * open child on one side to the nearest on the other, past any folded ones. `delta` is the whole
  * distance from where the drag started, in pixels, against the state from then, so it cannot
  * drift. Neither side goes below the least that the layout draws it at (`leastOf`). The split's
  * weights become what it shows. A child that folded for want of room keeps its weight, to open at
@@ -199,15 +200,16 @@ export function resizeEdge(
   if (node?.type !== 'split') {
     return state;
   }
-  const a = node.children[index];
-  const b = node.children[index + 1];
   const { nodes, strips } = computeRects(next, box, fit);
   const folded = new Set(strips.map(({ id }) => id));
-  const drawn = (child: LayoutNode | undefined): child is LayoutNode =>
-    child !== undefined && !folded.has(child.id) && nodes[child.id] !== undefined;
-  if (!drawn(a) || !drawn(b)) {
+  const drawn = (child: LayoutNode) => !folded.has(child.id) && nodes[child.id] !== undefined;
+  const open = node.children.flatMap((child, i) => (drawn(child) ? [i] : []));
+  const before = open.findLast((i) => i <= index);
+  const after = open.find((i) => i > index);
+  if (before === undefined || after === undefined) {
     return state;
   }
+  const [a, b] = [must(node.children[before]), must(node.children[after])];
   const length = (child: LayoutNode) => {
     const rect = must(nodes[child.id]);
     return node.dir === 'row' ? rect.w : rect.h;
@@ -224,15 +226,14 @@ export function resizeEdge(
     const size = node.sizes[i];
     return size !== undefined && Number.isFinite(size) && size > 0 ? size : 1;
   };
-  const open = node.children.flatMap((child, i) => (drawn(child) ? [i] : []));
   const shown = open.reduce((sum, i) => sum + length(must(node.children[i])), 0);
   const unit = open.reduce((sum, i) => sum + weightOf(i), 0) / shown;
   node.sizes = node.children.map((_, i) => weightOf(i));
   for (const i of open) {
     node.sizes[i] = length(must(node.children[i])) * unit;
   }
-  node.sizes[index] = (sizeA + moved) * unit;
-  node.sizes[index + 1] = (sizeB - moved) * unit;
+  node.sizes[before] = (sizeA + moved) * unit;
+  node.sizes[after] = (sizeB - moved) * unit;
   return next;
 }
 

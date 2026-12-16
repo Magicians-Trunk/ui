@@ -250,7 +250,8 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
         splitId: node.id,
         index: i,
         dir: node.dir,
-        enabled: k !== -1 && shown.includes(i + 1),
+        // It gives room from one open part to another, past any folded ones between them.
+        enabled: shown.some((each) => each <= i) && shown.some((each) => each > i),
         share: total > 0 ? Math.round((100 * (at - start)) / total) : 0,
         rect: row ? { ...rect, x: at, w: width } : { ...rect, y: at, h: width },
       });

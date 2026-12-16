@@ -616,6 +616,20 @@ describe('resizeEdge()', () => {
     expect(nodes(resizeEdge(state, split(state).id, 0, -5000, box))[left]?.w).toBe(metrics.least);
   });
 
+  it('gives room between the open parts on either side of a folded one, from each of its edges', () => {
+    const three = movePanel(beside(), 'c', { kind: 'edge', side: 'right' });
+    const [one, middle, last] = [0, 1, 2].map((index) => child(three, index).id);
+    const state = collapse(three, middle!);
+    expect(rectsOf(state).gutters.map(({ enabled }) => enabled)).toEqual([true, true]);
+    const before = nodes(state);
+    for (const edge of [0, 1]) {
+      const moved = nodes(resizeEdge(state, split(state).id, edge, 60, box));
+      expect(moved[one!]!.w).toBe(before[one!]!.w + 60);
+      expect(moved[middle!]!.w).toBe(metrics.row);
+      expect(moved[last!]!.w).toBe(before[last!]!.w - 60);
+    }
+  });
+
   it('works down a column', () => {
     const start = base();
     const state = movePanel(start, 'b', { kind: 'split', groupId: start.root.id, side: 'bottom' });
