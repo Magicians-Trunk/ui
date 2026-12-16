@@ -1,5 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, ref, toRaw } from 'vue';
-import type { Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, toValue, watch } from 'vue';
+import type { MaybeRefOrGetter, Ref } from 'vue';
 import { activate, find, groupsOf, must } from '../windowing/layout.ts';
 import { collapse, restore } from '../windowing/layout-fold.ts';
 import { evenSizes } from '../windowing/layout-commands.ts';
@@ -56,8 +56,11 @@ export interface SplitWindowOptions {
   fold: () => boolean;
   /** The height, in rem, that a group's fixed rows under its tab bar need. */
   rows?: (group: Group) => number;
-  /** The height, in rem, of the window's own title bar over the panels. With nothing said, none. */
-  titleBar?: number;
+  /**
+   * The height, in rem, of the window's own title bar over the panels. With nothing said, none. A
+   * getter's height can change, and the panels take the room that it leaves.
+   */
+  titleBar?: MaybeRefOrGetter<number>;
 }
 
 /**
@@ -184,12 +187,12 @@ const UNMEASURED = { w: 1024, h: 768 };
  * groups hold, and where the layout lives, are the app's.
  */
 export function useSplitWindow({ layout, keep, fold, rows, titleBar = 0 }: SplitWindowOptions) {
-  const top = titleBar * BASE_REM;
+  const top = toValue(titleBar) * BASE_REM;
   const box = ref({ x: 0, y: top, w: UNMEASURED.w, h: UNMEASURED.h - top });
   const remPx = ref(BASE_REM);
   const measured = () => {
     remPx.value = remIn(document);
-    box.value = windowBox(titleBar * remPx.value);
+    box.value = windowBox(toValue(titleBar) * remPx.value);
   };
   const fit = (): WindowFit => ({
     box: box.value,
@@ -217,6 +220,7 @@ export function useSplitWindow({ layout, keep, fold, rows, titleBar = 0 }: Split
   }
   onMounted(() => {
     resized();
+    watch(() => toValue(titleBar), measured, { flush: 'sync' });
     globalThis.addEventListener('resize', resized);
   });
   onBeforeUnmount(() => globalThis.removeEventListener('resize', resized));
