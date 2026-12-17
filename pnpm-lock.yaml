@@ -71,8 +71,8 @@ importers:
         specifier: 4.4.0
         version: 4.4.0(@nuxt/schema@4.7.1)(@oxc-project/types@0.162.0)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.47)(vue@3.5.47(typescript@6.0.3)))(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(h3@1.15.11)(happy-dom@21.0.4)(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(67640e53797a7493f58714c5330d1bbc))(oxc-parser@0.161.0)(playwright-core@1.64.1)(rolldown@1.3.4)(rollup@4.70.2)(vitest@5.1.2)(vue@3.5.47(typescript@6.0.3))
       '@storybook-vue/nuxt':
-        specifier: 11.0.0
-        version: 11.0.0(@nuxt/schema@4.7.1)(@nuxt/vite-builder@4.7.1(2afcd3baf9c7f0d993b068a0f24ab09f))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(@vue/compiler-sfc@3.5.47)(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(nuxt@4.7.1(67640e53797a7493f58714c5330d1bbc))(rolldown@1.3.4)(rollup@4.70.2)(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+        specifier: 11.0.1
+        version: 11.0.1(@nuxt/schema@4.7.1)(@nuxt/vite-builder@4.7.1(2afcd3baf9c7f0d993b068a0f24ab09f))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(@vue/compiler-sfc@3.5.47)(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(nuxt@4.7.1(67640e53797a7493f58714c5330d1bbc))(rolldown@1.3.4)(rollup@4.70.2)(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
@@ -91,9 +91,6 @@ importers:
       electron:
         specifier: 45.2.1
         version: 45.2.1
-      h3:
-        specifier: 1.15.11
-        version: 1.15.11
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4
@@ -2211,8 +2208,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@storybook-vue/nuxt@11.0.0':
-    resolution: {integrity: sha512-dPwGTFrlGqfpI3vtwlngd6pooY/KMkxrDGoibpkqJP+9fC4t3n/fK2ttuWy9s++f/fs6horZcfn6bRnNwV/J0Q==}
+  '@storybook-vue/nuxt@11.0.1':
+    resolution: {integrity: sha512-wm5KbZCOxpVGCHf09EXumfm6bBGKh1gdPAQjxr9Zq6ad2XnCmiFATIQ2cmpIKM/CSw3lgV7Ts2xDeIdpLJaP/g==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@nuxt/schema': ^4.0.0 || ^5.0.0
@@ -8937,7 +8934,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@storybook-vue/nuxt@11.0.0(@nuxt/schema@4.7.1)(@nuxt/vite-builder@4.7.1(2afcd3baf9c7f0d993b068a0f24ab09f))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(@vue/compiler-sfc@3.5.47)(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(nuxt@4.7.1(67640e53797a7493f58714c5330d1bbc))(rolldown@1.3.4)(rollup@4.70.2)(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
+  '@storybook-vue/nuxt@11.0.1(@nuxt/schema@4.7.1)(@nuxt/vite-builder@4.7.1(2afcd3baf9c7f0d993b068a0f24ab09f))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(@vue/compiler-sfc@3.5.47)(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(nuxt@4.7.1(67640e53797a7493f58714c5330d1bbc))(rolldown@1.3.4)(rollup@4.70.2)(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.3.4)(unplugin@3.7.0(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@24.19.1)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2))
       '@nuxt/schema': 4.7.1
