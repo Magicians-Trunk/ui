@@ -2,9 +2,9 @@ import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { flushPromises } from '@vue/test-utils';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/jsonforms/MagiciansJsonForms.vue';
-import type { WizardQuery } from '../app/jsonforms/ask-when.ts';
-import { labelFromOf } from '../app/jsonforms/label-from.ts';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
+import type { WizardQuery } from './ask-when.ts';
+import { labelFromOf } from './label-from.ts';
 
 const plum = '00000000-0000-4000-8000-000000000001';
 const fig = '00000000-0000-4000-8000-000000000002';

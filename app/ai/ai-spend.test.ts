@@ -1,54 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansPageHeader from '../app/shell/MagiciansPageHeader.vue';
-import MagiciansStatusBadge from '../app/launcher/MagiciansStatusBadge.vue';
-import MagiciansAiSpendDays from '../app/ai/MagiciansAiSpendDays.vue';
-import MagiciansAiSpendPanel from '../app/ai/MagiciansAiSpendPanel.vue';
-
-describe('MagiciansPageHeader', () => {
-  it('renders title, optional description and slots', async () => {
-    const header = await mountSuspended(MagiciansPageHeader, {
-      props: { title: 'Registry', description: 'All services' },
-      slots: { meta: () => 'meta-slot', actions: () => 'action-slot' },
-    });
-    expect(header.find('h2').text()).toBe('Registry');
-    expect(header.text()).toContain('All services');
-    expect(header.text()).toContain('meta-slot');
-    expect(header.text()).toContain('action-slot');
-  });
-
-  it('omits the description and the actions when not given', async () => {
-    const header = await mountSuspended(MagiciansPageHeader, { props: { title: 'Bare' } });
-    expect(header.find('p').exists()).toBe(false);
-    expect(header.findAll('header > div')).toHaveLength(1);
-  });
-});
-
-describe('MagiciansStatusBadge', () => {
-  it.each([
-    ['running', 'Running', 'text-success'],
-    ['starting', 'Starting up', 'text-info'],
-    ['stopped', 'Stopped', 'text-default'],
-    ['broken', 'Broken', 'text-error'],
-    ['error', 'Not answering', 'text-error'],
-    ['done', 'Done', 'text-success'],
-    ['in_progress', 'In progress', 'text-info'],
-    ['planned', 'Planned', 'text-default'],
-    ['something-new', 'something-new', 'text-warning'],
-  ])('says %s as %s, coloured %s', async (state, label, textClass) => {
-    const badge = await mountSuspended(MagiciansStatusBadge, { props: { state } });
-    expect(badge.text()).toBe(label);
-    expect(badge.html()).toContain(textClass);
-  });
-
-  it('says its label in place of the state, coloured by the state', async () => {
-    const badge = await mountSuspended(MagiciansStatusBadge, {
-      props: { state: 'running', label: 'Running' },
-    });
-    expect(badge.text()).toBe('Running');
-    expect(badge.html()).toContain('text-success');
-  });
-});
+import MagiciansAiSpendDays from './MagiciansAiSpendDays.vue';
+import MagiciansAiSpendPanel from './MagiciansAiSpendPanel.vue';
 
 describe('MagiciansAiSpendPanel', () => {
   it('shows the total, each group and each key against its budget', async () => {

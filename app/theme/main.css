@@ -5,10 +5,9 @@
 @import './reading.css';
 
 /* Let Tailwind see the classes of the layer's components, the tooltip's frame and the shared
-   looks, when another app uses the layer. The tests and stories stay out of an app's styles. */
+   looks, when another app uses the layer, and of the stories in Storybook. The tests stay out. */
 @source "..";
 @source not "../**/*.test.ts";
-@source not "../**/*.stories.ts";
 
 @layer theme {
   :root {
