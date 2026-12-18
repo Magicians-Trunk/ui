@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "1.2.139",
-    "@magicians/config": "github:Magicians-Trunk/config#53387be8d0e6d69a12b04f4b1f989b1843a95b24",
+    "@magicians/config": "0.1.0",
     "@nuxt/schema": "4.7.1",
     "@nuxt/test-utils": "4.4.0",
     "@storybook-vue/nuxt": "11.0.1",
