@@ -4,7 +4,7 @@
   // Each module that an app imports by its path. The components are Vue files, which TypeDoc can't
   // read, so each component's story gives its props.
   "entryPoints": ["app/**/*.ts", "desktop/**/*.ts"],
-  "exclude": ["**/*.test.ts", "app/app.config.ts"],
+  "exclude": ["**/*.test.ts", "**/*.stories.ts", "app/app.config.ts"],
   // The .vue files that a module imports have their types only in vue-tsc, so TypeDoc skips the
   // type check (see: tsconfig.typedoc.json).
   "tsconfig": "tsconfig.typedoc.json",

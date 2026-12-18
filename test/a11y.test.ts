@@ -4,15 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Component } from 'vue';
 import { UApp } from '#components';
-import MagiciansAiSpendPanel from '../app/components/MagiciansAiSpendPanel.vue';
-import MagiciansAiToggle from '../app/components/MagiciansAiToggle.vue';
-import MagiciansCatalogCard from '../app/components/MagiciansCatalogCard.vue';
-import MagiciansDashboardShell from '../app/components/MagiciansDashboardShell.vue';
-import MagiciansPageHeader from '../app/components/MagiciansPageHeader.vue';
-import MagiciansReasonButton from '../app/components/MagiciansReasonButton.vue';
-import MagiciansServiceList from '../app/components/MagiciansServiceList.vue';
-import MagiciansTodoPanel from '../app/components/MagiciansTodoPanel.vue';
-import MagiciansWidgetCard from '../app/components/MagiciansWidgetCard.vue';
+import MagiciansAiSpendPanel from '../app/ai/MagiciansAiSpendPanel.vue';
+import MagiciansAiToggle from '../app/ai/MagiciansAiToggle.vue';
+import MagiciansCatalogCard from '../app/launcher/MagiciansCatalogCard.vue';
+import MagiciansDashboardShell from '../app/shell/MagiciansDashboardShell.vue';
+import MagiciansPageHeader from '../app/shell/MagiciansPageHeader.vue';
+import MagiciansReasonButton from '../app/tooltip/MagiciansReasonButton.vue';
+import MagiciansServiceList from '../app/launcher/MagiciansServiceList.vue';
+import MagiciansTodoPanel from '../app/launcher/MagiciansTodoPanel.vue';
+import MagiciansWidgetCard from '../app/launcher/MagiciansWidgetCard.vue';
 
 /**
  * axe's rules that read the DOM alone: every button and link has a name, nothing interactive sits

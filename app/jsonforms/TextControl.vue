@@ -7,7 +7,9 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { slug, useRootData } from './folder-browser.ts';
 import { textLengthOf } from './text-length.ts';
-import { textCountsKey } from '../utils/text-counts.ts';
+import { textCountsKey } from './text-counts.ts';
+import { UTextarea, UInput } from '#components';
+import { computed, inject, ref, watch } from 'vue';
 
 /** The characters between a count and its limit: ` / `. */
 const separatorCharacters = 3;

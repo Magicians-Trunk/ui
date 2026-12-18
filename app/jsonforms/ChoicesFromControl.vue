@@ -7,6 +7,8 @@ import { useRootData } from './folder-browser.ts';
 import { choicesFromOf, choicesOf, inputFrom, noChoices } from './from-query.ts';
 import type { Choice } from './from-query.ts';
 import { useFact } from './read-only.ts';
+import { USkeleton } from '#components';
+import { computed, inject, provide, ref, watch } from 'vue';
 
 /**
  * A field whose `choicesFrom` query lists what it can take, such as a PROJECT's SERVICEs. Once

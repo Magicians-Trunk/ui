@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { MagiciansApp } from '#components';
+import MagiciansApp from '../app/shell/MagiciansApp.vue';
 import { defineComponent, h } from 'vue';
 import type { Component } from 'vue';
 

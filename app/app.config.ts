@@ -1,5 +1,6 @@
+import { defineAppConfig } from '#imports';
 import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './tooltip/frame.ts';
-import { DISABLED_LOOK } from './utils/disabled-look.ts';
+import { DISABLED_LOOK } from './theme/disabled-look.ts';
 
 /**
  * A focused control's outline, by its colour: the full colour, 2px wide and 2px off its edge. The

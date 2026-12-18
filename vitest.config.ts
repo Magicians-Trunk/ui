@@ -17,7 +17,7 @@ export default createVitestConfig({
       await nuxtTestProject({
         test: {
           name: 'nuxt',
-          include: ['test/**/*.test.ts'],
+          include: ['app/**/*.test.ts', 'test/**/*.test.ts'],
           setupFiles: [...testSetup, 'test/started.ts'],
           environment: 'nuxt',
           environmentOptions: {
@@ -30,6 +30,7 @@ export default createVitestConfig({
       include: ['app/**/*.{ts,vue}', 'desktop/**/*.ts', 'nitro-dev-worker.ts'],
       exclude: [
         '**/*.test.ts',
+        '**/*.stories.ts',
         // Theme config only.
         'app/app.config.ts',
       ],

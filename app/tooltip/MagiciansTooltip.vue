@@ -1,0 +1,45 @@
+<script setup lang="ts">
+/**
+ * The page's one tooltip. A control says what it does, or why it cannot, in its `title`. This
+ * shows that text when the pointer rests on the control or the keyboard reaches it. The page draws
+ * it, so it grows with the zoom and the text size, as the system's own tooltip does not. The
+ * pointer's tooltip sits where the pointer was as it showed, below the cursor, as the system's help
+ * tags do. The keyboard's sits beside its control, and a menu item's beside the menu. The pointer
+ * can cross onto it and rest there, and it stays.
+ * Mount one per page. An app with tooltip groups gives them. An area with the
+ * `data-tooltip-group` mark then shows its tooltips as its group says. With none, every tooltip
+ * shows. An app that replaces its groups as a whole gives a getter of them. The tooltip then reads
+ * them as they are as the pointer rests, before the page draws again.
+ */
+import { computed, toValue } from 'vue';
+import type { MaybeRefOrGetter } from 'vue';
+import { besideWhat } from './place.ts';
+import { useTooltip } from './useTooltip.ts';
+import type { TooltipGroups } from './useTooltip.ts';
+import MagiciansTooltipBubble from './MagiciansTooltipBubble.vue';
+
+/** `textSize` is the size of the text the tooltip sits beside, as a CSS length. */
+const props = withDefaults(
+  defineProps<{ textSize?: string; groups?: MaybeRefOrGetter<TooltipGroups> }>(),
+  { textSize: '1rem', groups: () => ({}) },
+);
+const { id, open, target, said, pointer } = useTooltip(() => toValue(props.groups));
+
+/** What the tooltip sits beside as it shows: the pointer, its row of a menu, or its control. */
+const beside = computed(() => (open.value ? besideWhat(target.value!, pointer.value) : undefined));
+</script>
+
+<template>
+  <Teleport to="body">
+    <MagiciansTooltipBubble
+      v-if="beside"
+      :id="id"
+      :text="said.text"
+      :lead="said.lead"
+      :rect="beside.rect"
+      :by="beside.by"
+      :text-size="textSize"
+      holds
+    />
+  </Teleport>
+</template>

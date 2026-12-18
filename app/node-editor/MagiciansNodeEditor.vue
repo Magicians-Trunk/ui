@@ -25,7 +25,7 @@ import { ConnectionMode, Panel, VueFlow, useVueFlow } from '@vue-flow/core';
 import type { Connection, Dimensions, NodeDragEvent, ViewportTransform } from '@vue-flow/core';
 import { MiniMap } from '@vue-flow/minimap';
 import { computed, nextTick, provide, shallowRef, useId, useTemplateRef, watch } from 'vue';
-import { onMac } from '../utils/on-mac.ts';
+import { onMac } from '../platform/on-mac.ts';
 import { editorContextKey } from './editor-context.ts';
 import { useExpandInPlace } from './expand.ts';
 import { useFormFocus } from './form-focus.ts';

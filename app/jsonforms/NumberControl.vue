@@ -7,6 +7,10 @@ import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { useLocale } from '@nuxt/ui/composables';
 import { useLockedReason } from './locked.ts';
 import { describedBy, useNativeControls } from './native.ts';
+import MagiciansNativeNumber from '../native-controls/MagiciansNativeNumber.vue';
+import { UInputNumber, UButton } from '#components';
+import { computed } from 'vue';
+import { useAppConfig } from '#imports';
 
 /** The step of a number field that is not an integer: a hundredth. */
 const decimalStep = 0.01;

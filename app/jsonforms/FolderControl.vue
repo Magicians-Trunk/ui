@@ -2,16 +2,17 @@
 import ControlField from './ControlField.vue';
 import FactLine from './FactLine.vue';
 import { useFact } from './read-only.ts';
-import MagiciansFolderPicker from '../components/MagiciansFolderPicker.vue';
+import MagiciansFolderPicker from '../folder-picker/MagiciansFolderPicker.vue';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
-import type { FolderPick } from '../types/folders.ts';
+import type { FolderPick } from '../folder-picker/folders.ts';
 import {
   folderBrowserKey,
   nativeFolderDialog,
   noFolderBrowser,
   useRootData,
 } from './folder-browser.ts';
+import { computed, inject } from 'vue';
 
 /**
  * A folder field (`options.format: folder`), which the person picks with MagiciansFolderPicker and

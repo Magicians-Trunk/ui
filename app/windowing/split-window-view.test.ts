@@ -1,0 +1,181 @@
+import { mediaQueryList } from '@magicians/config/vitest/media-query';
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, ref, toRaw } from 'vue';
+import { useSplitWindow } from './useSplitWindow.ts';
+import { find } from './layout.ts';
+import { groupOf } from './split-window.ts';
+import type { Layout } from './layout.ts';
+import { first, group, split } from '../../test/split-app.ts';
+
+let wideNow = true;
+vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, wideNow));
+
+/** A window of the made-up app's splits, as an app's component uses it. */
+async function windowOf(fold = true, start = first()) {
+  const layout = ref<Layout>(start);
+  let placed!: ReturnType<typeof useSplitWindow>;
+  const page = await mountSuspended(
+    defineComponent({
+      setup() {
+        placed = useSplitWindow({
+          layout,
+          keep: () => 'page',
+          fold: () => fold,
+        });
+        return () => h('div');
+      },
+    }),
+  );
+  return { layout, placed, page };
+}
+function resize(width: number, height: number) {
+  vi.stubGlobal('innerWidth', width);
+  vi.stubGlobal('innerHeight', height);
+  globalThis.dispatchEvent(new Event('resize'));
+}
+const collapsedOf = (layout: Layout, id: string) => find(layout, id)!.node.collapsed;
+
+afterEach(() => {
+  wideNow = true;
+  document.body.replaceChildren();
+});
+
+describe('useSplitWindow', () => {
+  it("draws each group where the layout puts it, in the whole window, at the page's rem", async () => {
+    const { placed, page } = await windowOf();
+    resize(2560, 900);
+    expect(placed.box.value).toEqual({ x: 0, y: 0, w: 2560, h: 900 });
+    expect(placed.wide.value).toBe(true);
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(placed.fit()).toMatchObject({ rem, keep: 'page', fold: true });
+    expect(placed.room.value).toEqual({ keep: 'page', fold: true });
+    expect(
+      placed.groups.value.map(({ group: { id }, keep, side, folded, upright }) => [
+        id,
+        keep,
+        side,
+        folded,
+        upright,
+      ]),
+    ).toEqual([
+      ['left', false, 'left', false, true],
+      ['page', true, undefined, false, true],
+      ['right', false, 'right', false, true],
+    ]);
+    expect(placed.edges.value).toHaveLength(2);
+    page.unmount();
+  });
+
+  it('gives a narrow window to the kept group, and each other group a strip on its nearest edge', async () => {
+    wideNow = false;
+    const stacked = {
+      ...first(),
+      root: split('all', 'column', [
+        split('row', 'row', [
+          group('left', ['tree']),
+          group('page', ['page']),
+          group('right', ['a']),
+        ]),
+        group('under', ['b']),
+      ]),
+    };
+    const { placed, page } = await windowOf(true, stacked);
+    resize(800, 600);
+    expect(placed.wide.value).toBe(false);
+    const byId = Object.fromEntries(placed.groups.value.map((each) => [each.group.id, each]));
+    expect(byId.page!.rect).toEqual({ x: 36, y: 0, w: 728, h: 564 });
+    expect(byId.left).toMatchObject({ side: 'left', upright: true, rect: { x: 0, w: 36, h: 600 } });
+    expect(byId.right).toMatchObject({ side: 'right', rect: { x: 764, w: 36 } });
+    expect(byId.under).toMatchObject({
+      side: 'bottom',
+      upright: false,
+      rect: { x: 36, y: 564, w: 728, h: 36 },
+    });
+    page.unmount();
+  });
+
+  it('moves an edge from where the drag started, folds and shows a group, and slides one over a narrow window', async () => {
+    const { layout, placed, page } = await windowOf();
+    resize(1280, 800);
+    const before = placed.groups.value[0]!.rect.w;
+    const edge = placed.edges.value[0];
+    placed.edge.start(edge!.splitId, edge!.index);
+    placed.edge.move(20);
+    placed.edge.move(40);
+    placed.edge.end();
+    expect(placed.groups.value[0]!.rect.w).toBe(before + 40);
+    // Enter on the sash folds the group it names, and again brings it back; a double-click evens.
+    placed.edge.fold('left');
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    placed.edge.fold('left');
+    expect(collapsedOf(layout.value, 'left')).toBe(false);
+    placed.edge.even(edge!.splitId);
+    expect(layout.value.root).toMatchObject({ sizes: [1, 1, 1] });
+    const tree = placed.foldedOf(() => 'tree');
+    tree.value = true;
+    expect(tree.value).toBe(true);
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    tree.value = false;
+    expect(tree.value).toBe(false);
+    // A panel in no group folds nothing.
+    const gone = placed.foldedOf(() => 'nowhere');
+    gone.value = true;
+    expect(gone.value).toBe(false);
+    // Narrow, a group slides over the page, and goes back as the window widens.
+    wideNow = false;
+    resize(800, 600);
+    placed.showPlaced('b');
+    expect(placed.over.value).toBe('right');
+    expect(placed.overOf(() => 'b').value).toBe(true);
+    placed.overOf(() => 'tree').value = false;
+    expect(placed.over.value).toBe('right');
+    placed.overOf(() => 'b').value = false;
+    expect(placed.over.value).toBeUndefined();
+    placed.overOf(() => 'tree').value = true;
+    expect(placed.over.value).toBe('left');
+    placed.overOf(() => 'nowhere').value = true;
+    expect(placed.overOf(() => 'nowhere').value).toBe(false);
+    placed.showPlaced('page');
+    expect(placed.over.value).toBe('left');
+    wideNow = true;
+    resize(1280, 800);
+    expect(placed.over.value).toBeUndefined();
+    placed.showPlaced('a');
+    expect(groupOf(toRaw(layout.value), 'a')?.active).toBe('a');
+    expect(placed.over.value).toBeUndefined();
+    page.unmount();
+  });
+
+  it("folds each group of a folded split, with its share of the split's strip, upright as it stands", async () => {
+    const start = {
+      ...first(),
+      root: split('all', 'row', [
+        group('page', ['page']),
+        { ...split('side', 'column', [group('top', ['t']), group('low', ['l'])]), collapsed: true },
+      ]),
+    };
+    const { placed, page } = await windowOf(true, start);
+    resize(2560, 900);
+    const strip = placed.rects.value.strips.find(({ id }) => id === 'side')!.rect;
+    expect(
+      placed.groups.value.map(({ group: { id }, folded, upright, rect }) => [
+        id,
+        folded,
+        upright,
+        rect,
+      ]),
+    ).toEqual([
+      ['page', false, true, placed.rects.value.nodes.page],
+      ['top', true, true, { ...strip, h: 450 }],
+      ['low', true, true, { ...strip, y: 450, h: 450 }],
+    ]);
+    page.unmount();
+  });
+
+  it('folds nothing by itself when the app says not to', async () => {
+    const { placed, page } = await windowOf(false);
+    expect(placed.room.value.fold).toBe(false);
+    page.unmount();
+  });
+});

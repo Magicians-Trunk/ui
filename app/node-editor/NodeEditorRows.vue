@@ -6,7 +6,7 @@
  */
 import { UIcon } from '#components';
 import { computed, inject, shallowRef } from 'vue';
-import { DISABLED_LOOK } from '../utils/disabled-look.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
 import { rowsMoved } from './network.ts';
 import type { NodeRow } from './types.ts';

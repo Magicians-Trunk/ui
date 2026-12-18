@@ -5,6 +5,9 @@ import type { EnumOption } from '@jsonforms/core';
 import { useLockedReason } from './locked.ts';
 import { describedBy, useNativeControls } from './native.ts';
 import type { ShownOnlyOption } from './shown-only.ts';
+import MagiciansNativeSelect from '../native-controls/MagiciansNativeSelect.vue';
+import { USelect } from '#components';
+import { computed, onMounted } from 'vue';
 
 /**
  * The select both enum controls render: plain `enum` and labelled `oneOf` constants. A read-only

@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
-import { onMac } from '../utils/on-mac.ts';
+import { onMac } from '../platform/on-mac.ts';
 import type { EditorContext } from './editor-context.ts';
 import { KEY_STEP } from './network.ts';
 import type { EditorNode, NodeKind } from './types.ts';
