@@ -28,20 +28,20 @@
   },
   "dependencies": {
     "@magicians/filesystem": "github:Magicians-Trunk/filesystem#a73052f64d95fcd8809187f3d1d6016ffb209b54",
-    "@nuxt/ui": "4.13.1",
-    "tailwindcss": "4.3.5",
-    "@jsonforms/core": "3.9.0",
-    "@jsonforms/vue": "3.9.0",
-    "@unovis/ts": "1.8.1",
-    "@unovis/vue": "1.8.1",
-    "@vue-flow/core": "1.48.2",
-    "@vue-flow/minimap": "1.5.4",
-    "zod": "4.6.7"
+    "@nuxt/ui": "^4.13.1",
+    "tailwindcss": "^4.3.5",
+    "@jsonforms/core": "^3.9.0",
+    "@jsonforms/vue": "^3.9.0",
+    "@unovis/ts": "^1.8.1",
+    "@unovis/vue": "^1.8.1",
+    "@vue-flow/core": "^1.48.2",
+    "@vue-flow/minimap": "^1.5.4",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "nuxt": "4.7.1",
-    "vue": "3.5.47",
-    "electron": "45.2.1"
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "electron": "^45.2.1"
   },
   "devDependencies": {
     "@iconify-json/lucide": "1.2.139",
