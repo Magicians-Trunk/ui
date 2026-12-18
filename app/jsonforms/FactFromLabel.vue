@@ -5,6 +5,8 @@ import FactLine from './FactLine.vue';
 import { checksKey, noWizardQuery, wizardQueryKey } from './ask-when.ts';
 import { useRootData } from './folder-browser.ts';
 import { factFromOf, factOf, FILL_IN_FIRST, inputFrom, NO_FACT } from './from-query.ts';
+import { USkeleton } from '#components';
+import { inject, onUnmounted, reactive, ref, watch } from 'vue';
 
 /**
  * A Label whose `factFrom` query gives a fact of the form, such as the version that a delete

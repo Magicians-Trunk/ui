@@ -1,5 +1,5 @@
 import { createAjv } from '@jsonforms/core';
-import type { TextCount } from '../utils/text-counts.ts';
+import type { TextCount } from './text-counts.ts';
 
 /**
  * The JSON Schema keyword for a text's length as its SERVICE counts it, in place of `maxLength`,

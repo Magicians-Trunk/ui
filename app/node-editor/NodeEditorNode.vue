@@ -13,7 +13,7 @@
  */
 import type { Dimensions } from '@vue-flow/core';
 import { computed, inject, onBeforeUnmount, onMounted, useSlots, useTemplateRef, watch } from 'vue';
-import { DISABLED_LOOK } from '../utils/disabled-look.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
 import { NODE_FRAME, nodeBorder } from './network.ts';
 import { useNodeChoice } from './node-choice.ts';

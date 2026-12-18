@@ -9,7 +9,7 @@
  */
 import { Handle, Position } from '@vue-flow/core';
 import { computed, inject } from 'vue';
-import { DISABLED_LOOK } from '../utils/disabled-look.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
 import type { NodePort } from './types.ts';
 

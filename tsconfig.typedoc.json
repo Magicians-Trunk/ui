@@ -5,5 +5,5 @@
   "extends": "./.playground/.nuxt/tsconfig.app.json",
   "compilerOptions": { "noEmit": true },
   "include": ["app/**/*.ts", "desktop/**/*.ts"],
-  "exclude": ["**/*.test.ts"]
+  "exclude": ["**/*.test.ts", "**/*.stories.ts"]
 }

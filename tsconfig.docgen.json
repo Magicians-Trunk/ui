@@ -3,5 +3,6 @@
   // also takes in the tests and the stories, which docgen never reads, and its program outgrew
   // CI's heap. This one keeps Nuxt's paths and options, with only the layer's own code.
   "extends": "./.playground/.nuxt/tsconfig.app.json",
-  "include": ["app/**/*", "app/**/*.vue"]
+  "include": ["app/**/*", "app/**/*.vue"],
+  "exclude": ["app/**/*.test.ts", "app/**/*.stories.ts"]
 }

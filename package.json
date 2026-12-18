@@ -1,6 +1,6 @@
 {
   "name": "@magicians/ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Magicians-Trunk/ui.git"
@@ -11,6 +11,8 @@
   "description": "Shared Nuxt layer for every Trunk dashboard: Nuxt UI, theme, base CSS and shared components.",
   "files": [
     "app",
+    "!app/**/*.test.ts",
+    "!app/**/*.stories.ts",
     "desktop",
     "!desktop/**/*.test.ts",
     "nitro-dev-worker.ts",

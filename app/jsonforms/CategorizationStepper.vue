@@ -2,6 +2,9 @@
 import type { Layout } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsCategorization } from '@jsonforms/vue';
 import { useOpensOnLastStep } from './last-step.ts';
+import MagiciansStepper from '../stepper/MagiciansStepper.vue';
+import MagiciansReasonButton from '../tooltip/MagiciansReasonButton.vue';
+import { computed, ref } from 'vue';
 
 /**
  * A Categorization is a wizard: one step per Category, in order. The last step has no Next: the

@@ -4,6 +4,8 @@ import { DispatchRenderer, rendererProps, useJsonFormsControl } from '@jsonforms
 import ControlField from './ControlField.vue';
 import { noWizardQuery, wizardQueryKey } from './ask-when.ts';
 import { labelFromOf, labelOf } from './label-from.ts';
+import { USkeleton } from '#components';
+import { computed, inject, ref, watch } from 'vue';
 
 /**
  * A field that refers to something by its id, such as the node that a link fills in. With a value,

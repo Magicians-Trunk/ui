@@ -1,6 +1,6 @@
 /**
  * Every size the windowing draws to, in rem, so that each follows the page's text size. A retune of
- * one is one edit here. The stylesheet's own, `assets/css/windowing-sizes.css`, sets those it draws
+ * one is one edit here. The stylesheet's own, `windowing-sizes.css`, sets those it draws
  * with under the same names, and a test checks that the two agree.
  *
  * - `PANES_BESIDE` (64rem, the stylesheet's `panes-beside`): from this window width the groups sit

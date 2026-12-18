@@ -3,6 +3,7 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumControl } from '@jsonforms/vue';
 import EnumSelect from './EnumSelect.vue';
 import { useFact } from './read-only.ts';
+import { computed } from 'vue';
 
 /**
  * A select of labelled `oneOf` constants. An entry marked `readOnly` is no choice: the select shows

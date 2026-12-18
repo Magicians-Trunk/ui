@@ -1,6 +1,6 @@
 import type { Preview } from '@storybook-vue/nuxt';
-import MagiciansApp from '../app/components/MagiciansApp.vue';
-import MagiciansTooltip from '../app/components/MagiciansTooltip.vue';
+import MagiciansApp from '../app/shell/MagiciansApp.vue';
+import MagiciansTooltip from '../app/tooltip/MagiciansTooltip.vue';
 
 /**
  * Every story sits in `MagiciansApp`, as every app's page does, so its toasts work as they do in an

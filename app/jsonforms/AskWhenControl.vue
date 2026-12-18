@@ -5,6 +5,8 @@ import { askReasonKey, checksKey, noWizardQuery, wizardQueryKey } from './ask-wh
 import { askWhenInput, askWhenInvalid, askWhenOf, askingOf } from './ask-when-option.ts';
 import type { AskWhen, Asking } from './ask-when-option.ts';
 import { useRootData } from './folder-browser.ts';
+import { USkeleton } from '#components';
+import { computed, inject, onUnmounted, provide, reactive, ref, watch, watchEffect } from 'vue';
 
 /**
  * A field that the form asks for only when its `askWhen` query says so. Once every field it reads

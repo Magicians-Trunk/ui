@@ -1,7 +1,30 @@
 {
-  // A Nuxt layer: every app that extends it gets its components, composables and utils. Storybook
-  // shows each component's story.
-  "entry": ["app/{components,composables,utils}/**/*.{ts,vue}", "stories/*.stories.ts"],
+  // A Nuxt layer: what an app imports by its path. Its components, its composables, and the
+  // modules that held its utils and types. Storybook shows each component's story.
+  "entry": [
+    "app/**/Magicians*.vue",
+    "app/shell/MagicError.vue",
+    "app/**/use*.ts",
+    "app/ai/ai-spend.ts",
+    "app/ai/ai-toggle.ts",
+    "app/ai/usd.ts",
+    "app/folder-picker/folders.ts",
+    "app/jsonforms/text-counts.ts",
+    "app/launcher/launcher.ts",
+    "app/launcher/links.ts",
+    "app/launcher/service-tab.ts",
+    "app/launcher/state-words.ts",
+    "app/launcher/uptime.ts",
+    "app/levels/levels.ts",
+    "app/menus/menu-items.ts",
+    "app/native-controls/native-look.ts",
+    "app/select/select.ts",
+    "app/platform/on-mac.ts",
+    "app/stepper/stepper.ts",
+    "app/theme/disabled-look.ts",
+    "app/theme/layers.ts",
+    "app/windowing/panel-tabs.ts",
+  ],
   "nuxt": { "config": ["nuxt.config.ts", ".playground/nuxt.config.ts"] },
   "storybook": { "config": [".storybook/main.ts"], "entry": [".storybook/*.ts"] },
   // The Vitest config loads Nuxt, whose modules write their log to stdout, in front of knip's

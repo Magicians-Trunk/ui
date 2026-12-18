@@ -5,6 +5,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { onNuxtReady } from '#imports';
 
 let ready: Promise<void> | undefined;
 

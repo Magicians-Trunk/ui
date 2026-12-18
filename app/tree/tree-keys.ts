@@ -3,7 +3,7 @@
  * Tree View pattern and GrimSpec's binder have them. An app whose person can change its keys, as
  * GrimSpec's Settings can, gives the tree its own `actionOf` instead.
  */
-import { onMac } from '../utils/on-mac.ts';
+import { onMac } from '../platform/on-mac.ts';
 
 /** What a key does in a tree. */
 export type TreeAction =

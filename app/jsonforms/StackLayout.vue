@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Layout } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
+import { computed } from 'vue';
 
 /** VerticalLayout, HorizontalLayout, Group and a Categorization's Category. */
 const props = defineProps(rendererProps<Layout>());

@@ -6,6 +6,9 @@ import { valueFieldKey, withoutNull } from './nullable.ts';
 import type { ValueField } from './nullable.ts';
 import { lockedReasonKey, useLockedReason } from './locked.ts';
 import { useNativeControls } from './native.ts';
+import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
+import { UFormField, USwitch } from '#components';
+import { computed, provide, ref } from 'vue';
 
 /**
  * A field that may be `null`: its value's own control, beside a None switch that sends `null`.
