@@ -46,8 +46,8 @@ importers:
         specifier: 3.9.0
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.47(typescript@6.0.3))
       '@magicians/filesystem':
-        specifier: github:Magicians-Trunk/filesystem#ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4
-        version: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4(tslib@2.8.1)
+        specifier: github:Magicians-Trunk/filesystem#7d07429694958164d214b6027a1cba853e0c53db
+        version: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db(tslib@2.8.1)
       '@nuxt/ui':
         specifier: 4.13.1
         version: 4.13.1(164d0581459deb8429351f2b382ac07c)
@@ -900,8 +900,8 @@ packages:
       '@vue/test-utils':
         optional: true
 
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4':
-    resolution: {gitHosted: true, integrity: sha512-eLunJ8vEoRoXqFCkBqaxRPEyJTDrwmDEgp1VyryDgBq6BPKgK6T24oCvUvQ/0dwi1FukuBb1y3gZZPiICRFFQA==, tarball: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4}
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db':
+    resolution: {gitHosted: true, integrity: sha512-Hpms6gUk7Deh+BU1D4OFZQYz7t628Op6s/ACuiHl4XBbiT7ZCqCtYcHcejofYvBrzAcvLI6J1wQRGaJi5UyzRw==, tarball: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db}
     version: 0.1.0
 
   '@mapbox/jsonlint-lines-primitives@2.0.3':
@@ -7770,7 +7770,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4(tslib@2.8.1)':
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db(tslib@2.8.1)':
     dependencies:
       '@jsonjoy.com/fs-fsa-to-node': 4.80.1(tslib@2.8.1)
       memfs: 4.80.1

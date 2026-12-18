@@ -38,8 +38,8 @@ allowBuilds:
   vue-demi: false
   '@magicians/config@https://codeload.github.com/Magicians-Trunk/config/tar.gz/53387be8d0e6d69a12b04f4b1f989b1843a95b24': true
   '@magicians/config@git+ssh://git@github.com/Magicians-Trunk/config.git#53387be8d0e6d69a12b04f4b1f989b1843a95b24': true
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4': true
-  '@magicians/filesystem@git+ssh://git@github.com/Magicians-Trunk/filesystem.git#ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4': true
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db': true
+  '@magicians/filesystem@git+ssh://git@github.com/Magicians-Trunk/filesystem.git#7d07429694958164d214b6027a1cba853e0c53db': true
 blockExoticSubdeps: false
 peerDependencyRules:
   allowAny:
