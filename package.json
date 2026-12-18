@@ -27,12 +27,15 @@
     "knip": "knip"
   },
   "dependencies": {
+    "@magicians/filesystem": "github:Magicians-Trunk/filesystem#ff07e85dd7723c7d5839392cd4f7dbc6942c0bd4",
     "@nuxt/ui": "4.13.1",
     "tailwindcss": "4.3.5",
     "@jsonforms/core": "3.9.0",
     "@jsonforms/vue": "3.9.0",
     "@unovis/ts": "1.8.1",
     "@unovis/vue": "1.8.1",
+    "@vue-flow/core": "1.48.2",
+    "@vue-flow/minimap": "1.5.4",
     "zod": "4.6.7"
   },
   "peerDependencies": {
@@ -45,14 +48,13 @@
     "@magicians/config": "github:Magicians-Trunk/config#53387be8d0e6d69a12b04f4b1f989b1843a95b24",
     "@nuxt/schema": "4.7.1",
     "@nuxt/test-utils": "4.4.0",
-    "@storybook-vue/nuxt": "11.0.0",
+    "@storybook-vue/nuxt": "11.0.1",
     "@types/node": "24.19.1",
     "@vitest/coverage-v8": "5.1.2",
     "@vue/test-utils": "2.6.0",
     "aislop": "0.24.0",
     "axe-core": "4.14.0",
     "electron": "45.2.1",
-    "h3": "1.15.11",
     "happy-dom": "21.0.4",
     "knip": "6.53.0",
     "nuxt": "4.7.1",

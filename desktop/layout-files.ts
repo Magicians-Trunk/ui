@@ -1,50 +1,67 @@
 /**
- * A desktop app's saved layouts, one JSON file each, in a folder of the app's own data. Each file
- * holds the layout's name and the layout as the app keeps it. The file's name is the layout's name
- * in lower case, so one name whatever its case is one file (`app/windowing/saved-layouts.ts`). A
- * save writes the whole file in one step (`json-file.ts`). Scrivener keeps its own layouts in its
- * support folder as `.scrlayout` files (L&L manual 12.3.5, Managing Layouts), and this reads and
- * writes none of them.
+ * Named things a desktop app keeps in a folder of its own data, one JSON file each, such as its
+ * saved layouts. Each file holds the thing's name, and the thing under a key of its own, such as
+ * `layout`. The file's name is the thing's name in lower case, so one name whatever its case is
+ * one file (`app/windowing/saved-layouts.ts`). Each read and write goes through the file layer that
+ * the app gives, such as the disk. A save writes the whole file in one step (`json-file.ts`).
+ * Scrivener keeps its own layouts in its support folder as `.scrlayout` files (L&L manual 12.3.5,
+ * Managing Layouts), and this reads and writes none of them.
  */
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { jsonFile } from './json-file.ts';
+import { saveWhole } from './json-file.ts';
+import type { FileCalls } from '@magicians/filesystem/file-calls';
 
-/** What a layout's file holds: its name, and the layout, which the app checks as it reads it. */
+/** What a file holds: the thing's name, and the thing, which the app checks as it reads it. */
+export interface NamedFile {
+  name: string;
+  value: unknown;
+}
+
+/** What a layout's file holds: its name, and the layout. */
 export interface LayoutFile {
   name: string;
   layout: unknown;
 }
 
-/** What ends the name of a layout's file. */
+/** What ends the name of each file. */
 const JSON_FILE = '.json';
 
 const isMissing = (failed: unknown) => Reflect.get(Object(failed), 'code') === 'ENOENT';
 
-/** What a file holds as a layout's, or nothing for a file that is not JSON or names no layout. */
-async function layoutIn(file: string): Promise<LayoutFile | undefined> {
+/** What a file holds under `key`, or nothing for a file that is not JSON or names nothing. */
+async function namedIn(
+  files: FileCalls,
+  file: string,
+  key: string,
+): Promise<NamedFile | undefined> {
   try {
-    const { name, layout } = Object(JSON.parse(await readFile(file, 'utf8')));
-    return typeof name === 'string' && name.trim() !== '' ? { name, layout } : undefined;
+    const held = Object(JSON.parse(await files.readFile(file, 'utf8')));
+    const { name } = held;
+    return typeof name === 'string' && name.trim() !== ''
+      ? { name, value: Reflect.get(held, key) }
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** The layouts kept in `folder`, which a save makes when it isn't there. */
-export function layoutFiles(folder: string) {
+/**
+ * The named things kept in `folder` of `files`, each under `key` in its file. A save makes the
+ * folder.
+ */
+export function namedFiles(files: FileCalls, folder: string, key: string) {
   const fileOf = (name: string) =>
     join(folder, `${encodeURIComponent(name.trim().toLowerCase())}${JSON_FILE}`);
 
   return {
     /**
-     * Every layout in the folder, by name. A file that isn't JSON, or names no layout, is none: a
-     * person may have changed one by hand. No folder means no layouts saved.
+     * Every thing in the folder, by name. A file that isn't JSON, or names nothing, is none: a
+     * person may have changed one by hand. No folder means nothing saved.
      */
-    async list(): Promise<LayoutFile[]> {
+    async list(): Promise<NamedFile[]> {
       let names: string[];
       try {
-        names = await readdir(folder);
+        names = await files.readdir(folder);
       } catch (failed) {
         if (isMissing(failed)) {
           return [];
@@ -54,22 +71,29 @@ export function layoutFiles(folder: string) {
       const read = await Promise.all(
         names
           .filter((each) => each.endsWith(JSON_FILE))
-          .map((each) => layoutIn(join(folder, each))),
+          .map((each) => namedIn(files, join(folder, each), key)),
       );
       return read
-        .filter((each): each is LayoutFile => each !== undefined)
+        .filter((each): each is NamedFile => each !== undefined)
         .toSorted((one, other) => one.name.localeCompare(other.name));
     },
-    /** Saves a layout under a name, in place of any by that name. It throws what stopped it. */
-    async save(name: string, layout: unknown): Promise<void> {
-      await mkdir(folder, { recursive: true });
-      let stopped: unknown;
-      await jsonFile(fileOf(name), (why) => (stopped = why)).save({ name: name.trim(), layout });
-      if (stopped !== undefined) {
-        throw stopped;
-      }
+    /** Saves a thing under a name, in place of any by that name in any case. It throws what stopped it. */
+    async save(name: string, value: unknown): Promise<void> {
+      await files.mkdir(folder, { recursive: true });
+      await saveWhole(files, fileOf(name), { name: name.trim(), [key]: value });
     },
-    /** Deletes the layout saved under a name. A name with no layout saved deletes nothing. */
-    remove: (name: string) => rm(fileOf(name), { force: true }),
+    /** Deletes the thing saved under a name. A name with nothing saved deletes nothing. */
+    remove: (name: string) => files.rm(fileOf(name), { force: true }),
+  };
+}
+
+/** A desktop app's saved layouts, one file each in `folder` of `files`, each under `layout`. */
+export function layoutFiles(files: FileCalls, folder: string) {
+  const named = namedFiles(files, folder, 'layout');
+  return {
+    ...named,
+    /** Every layout in the folder, by name. */
+    list: async (): Promise<LayoutFile[]> =>
+      (await named.list()).map(({ name, value }) => ({ name, layout: value })),
   };
 }

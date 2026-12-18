@@ -3,6 +3,7 @@
  * Tree View pattern and GrimSpec's binder have them. An app whose person can change its keys, as
  * GrimSpec's Settings can, gives the tree its own `actionOf` instead.
  */
+import { onMac } from '../utils/on-mac.ts';
 
 /** What a key does in a tree. */
 export type TreeAction =
@@ -67,11 +68,6 @@ const PC_KEYS: ReadonlyMap<string, TreeAction> = new Map([
   ['End', 'last'],
   ['*', 'unfold-beside'],
 ]);
-
-/** Whether the page is on a Mac, by what the browser says of the system. */
-function onMac() {
-  return globalThis.navigator.platform.startsWith('Mac');
-}
 
 /**
  * What a key does in a tree that has no keys of its own. A key held with Command or Control does

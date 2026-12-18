@@ -1,203 +1,223 @@
-import * as fs from 'node:fs';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { FolderSyncError, jsonFile } from './json-file.ts';
+import { memoryFileSystem } from '@magicians/filesystem/memory';
+import { FolderSyncError, jsonFile, saveWhole } from './json-file.ts';
+import type { FileCalls } from '@magicians/filesystem/file-calls';
 
-// The disk's own calls, through to the real ones, so that each step of a write can be told apart.
-// A sync waits on the drive itself, which a busy machine holds up for seconds, so it only notes
-// that it was asked for: what a crash leaves behind is up to the order of the steps.
-vi.mock(import('node:fs'), async (original) => {
-  const real = await original();
+const folder = '/data';
+const path = `${folder}/layout.json`;
+const platform = process.platform;
+
+/** The name of a path in `steps`: `temporary` for a save's temporary file. */
+const nameOf = (at: string) => (at.endsWith('.tmp') ? 'temporary' : at);
+
+/**
+ * A file system in memory with the folder `/data`. Each sync and rename goes in `steps`, `refuse`
+ * makes the next open of a path fail, and `rename` is a rename that a test can stop or hold.
+ */
+function noted() {
+  const { promises } = memoryFileSystem({ [folder]: null });
+  const steps: string[] = [];
+  const refusals = new Map<string, Error>();
+  const rename = vi.fn<FileCalls['rename']>(async (from, to) => {
+    steps.push(`rename ${nameOf(from)} to ${to}`);
+    await promises.rename(from, to);
+  });
+  const files: FileCalls = Object.assign(Object.create(promises), {
+    open: async (at: string, flags: 'r' | 'w') => {
+      const refused = refusals.get(at);
+      if (refused) {
+        refusals.delete(at);
+        throw refused;
+      }
+      const held = await promises.open(at, flags);
+      return { ...held, sync: async () => void steps.push(`sync ${nameOf(at)}`) };
+    },
+    rename,
+  });
+  const text = () => promises.readFile(path, 'utf8');
   return {
-    ...real,
-    fsyncSync: vi.fn<typeof real.fsyncSync>(),
-    openSync: vi.fn<typeof real.openSync>(real.openSync),
-    renameSync: vi.fn<typeof real.renameSync>(real.renameSync),
+    files,
+    steps,
+    refuse: (at: string, why: Error) => refusals.set(at, why),
+    rename,
+    names: () => promises.readdir(folder),
+    text,
+    kept: async (): Promise<unknown> => JSON.parse(await text()),
   };
-});
-vi.mock(import('node:fs/promises'), async (original) => {
-  const real = await original();
-  return { ...real, open: vi.fn<typeof real.open>(openUnsynced) };
-});
-
-/** The process dying where it stands: nothing after it runs, not even the tidying up. */
-function crash() {
-  throw new Error('crashed');
 }
 
+afterEach(() => {
+  Object.defineProperty(process, 'platform', { value: platform });
+});
+
 describe('jsonFile()', () => {
-  let folder: string;
-  let path: string;
   const failed = vi.fn<(why: unknown) => void>();
-  const files = () => readdirSync(folder);
-  const kept = () => JSON.parse(readFileSync(path, 'utf8')) as unknown;
+  let disk: ReturnType<typeof noted>;
 
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'json-file-'));
-    path = join(folder, 'layout.json');
     failed.mockReset();
-  });
-  const platform = process.platform;
-  afterEach(() => {
-    Object.defineProperty(process, 'platform', { value: platform });
+    disk = noted();
   });
 
-  it('writes before returning, leaving only the file', () => {
-    jsonFile(path, failed).saveNow({ now: true });
-    expect(kept()).toEqual({ now: true });
-    expect(files()).toEqual(['layout.json']);
+  it('leaves only the file', async () => {
+    await jsonFile(disk.files, path, failed).save({ kept: true });
+    expect(await disk.kept()).toEqual({ kept: true });
+    expect(await disk.names()).toEqual(['layout.json']);
     expect(failed).not.toHaveBeenCalled();
-  });
-
-  it('writes in the background, leaving only the file', async () => {
-    await jsonFile(path, failed).save({ later: true });
-    expect(kept()).toEqual({ later: true });
-    expect(files()).toEqual(['layout.json']);
-    expect(failed).not.toHaveBeenCalled();
-  });
-
-  it('keeps the newest of two overlapping saves', async () => {
-    const file = jsonFile(path, failed);
-    await Promise.all([file.save('old'), file.save('new')]);
-    expect(kept()).toBe('new');
-    expect(files()).toEqual(['layout.json']);
-  });
-
-  it('never lets a save in flight land over what quitting wrote', async () => {
-    const file = jsonFile(path, failed);
-    const saving = file.save('stale');
-    file.saveNow('final');
-    await saving;
-    expect(kept()).toBe('final');
-    expect(files()).toEqual(['layout.json']);
   });
 
   it('syncs the temporary file, puts it in place, then syncs the folder', async () => {
-    const real = await vi.importActual<typeof fs>('node:fs');
-    const steps: string[] = [];
-    const named = new Map<number, string>();
-    const open: typeof real.openSync = (...args) => {
-      const held = real.openSync(...args);
-      named.set(held, String(args[0]));
-      return held;
-    };
-    const sync: typeof real.fsyncSync = (held) => {
-      steps.push(`sync ${named.get(held)}`);
-    };
-    vi.mocked(fs.openSync).mockImplementationOnce(open).mockImplementationOnce(open);
-    vi.mocked(fs.fsyncSync).mockImplementationOnce(sync).mockImplementationOnce(sync);
-    vi.mocked(fs.renameSync).mockImplementationOnce((from, to) => {
-      steps.push(`rename ${String(from)} to ${String(to)}`);
-      real.renameSync(from, to);
-    });
-    jsonFile(path, failed, () => `${path}.saving`).saveNow(1);
-    expect(steps).toEqual([
-      `sync ${path}.saving`,
-      `rename ${path}.saving to ${path}`,
-      `sync ${folder}`,
-    ]);
+    await jsonFile(disk.files, path, failed).save(1);
+    expect(disk.steps).toEqual(['sync temporary', `rename temporary to ${path}`, `sync ${folder}`]);
   });
 
-  it('leaves the old file whole when the app crashes before the rename, on quit', () => {
-    writeFileSync(path, '{"old":true}');
-    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
-      // The new text is whole and beside the file by now, and the file is not yet touched.
-      expect(readFileSync(`${path}.saving`, 'utf8')).toBe('{"new":true}');
-      expect(readFileSync(path, 'utf8')).toBe('{"old":true}');
-      crash();
+  it('lands the newest last when saves overlap, and skips those between', async () => {
+    const renaming = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const place = disk.rename.getMockImplementation()!;
+    disk.rename.mockImplementationOnce(async (from, to) => {
+      renaming.resolve();
+      await released.promise;
+      await place(from, to);
     });
-    jsonFile(path, failed, () => `${path}.saving`).saveNow({ new: true });
-    expect(readFileSync(path, 'utf8')).toBe('{"old":true}');
+    const file = jsonFile(disk.files, path, failed);
+    const first = file.save('first');
+    // The first save is at its rename, the last step that could put an old text over a new one.
+    await renaming.promise;
+    const others = [file.save('between'), file.save('newest')];
+    expect(disk.rename).toHaveBeenCalledOnce();
+    released.resolve();
+    await Promise.all([first, ...others]);
+    expect(await disk.kept()).toBe('newest');
+    expect(await disk.names()).toEqual(['layout.json']);
+    expect(disk.rename).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves the old file whole when the app crashes before the rename, in the background', async () => {
-    writeFileSync(path, '{"old":true}');
-    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
-      expect(readFileSync(`${path}.saving`, 'utf8')).toBe('{"new":true}');
-      expect(readFileSync(path, 'utf8')).toBe('{"old":true}');
-      crash();
-    });
-    await jsonFile(path, failed, () => `${path}.saving`).save({ new: true });
-    expect(readFileSync(path, 'utf8')).toBe('{"old":true}');
+  it('saves a value as it was when the save was asked', async () => {
+    const value = { open: 1 };
+    const saving = jsonFile(disk.files, path, failed).save(value);
+    value.open = 2;
+    await saving;
+    expect(await disk.kept()).toEqual({ open: 1 });
   });
 
-  it('says what stopped it, and throws nothing, when the folder is missing', async () => {
-    const file = jsonFile(join(folder, 'missing', 'layout.json'), failed);
-    expect(() => file.saveNow('x')).not.toThrow();
+  it('says a save is under way until the newest has landed and its folder has synced', async () => {
+    const file = jsonFile(disk.files, path, failed);
+    expect(file.underWay()).toBeUndefined();
+    void file.save('old');
+    void file.save('new');
+    await file.underWay();
+    expect(await disk.kept()).toBe('new');
+    expect(disk.steps.at(-1)).toBe(`sync ${folder}`);
+    expect(file.underWay()).toBeUndefined();
+  });
+
+  it('leaves the old file whole when a save stops before the rename', async () => {
+    await disk.files.writeFile(path, '{"old":true}');
+    const seen = { temporary: '', file: '' };
+    disk.rename.mockImplementationOnce(async (from) => {
+      seen.temporary = await disk.files.readFile(from, 'utf8');
+      seen.file = await disk.text();
+      throw new Error('crashed');
+    });
+    await jsonFile(disk.files, path, failed).save({ new: true });
+    // The new text was whole beside the file by then, and the file was not yet touched.
+    expect(seen).toEqual({ temporary: '{"new":true}', file: '{"old":true}' });
+    expect(await disk.text()).toBe('{"old":true}');
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'crashed' }));
+    expect(await disk.names()).toEqual(['layout.json']);
+  });
+
+  it('says what stopped it, throws nothing, and ends, when the folder is missing', async () => {
+    const file = jsonFile(disk.files, `${folder}/missing/layout.json`, failed);
     await expect(file.save('x')).resolves.toBeUndefined();
-    expect(failed.mock.calls).toEqual([
-      [expect.objectContaining({ code: 'ENOENT' })],
-      [expect.objectContaining({ code: 'ENOENT' })],
-    ]);
+    expect(failed.mock.calls).toEqual([[expect.objectContaining({ code: 'ENOENT' })]]);
+    expect(file.underWay()).toBeUndefined();
+  });
+
+  it('says what stopped the save, not that its temporary file would not go', async () => {
+    disk.rename.mockRejectedValueOnce(new Error('crashed'));
+    vi.spyOn(disk.files, 'rm').mockRejectedValueOnce(new Error('busy'));
+    await expect(jsonFile(disk.files, path, failed).save('x')).resolves.toBeUndefined();
+    expect(failed.mock.calls).toEqual([[expect.objectContaining({ message: 'crashed' })]]);
+  });
+
+  it('writes the next save after one that failed', async () => {
+    disk.rename.mockRejectedValueOnce(new Error('crashed'));
+    const file = jsonFile(disk.files, path, failed);
+    await Promise.all([file.save('old'), file.save('new')]);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(await disk.kept()).toBe('new');
   });
 
   it('leaves what was there, and no temporary file, when the rename fails', async () => {
-    mkdirSync(path);
-    const file = jsonFile(path, failed);
-    file.saveNow('x');
-    await file.save('x');
-    expect(failed).toHaveBeenCalledTimes(2);
-    expect(files()).toEqual(['layout.json']);
+    await disk.files.mkdir(path);
+    await jsonFile(disk.files, path, failed).save('x');
+    expect(failed).toHaveBeenCalledOnce();
+    expect(await disk.names()).toEqual(['layout.json']);
+    expect((await disk.files.stat(path)).isDirectory()).toBe(true);
   });
 
   it('says the file is saved when only its folder will not sync', async () => {
-    const real = await vi.importActual<typeof fs>('node:fs');
-    const promises = await import('node:fs/promises');
     const refused = Object.assign(new Error('no room'), { code: 'ENOSPC' });
-    const file = jsonFile(path, failed);
-    vi.mocked(fs.openSync)
-      .mockImplementationOnce(real.openSync)
-      .mockImplementationOnce(crashWith(refused));
-    file.saveNow('now');
-    expect(kept()).toBe('now');
-    vi.mocked(promises.open)
-      .mockImplementationOnce(openUnsynced)
-      .mockImplementationOnce(crashWith(refused));
-    await file.save('later');
-    expect(kept()).toBe('later');
-    const told = failed.mock.calls.map(([why]) => why);
-    expect(told).toEqual([expect.any(FolderSyncError), expect.any(FolderSyncError)]);
-    expect(
-      told.map((why) => [Reflect.get(Object(why), 'message'), Reflect.get(Object(why), 'cause')]),
-    ).toEqual([
-      [
-        `layout.json is saved in ${folder}, but its folder did not sync to the disk: no room.`,
-        refused,
-      ],
-      [
-        `layout.json is saved in ${folder}, but its folder did not sync to the disk: no room.`,
-        refused,
-      ],
-    ]);
+    disk.refuse(folder, refused);
+    await jsonFile(disk.files, path, failed).save('later');
+    expect(await disk.kept()).toBe('later');
+    expect(failed).toHaveBeenCalledOnce();
+    const told = failed.mock.lastCall?.[0];
+    expect(told).toBeInstanceOf(FolderSyncError);
+    expect(told).toMatchObject({
+      message: `layout.json is saved in ${folder}, but its folder did not sync to the disk: no room.`,
+      cause: refused,
+    });
   });
 
   it('syncs no folder on Windows, which cannot', async () => {
     Object.defineProperty(process, 'platform', { value: 'win32' });
-    const promises = await import('node:fs/promises');
-    vi.mocked(fs.openSync).mockClear();
-    vi.mocked(promises.open).mockClear();
-    const file = jsonFile(path, failed);
-    file.saveNow('now');
-    await file.save('later');
-    expect(kept()).toBe('later');
-    expect(vi.mocked(fs.openSync).mock.calls.map(([at]) => at)).not.toContain(folder);
-    expect(vi.mocked(promises.open).mock.calls.map(([at]) => at)).not.toContain(folder);
-    expect(vi.mocked(fs.openSync)).toHaveBeenCalledOnce();
-    expect(vi.mocked(promises.open)).toHaveBeenCalledOnce();
+    await jsonFile(disk.files, path, failed).save('later');
+    expect(await disk.kept()).toBe('later');
+    expect(disk.steps).toEqual(['sync temporary', `rename temporary to ${path}`]);
   });
 });
 
-/** Opens a file as the system does, with a sync that only says it is done. */
-async function openUnsynced(...args: Parameters<typeof import('node:fs/promises').open>) {
-  const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
-  return Object.assign(await real.open(...args), { sync: () => Promise.resolve() });
-}
+describe('saveWhole()', () => {
+  let disk: ReturnType<typeof noted>;
+  let files: FileCalls;
 
-/** A disk call that fails with what the system gave. */
-function crashWith(failed: Error) {
-  return () => {
-    throw failed;
-  };
-}
+  beforeEach(() => {
+    disk = noted();
+    files = disk.files;
+  });
+
+  it('syncs the temporary file, puts it in place, then syncs the folder', async () => {
+    await saveWhole(files, path, { saved: true });
+    expect(await disk.kept()).toEqual({ saved: true });
+    expect(await disk.names()).toEqual(['layout.json']);
+    expect(disk.steps).toEqual(['sync temporary', `rename temporary to ${path}`, `sync ${folder}`]);
+  });
+
+  it('throws what stopped it, and leaves what was there and no temporary file', async () => {
+    await files.mkdir(path);
+    await expect(saveWhole(files, path, 'x')).rejects.toBeInstanceOf(Error);
+    expect(await disk.names()).toEqual(['layout.json']);
+    expect((await files.stat(path)).isDirectory()).toBe(true);
+  });
+
+  it('says the file is saved when only its folder will not sync', async () => {
+    const refused = Object.assign(new Error('no room'), { code: 'ENOSPC' });
+    disk.refuse(folder, refused);
+    const failed = await saveWhole(files, path, 'later').catch((why: unknown) => why);
+    expect(failed).toBeInstanceOf(FolderSyncError);
+    expect(failed).toMatchObject({
+      message: `layout.json is saved in ${folder}, but its folder did not sync to the disk: no room.`,
+      cause: refused,
+    });
+    expect(await disk.kept()).toBe('later');
+  });
+
+  it('syncs no folder on Windows, which cannot', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    await saveWhole(files, path, 'now');
+    expect(disk.steps).toEqual(['sync temporary', `rename temporary to ${path}`]);
+  });
+});

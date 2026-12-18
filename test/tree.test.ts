@@ -4,7 +4,7 @@ import { defineComponent, h, nextTick } from 'vue';
 import MagiciansTree from '../app/components/MagiciansTree.vue';
 import MagiciansTreeFold from '../app/components/MagiciansTreeFold.vue';
 import { useTreeFolds } from '../app/composables/useTreeFolds.ts';
-import { flatRows, rowsOf } from '../app/tree/rows.ts';
+import { flatRows, keptRows, rowsOf } from '../app/tree/rows.ts';
 import type { DrawnRow, Row } from '../app/tree/rows.ts';
 
 interface Item {
@@ -54,6 +54,45 @@ describe('rowsOf', () => {
       ['a2', 1, a],
     ]);
     expect(shown(() => true)).toEqual(['a', 'a1', 'a1x', 'a2', 'b']);
+  });
+});
+
+/** Every row open. */
+const all = () => true;
+
+describe('keptRows', () => {
+  it('is the rows of before where each shows the same', () => {
+    const was = rowsOf(ITEMS, all);
+    expect(keptRows(was, rowsOf([...ITEMS], all))).toBe(was);
+    expect(keptRows([], [])).toEqual([]);
+  });
+
+  it('keeps each row that shows the same, under the new row of what holds it', () => {
+    const was = rowsOf(ITEMS, all);
+    const [a, b] = ITEMS;
+    const now = keptRows(was, rowsOf([{ ...a! }, b!], all));
+    expect(now[0]).not.toBe(was[0]);
+    expect(now[1]).toBe(was[1]);
+    expect(now[0]!.shown[0]).toBe(was[0]!.shown[0]);
+    expect(now[0]!.shown.map(({ parent }) => parent)).toEqual([now[0], now[0]]);
+  });
+
+  it('makes anew a row that folds, and one whose place or number beside it changed', () => {
+    const was = rowsOf(ITEMS, all);
+    const folded = keptRows(
+      was,
+      rowsOf(ITEMS, ({ item: { id } }) => id !== 'a1'),
+    );
+    expect(folded[0]!.shown[0]).toMatchObject({ item: { id: 'a1' }, shown: [] });
+    expect(folded[0]!.shown[1]).toBe(was[0]!.shown[1]);
+    const longer = keptRows(was, rowsOf([...ITEMS, item('c')], all));
+    expect(longer.map(({ place, beside }) => [place, beside])).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
+    expect(longer[0]).not.toBe(was[0]);
+    expect(keptRows(was, rowsOf(ITEMS.slice(0, 1), all))).toHaveLength(1);
   });
 });
 
