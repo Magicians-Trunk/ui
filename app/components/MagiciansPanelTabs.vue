@@ -1,0 +1,295 @@
+<script setup lang="ts">
+/**
+ * A place's tab strip, as the Trunk's frame and GrimSpec's side panels draw it. It has a tab for
+ * each panel, the active one in the page's colour, and the place's buttons at the end. Where the
+ * frame has worked out each tab's place, the tab goes there. Otherwise the tabs share the strip as
+ * the layout shares it. The arrow keys, Home and End go from tab to tab, as in any list of tabs.
+ * They also reach a tab that the strip can't show now, which says why, but the strip doesn't show
+ * it. A tab that closes also closes by Delete or a middle click, so its close button is for the
+ * pointer alone. The button takes no focus, a screen reader does not get it, and the list holds
+ * only tabs (APG Tabs). A press on a tab, or on the empty part of the bar, goes to the frame, which
+ * carries the tab or the whole group (`usePanelDrag`), its place among the tabs included. Tabs that
+ * the person can move also go a step along by Shift and an arrow. Where every tab has a symbol, a
+ * strip too narrow for each name in full shows the symbols instead, never a cut name
+ * (`useNamesFit`). A name that only stands in for a title shows in grey italic, and a screen
+ * reader hears that it has no title. A tab that can't show now greys out, unless it is the one
+ * that shows: its name in the dimmed text colour, which still reads at 4.5:1, and a symbol alone
+ * as an icon-only button greys out (`ICON_DISABLED_LOOK`).
+ */
+import UIcon from '@nuxt/ui/components/Icon.vue';
+import USkeleton from '@nuxt/ui/components/Skeleton.vue';
+import { computed, nextTick, useTemplateRef } from 'vue';
+import type { PanelTab, TabSide } from '../types/panel-tabs.ts';
+import { useNamesFit } from '../composables/useNamesFit.ts';
+import { ICON_DISABLED_LOOK } from '../utils/disabled-look.ts';
+import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
+
+const props = withDefaults(
+  defineProps<{
+    tabs: PanelTab[];
+    active: string | null;
+    /** What the list of tabs is called, for a screen reader. */
+    label: string;
+    /** The panel that has the focus, whose tab shows it when it is the active one. */
+    focused?: string;
+    /** The panel whose tab a drag carries. */
+    carried?: string;
+    /** Whether the place can collapse to a strip. With nothing said, it has no button for it. */
+    canCollapse?: boolean;
+    /** Whether a press on a tab shows it. A frame that drags tabs says so itself. */
+    showOnPress?: boolean;
+    /**
+     * Whether a right click on a tab asks for the tab's own menu, which the app shows as the
+     * system's. Otherwise the page's usual right-click menu shows.
+     */
+    tabMenus?: boolean;
+    /** Whether the tabs can move among themselves by Shift and an arrow. */
+    movable?: boolean;
+  }>(),
+  {
+    focused: undefined,
+    carried: undefined,
+    canCollapse: undefined,
+    showOnPress: true,
+    tabMenus: false,
+    movable: false,
+  },
+);
+const emit = defineEmits<{
+  activate: [panel: string];
+  press: [event: PointerEvent, panel: string];
+  /** A press on the empty part of the bar, which can carry the whole group. */
+  pressBar: [event: PointerEvent];
+  close: [panel: string];
+  collapse: [];
+  /** A right click on a tab, which asks for its menu. */
+  menu: [panel: string];
+  /** A movable tab put before or after another. */
+  move: [panel: string, target: string, side: TabSide];
+}>();
+
+/** How many tabs share the strip, when the frame leaves it to the strip: each between the
+ * layout's `minTab` and `maxTab`, 2.75rem and 11.25rem, as `tabsIn` shares it. */
+const shared = computed(() => ({ '--tabs': String(Math.max(1, props.tabs.length)) }));
+
+/** Whether a tab can show now: one that the list refuses stays in its place, and says why. */
+const showable = (panel: string) =>
+  props.tabs.find(({ id }) => id === panel)?.refused === undefined;
+const activate = (panel: string) => showable(panel) && emit('activate', panel);
+
+function shown(event: MouseEvent, panel: string) {
+  if (props.showOnPress && event.button === 0) {
+    activate(panel);
+  }
+}
+/** A click from the keyboard, Return or Space, shows the tab. The pointer's click is its press. */
+function clicked(event: MouseEvent, panel: string) {
+  if (event.detail === 0) {
+    activate(panel);
+  }
+}
+
+const list = useTemplateRef<HTMLElement>('list');
+
+const namesFit = useNamesFit(list, () => props.tabs.map(({ title }) => title).join('\n'));
+/** Whether the tabs show their symbols, for want of room for their names. */
+const symbols = computed(() => !namesFit.value && props.tabs.every(({ symbol }) => symbol));
+/** A tab's tooltip: why it waits, or what it does. With its symbol alone, its name comes first. */
+function tooltipOf(tab: PanelTab) {
+  if (tab.refused !== undefined) {
+    return tab.refused;
+  }
+  if (!symbols.value) {
+    return tab.says ?? tab.title;
+  }
+  return tab.says === undefined ? tab.title : `${tab.title}. ${tab.says}`;
+}
+/** The button of a tab, by the panel it shows. */
+const buttonOf = (panel: string) =>
+  list.value!.querySelector<HTMLElement>(`[data-panel-tab="${panel}"] [role=tab]`)!;
+
+/** Moves a tab a step along, past the one beside it, and keeps the focus on it. */
+async function shift(panel: string, step: -1 | 1) {
+  const beside = props.tabs[props.tabs.findIndex(({ id }) => id === panel) + step];
+  if (!beside) {
+    return;
+  }
+  emit('move', panel, beside.id, step < 0 ? 'before' : 'after');
+  await nextTick();
+  buttonOf(panel).focus();
+}
+
+/** A press on the bar itself, past its tabs. */
+function barPressed(event: PointerEvent) {
+  if (event.target === event.currentTarget) {
+    emit('pressBar', event);
+  }
+}
+
+/** The step Shift and an arrow move a tab. */
+const SHIFTS: Partial<Record<string, -1 | 1>> = { ArrowLeft: -1, ArrowRight: 1 };
+
+/** What a tab's keys do besides stepping: Delete closes one that closes, Shift moves one. */
+function keyed(event: KeyboardEvent, tab: PanelTab) {
+  if (tab.closable && ['Delete', 'Backspace'].includes(event.key) && !event.shiftKey) {
+    event.preventDefault();
+    if (tab.refused === undefined) {
+      closed(tab);
+    }
+    return true;
+  }
+  const step = SHIFTS[event.key];
+  if (!props.movable || !event.shiftKey || step === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  void shift(tab.id, step);
+  return true;
+}
+
+function stepped(event: KeyboardEvent) {
+  const buttons = [...list.value!.querySelectorAll<HTMLElement>('[role=tab]')];
+  const at = buttons.findIndex((button) => button === event.target);
+  if (at === -1 || keyed(event, props.tabs[at]!)) {
+    return;
+  }
+  const last = buttons.length - 1;
+  const to: Record<string, number> = {
+    ArrowLeft: at === 0 ? last : at - 1,
+    ArrowRight: at === last ? 0 : at + 1,
+    Home: 0,
+    End: last,
+  };
+  const next = to[event.key];
+  if (next === undefined) {
+    return;
+  }
+  event.preventDefault();
+  buttons[next]!.focus();
+  activate(props.tabs[next]!.id);
+}
+
+function rightClicked(event: MouseEvent, panel: string) {
+  if (!props.tabMenus) {
+    return;
+  }
+  event.preventDefault();
+  emit('menu', panel);
+}
+
+function closed(tab: PanelTab) {
+  if (tab.closeRefused === undefined) {
+    emit('close', tab.id);
+  }
+}
+
+/** Whether Delete closes a tab now: one that closes, does not wait, and nothing keeps open. */
+const closesByKey = (tab: PanelTab) =>
+  tab.closable === true && tab.refused === undefined && tab.closeRefused === undefined;
+/** What a screen reader hears of a tab whose name stands in for a title. */
+const NO_TITLE = 'No title.';
+/**
+ * What a screen reader hears of a tab besides its name: that the name stands in for a title, then
+ * why it waits, or that Delete closes it.
+ */
+function describedAs(tab: PanelTab) {
+  const told = [
+    tab.untitled ? NO_TITLE : undefined,
+    tab.refused ?? (closesByKey(tab) ? 'Delete closes it.' : undefined),
+  ].filter((said) => said !== undefined);
+  return told.length === 0 ? undefined : told.join(' ');
+}
+</script>
+
+<template>
+  <section class="flex h-(--windowing-row) shrink-0 border-b border-default bg-muted">
+    <div
+      ref="list"
+      role="tablist"
+      :aria-label="label"
+      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden"
+      @keydown="stepped"
+      @pointerdown="barPressed"
+    >
+      <div
+        v-for="tab in tabs"
+        :key="tab.id"
+        class="group flex cursor-default items-center gap-1 overflow-hidden border-r border-default pr-1 pl-2 text-xs select-none"
+        :class="[
+          tab.place
+            ? 'absolute'
+            : 'relative w-[clamp(2.75rem,calc(100%/var(--tabs)),11.25rem)] shrink-0',
+          tab.id === active
+            ? 'bg-default text-highlighted'
+            : 'bg-muted text-muted hover:text-default',
+          tab.id === active && tab.id === focused && 'shadow-[inset_0_2px_0_var(--ui-primary)]',
+          tab.id === carried && 'opacity-40',
+        ]"
+        :style="tab.place ?? shared"
+        :data-panel-tab="tab.id"
+        role="presentation"
+        @auxclick="$event.button === 1 && closesByKey(tab) && closed(tab)"
+      >
+        <button
+          :id="tab.tabId"
+          type="button"
+          role="tab"
+          class="flex min-w-0 flex-1 items-center gap-1 self-stretch rounded-sm text-left outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2"
+          :class="tab.id !== active && (symbols ? ICON_DISABLED_LOOK : 'aria-disabled:text-dimmed')"
+          :aria-selected="tab.id === active"
+          :aria-controls="tab.panelId"
+          :tabindex="tab.id === active ? 0 : -1"
+          :title="tooltipOf(tab)"
+          :aria-label="symbols ? tab.title : undefined"
+          :aria-disabled="tab.refused === undefined ? undefined : 'true'"
+          :aria-description="describedAs(tab)"
+          :aria-keyshortcuts="closesByKey(tab) ? 'Delete Backspace' : undefined"
+          :data-tooltip="tab.always ? 'always' : undefined"
+          @pointerdown="emit('press', $event, tab.id)"
+          @mousedown="shown($event, tab.id)"
+          @click="clicked($event, tab.id)"
+          @contextmenu="rightClicked($event, tab.id)"
+        >
+          <UIcon
+            v-if="tab.icon"
+            :name="tab.icon.name"
+            class="size-3 shrink-0"
+            :aria-label="tab.icon.label"
+          />
+          <USkeleton v-if="tab.loading" class="h-3 min-w-0 flex-1" />
+          <UIcon v-else-if="symbols" :name="tab.symbol!" class="mx-auto size-4 shrink-0" />
+          <span
+            v-else
+            class="min-w-0 flex-1 truncate"
+            :class="tab.untitled && 'text-muted italic'"
+            data-slot="tab-name"
+            >{{ tab.title }}</span
+          >
+        </button>
+        <button
+          v-if="tab.closable"
+          type="button"
+          class="shrink-0 rounded p-0.5 opacity-0 group-hover:opacity-100 not-aria-disabled:hover:bg-accented"
+          :class="[tab.id === active && 'opacity-100', ICON_DISABLED_LOOK]"
+          :title="tab.closeRefused ?? `Closes ${tab.title}`"
+          :aria-disabled="tab.closeRefused === undefined ? undefined : 'true'"
+          :aria-label="`Close ${tab.title}`"
+          aria-hidden="true"
+          tabindex="-1"
+          @mousedown.prevent
+          @click.stop="closed(tab)"
+        >
+          <UIcon name="i-lucide-x" class="block size-3" />
+        </button>
+      </div>
+    </div>
+    <div class="flex shrink-0 items-center gap-0.5 bg-muted px-1 text-muted">
+      <slot name="controls" />
+      <MagiciansPanelCollapse
+        v-if="canCollapse !== undefined"
+        :can-collapse="canCollapse"
+        @collapse="emit('collapse')"
+      />
+    </div>
+  </section>
+</template>

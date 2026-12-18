@@ -1,0 +1,38 @@
+/* What the macOS window buttons need of a window's title bar, where an app puts them over it
+   (`inset-window` on the page's root), which keeps its size however the page is zoomed. */
+:root {
+  --window-lights: 0px;
+  --window-zoom: 1;
+}
+.inset-window {
+  --window-lights: calc(4.5rem / var(--window-zoom));
+}
+/* The bars that drag a desktop window, which a browser ignores: a window's title bar. The window
+   takes a press on the bar's area before the page sees it, whatever is painted on top, unless a box
+   there says no-drag. So every control in a bar says so, each tab among them, and so does whatever
+   opens over one: a portal hangs off the body and is no child of the bar, and a sash stands beside
+   it. Every app's title bar takes this one rule. */
+.window-bar {
+  -webkit-app-region: drag;
+}
+.window-bar :is(a, button, input, select, textarea, [contenteditable], [data-panel-tab]),
+[role='dialog'],
+[role='listbox'],
+[role='menu'],
+[data-slot='handle'],
+[data-slot='handle']::before {
+  -webkit-app-region: no-drag;
+}
+/* While a tab or a group is carried to another place, the pointer is the drag's: nothing is
+   selected on the way, the cursor holds it wherever it goes, and nothing under it takes the
+   pointer, so no control shows a hover or a tooltip. Only what holds the press does, as it
+   captured the pointer. The page keeps the mark until the pointer moves on after the drop
+   (`windowing/follow-press.ts`). */
+:root[data-carrying],
+:root[data-carrying] * {
+  user-select: none;
+  cursor: grabbing;
+}
+:root[data-carrying] *:not([data-carry-holder]) {
+  pointer-events: none;
+}

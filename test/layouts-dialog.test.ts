@@ -1,0 +1,104 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import MagiciansLayoutsDialog from '../app/components/MagiciansLayoutsDialog.vue';
+import { createLayout } from '../app/windowing/layout.ts';
+
+const dialogOf = () =>
+  mountSuspended(MagiciansLayoutsDialog, {
+    attachTo: document.body,
+    props: {
+      open: true,
+      app: 'Notebook',
+      builtIn: ['Default', 'Review'],
+      description: 'Layouts are kept in Notebook’s settings.',
+      saved: [{ name: 'Writing', layout: createLayout(['page']) }],
+    },
+  });
+const inDialog = <T extends Element = HTMLElement>(selector: string) => [
+  ...document.body.querySelectorAll<T>(`[role=dialog] ${selector}`),
+];
+const nameField = () => inDialog<HTMLInputElement>('[data-testid=layout-name]')[0]!;
+const saveButton = () => inDialog('[data-testid=layout-save]')[0]!;
+/** Saves as the form does, by Return or by its button. */
+async function submit() {
+  inDialog('form')[0]!.dispatchEvent(new Event('submit', { cancelable: true }));
+  await flushPromises();
+}
+async function typed(text: string) {
+  nameField().value = text;
+  nameField().dispatchEvent(new Event('input'));
+  await flushPromises();
+}
+
+describe('MagiciansLayoutsDialog', () => {
+  it('lists the built-in layouts first, then the layouts saved, each to restore or delete', async () => {
+    const dialog = await dialogOf();
+    await flushPromises();
+    expect(inDialog('[data-testid=layout] > span').map((each) => each.textContent)).toEqual([
+      'Default',
+      'Review',
+      'Writing',
+    ]);
+    expect(document.body.querySelector('[role=dialog]')!.textContent).toContain(
+      'Layouts are kept in Notebook’s settings.',
+    );
+    const [keptDefault, keptReview, deleteWriting] = inDialog('[data-testid=layout-delete]');
+    expect([keptDefault, keptReview].map((each) => each!.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+    ]);
+    expect(keptReview!.title).toBe("Review comes with Notebook, so you can't delete it.");
+    expect(deleteWriting!.getAttribute('aria-disabled')).toBe('false');
+    expect(deleteWriting!.title).toBe('Deletes the Writing layout');
+    expect(inDialog('[data-testid=layout-restore]')[2]!.title).toBe(
+      'Lays the panels out as Writing has them',
+    );
+    deleteWriting!.click();
+    expect(dialog.emitted('delete')).toEqual([['Writing']]);
+    inDialog('[data-testid=layout-restore]')[2]!.click();
+    await flushPromises();
+    expect(dialog.emitted('restore')).toEqual([['Writing']]);
+    expect(dialog.emitted('update:open')).toEqual([[false]]);
+    dialog.unmount();
+  });
+
+  it('closes by Escape, saying it has', async () => {
+    const dialog = await dialogOf();
+    await flushPromises();
+    document.body
+      .querySelector('[role=dialog]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(dialog.emitted('update:open')).toEqual([[false]]);
+    dialog.unmount();
+  });
+
+  it('saves under a name typed, saying when it replaces one, and never under Default or no name', async () => {
+    const dialog = await dialogOf();
+    await flushPromises();
+    expect(saveButton().title).toBe('Type a name for the layout first.');
+    await submit();
+    expect(dialog.emitted('save')).toBeUndefined();
+    await typed('default');
+    expect(saveButton().title).toBe('Default comes with Notebook. Choose another name.');
+    await typed(' review');
+    expect(saveButton().title).toBe('Review comes with Notebook. Choose another name.');
+    await typed(' writing ');
+    expect(saveButton().textContent.trim()).toBe('Replace');
+    expect(saveButton().title).toBe("Saves this window's layout in place of writing");
+    await typed('Reading');
+    expect(saveButton().textContent.trim()).toBe('Save');
+    expect(saveButton().title).toBe("Saves this window's layout as Reading");
+    await submit();
+    expect(dialog.emitted('save')).toEqual([['Reading']]);
+    expect(nameField().value).toBe('');
+    // Opened again, the name starts empty.
+    await typed('Half typed');
+    await dialog.setProps({ open: false });
+    await dialog.setProps({ open: true });
+    await flushPromises();
+    expect(nameField().value).toBe('');
+    dialog.unmount();
+  });
+});

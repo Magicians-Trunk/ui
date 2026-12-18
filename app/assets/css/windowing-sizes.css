@@ -1,0 +1,15 @@
+/* The windowing's sizes that the stylesheet draws with. The script's own are in
+   `app/windowing/sizes.ts`, under the same names, and the two are checked to agree.
+
+   - panes-beside (64rem), a Tailwind variant, `panes-beside:` and `max-panes-beside:`: the groups
+     sit beside each other. Narrower, the active editor group fills the window, and each other
+     group leaves a strip on the window's edge and slides over from it.
+   - --windowing-row (2.25rem): the one height of every tab bar and the thickness of every strip,
+     which the drops measure a tab bar by too. */
+@theme {
+  --breakpoint-panes-beside: 64rem;
+}
+
+:root {
+  --windowing-row: 2.25rem;
+}
