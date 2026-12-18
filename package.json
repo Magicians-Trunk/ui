@@ -27,7 +27,7 @@
     "knip": "knip"
   },
   "dependencies": {
-    "@magicians/filesystem": "github:Magicians-Trunk/filesystem#7d07429694958164d214b6027a1cba853e0c53db",
+    "@magicians/filesystem": "github:Magicians-Trunk/filesystem#a73052f64d95fcd8809187f3d1d6016ffb209b54",
     "@nuxt/ui": "4.13.1",
     "tailwindcss": "4.3.5",
     "@jsonforms/core": "3.9.0",

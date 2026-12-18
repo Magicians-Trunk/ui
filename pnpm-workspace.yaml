@@ -36,8 +36,8 @@ allowBuilds:
   koffi: false
   unrs-resolver: false
   vue-demi: false
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db': true
-  '@magicians/filesystem@git+ssh://git@github.com/Magicians-Trunk/filesystem.git#7d07429694958164d214b6027a1cba853e0c53db': true
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/a73052f64d95fcd8809187f3d1d6016ffb209b54': true
+  '@magicians/filesystem@git+ssh://git@github.com/Magicians-Trunk/filesystem.git#a73052f64d95fcd8809187f3d1d6016ffb209b54': true
 blockExoticSubdeps: false
 peerDependencyRules:
   allowAny:

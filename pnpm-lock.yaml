@@ -46,8 +46,8 @@ importers:
         specifier: 3.9.0
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.47(typescript@6.0.3))
       '@magicians/filesystem':
-        specifier: github:Magicians-Trunk/filesystem#7d07429694958164d214b6027a1cba853e0c53db
-        version: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db(tslib@2.8.1)
+        specifier: github:Magicians-Trunk/filesystem#a73052f64d95fcd8809187f3d1d6016ffb209b54
+        version: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/a73052f64d95fcd8809187f3d1d6016ffb209b54(tslib@2.8.1)
       '@nuxt/ui':
         specifier: 4.13.1
         version: 4.13.1(164d0581459deb8429351f2b382ac07c)
@@ -899,8 +899,8 @@ packages:
       '@vue/test-utils':
         optional: true
 
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db}
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/a73052f64d95fcd8809187f3d1d6016ffb209b54':
+    resolution: {gitHosted: true, integrity: sha512-jcIRGf9WmJGQt2+Pp+BukV2QP/y1L/jM3vvmj6hn0Vt1T5GwEcUK8sxeBTSdKTgW6Zrr2vnCHluw5ZVYpKVNjg==, tarball: https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/a73052f64d95fcd8809187f3d1d6016ffb209b54}
     version: 0.1.0
 
   '@mapbox/jsonlint-lines-primitives@2.0.3':
@@ -7769,7 +7769,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/7d07429694958164d214b6027a1cba853e0c53db(tslib@2.8.1)':
+  '@magicians/filesystem@https://codeload.github.com/Magicians-Trunk/filesystem/tar.gz/a73052f64d95fcd8809187f3d1d6016ffb209b54(tslib@2.8.1)':
     dependencies:
       '@jsonjoy.com/fs-fsa-to-node': 4.80.1(tslib@2.8.1)
       memfs: 4.80.1
