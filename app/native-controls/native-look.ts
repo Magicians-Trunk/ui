@@ -5,7 +5,7 @@
  * colour. While the person cannot use it, and it has the `aria-disabled` mark, it takes the app's
  * disabled look.
  */
-import { DISABLED_LOOK } from './disabled-look.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 
 /** The classes of a select or a number field that the system draws, in the theme. */
 export const SELECT_LOOK = `rounded-md border border-accented bg-default text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${DISABLED_LOOK}`;

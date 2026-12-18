@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { StatusData } from '../types/launcher.ts';
+import type { StatusData } from './launcher.ts';
+import { UBadge } from '#components';
+import { computed } from 'vue';
 
 /** A `status` widget: ok, warning, error or unknown, with an optional message. */
 const props = defineProps<{ data: StatusData }>();

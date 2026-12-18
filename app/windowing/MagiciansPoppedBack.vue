@@ -4,6 +4,8 @@
  * end of the panel's first row. The page that popped the panel draws it there, as it draws the
  * panel, so it puts the panel back itself (`back`).
  */
+import { UButton } from '#components';
+
 defineProps<{
   /** Where the panel goes back to, as the tooltip names it. */
   back: string;

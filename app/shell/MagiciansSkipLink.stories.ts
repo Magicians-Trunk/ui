@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansSkipLink from '../app/components/MagiciansSkipLink.vue';
+import MagiciansSkipLink from './MagiciansSkipLink.vue';
 
 const meta: Meta<typeof MagiciansSkipLink> = {
   title: 'Shell/MagiciansSkipLink',

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansStatusBadge from '../app/components/MagiciansStatusBadge.vue';
-import { stateWords } from '../app/utils/state-words.ts';
+import MagiciansStatusBadge from './MagiciansStatusBadge.vue';
+import { stateWords } from './state-words.ts';
 
 const meta: Meta<typeof MagiciansStatusBadge> = {
   title: 'Status/MagiciansStatusBadge',

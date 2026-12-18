@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { levelTip, levels } from '../utils/levels.ts';
-import type { Level } from '../utils/levels.ts';
+import { levelTip, levels } from './levels.ts';
+import type { Level } from './levels.ts';
 
 /** `pageFollows`: the page has presentations of its own, so a level changes how it looks. */
 withDefaults(defineProps<{ level: Level; pageFollows?: boolean }>(), { pageFollows: true });

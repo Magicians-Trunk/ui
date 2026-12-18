@@ -3,15 +3,16 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSSRApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import MagicError from '../app/components/MagicError.vue';
-import MagiciansDashboardShell from '../app/components/MagiciansDashboardShell.vue';
-import MagiciansLevelBar from '../app/components/MagiciansLevelBar.vue';
-import MagiciansLevelStrip from '../app/components/MagiciansLevelStrip.vue';
-import MagiciansPagePanel from '../app/components/MagiciansPagePanel.vue';
-import { edgeFade, useScrollEdges } from '../app/composables/useScrollEdges.ts';
-import { TOOLTIP_DELAY_MS } from '../app/tooltip/useTooltip.ts';
-import { serviceTab } from '../app/utils/service-tab.ts';
-import { mountInApp } from './in-app.ts';
+import MagicError from './MagicError.vue';
+import MagiciansDashboardShell from './MagiciansDashboardShell.vue';
+import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
+import MagiciansLevelStrip from '../levels/MagiciansLevelStrip.vue';
+import MagiciansPagePanel from './MagiciansPagePanel.vue';
+import { edgeFade, useScrollEdges } from './useScrollEdges.ts';
+import { TOOLTIP_DELAY_MS } from '../tooltip/useTooltip.ts';
+import { serviceTab } from '../launcher/service-tab.ts';
+import { mountInApp } from '../../test/in-app.ts';
+import { useColorMode, useRouter } from '#imports';
 
 describe('MagicError', () => {
   it('titles itself with the message, and keeps the status and data under a closed Details', async () => {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansServiceList from '../app/components/MagiciansServiceList.vue';
+import MagiciansServiceList from './MagiciansServiceList.vue';
 
 const meta: Meta<typeof MagiciansServiceList> = {
   title: 'Launcher/MagiciansServiceList',

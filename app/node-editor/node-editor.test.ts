@@ -4,16 +4,9 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import type { VNode } from 'vue';
-import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
-import {
-  KEY_STEP,
-  groupsOn,
-  kindOf,
-  networkAt,
-  nodeBorder,
-  rowsMoved,
-} from '../app/node-editor/network.ts';
-import type { EditorNode, EditorWire, NodeKind, WireEnd } from '../app/node-editor/types.ts';
+import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { KEY_STEP, groupsOn, kindOf, networkAt, nodeBorder, rowsMoved } from './network.ts';
+import type { EditorNode, EditorWire, NodeKind, WireEnd } from './types.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [

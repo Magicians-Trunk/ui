@@ -4,12 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileStyle } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vite-plus/test';
-import { BASE_REM, metrics, PANES_BESIDE, pixels, WIDE } from '../../app/windowing/sizes.ts';
+import { BASE_REM, metrics, PANES_BESIDE, pixels, WIDE } from './sizes.ts';
 
-const css = readFileSync(
-  join(import.meta.dirname, '../../app/assets/css/windowing-sizes.css'),
-  'utf8',
-);
+const css = readFileSync(join(import.meta.dirname, 'windowing-sizes.css'), 'utf8');
 const SET = new Map<string, string>();
 compileStyle({
   filename: 'windowing-sizes.css',

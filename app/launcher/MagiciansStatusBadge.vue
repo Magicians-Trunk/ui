@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { stateWord } from '../utils/state-words.ts';
+import { stateWord } from './state-words.ts';
+import { UBadge } from '#components';
+import { computed } from 'vue';
 
 /**
  * A raw state, such as a SERVICE's or a task's, as a badge in the person's words. `label`: what

@@ -3,8 +3,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import MagiciansReader from '../app/components/MagiciansReader.vue';
-import { BASE_REM, metrics } from '../app/windowing/sizes.ts';
+import MagiciansReader from './MagiciansReader.vue';
+import { BASE_REM, metrics } from '../windowing/sizes.ts';
 
 let wideNow = true;
 vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, wideNow));

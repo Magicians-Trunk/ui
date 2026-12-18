@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansWidgetCard from '../app/components/MagiciansWidgetCard.vue';
+import MagiciansWidgetCard from './MagiciansWidgetCard.vue';
 
 const meta: Meta<typeof MagiciansWidgetCard> = {
   title: 'Launcher/MagiciansWidgetCard',

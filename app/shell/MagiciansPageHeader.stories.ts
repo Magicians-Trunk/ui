@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import UButton from '@nuxt/ui/components/Button.vue';
-import MagiciansPageHeader from '../app/components/MagiciansPageHeader.vue';
+import MagiciansPageHeader from './MagiciansPageHeader.vue';
 
 const meta: Meta<typeof MagiciansPageHeader> = {
   title: 'Shell/MagiciansPageHeader',

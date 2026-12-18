@@ -4,6 +4,8 @@
  * `instant` (a page's "Show it all" button) shows the rest at once, and so does a person who asks
  * for less motion. The text not yet typed keeps its place, so nothing below it moves.
  */
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 const props = withDefaults(defineProps<{ text: string; speed?: number; instant?: boolean }>(), {
   speed: 18,
 });

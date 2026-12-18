@@ -8,7 +8,9 @@
  * layer's import of `@nuxt/ui` can reach another copy of it, whose field this select never finds.
  * Every attribute that it gets goes to the `<select>`.
  */
-import { SELECT_LOOK, SELECT_SIZES } from '../utils/native-look.ts';
+import { SELECT_LOOK, SELECT_SIZES } from './native-look.ts';
+import { computed, nextTick, useTemplateRef } from 'vue';
+import { useFormField } from '@nuxt/ui/composables';
 
 const props = withDefaults(
   defineProps<{

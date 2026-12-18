@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansNativeSelect from '../app/components/MagiciansNativeSelect.vue';
+import MagiciansNativeSelect from './MagiciansNativeSelect.vue';
 
 const meta: Meta<typeof MagiciansNativeSelect> = {
   title: 'Forms/MagiciansNativeSelect',

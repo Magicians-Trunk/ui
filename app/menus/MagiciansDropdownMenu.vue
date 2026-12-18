@@ -6,7 +6,8 @@
  */
 import type { DropdownMenuItem, DropdownMenuSlots } from '@nuxt/ui';
 import { computed } from 'vue';
-import { withoutInlineReasons } from '../utils/menu-items.ts';
+import { withoutInlineReasons } from './menu-items.ts';
+import { UDropdownMenu } from '#components';
 
 const props = defineProps<{ items: T }>();
 const slots = defineSlots<DropdownMenuSlots<T>>();

@@ -3,11 +3,11 @@ import { flushPromises } from '@vue/test-utils';
 import { UModal } from '#components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import MagiciansTooltip from '../app/components/MagiciansTooltip.vue';
-import { TOOLTIP_GAP } from '../app/tooltip/place.ts';
-import { TOOLTIP_DELAY_MS } from '../app/tooltip/useTooltip.ts';
-import { mountInApp } from './in-app.ts';
-import { paintsOver } from './painted.ts';
+import MagiciansTooltip from './MagiciansTooltip.vue';
+import { TOOLTIP_GAP } from './place.ts';
+import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
+import { mountInApp } from '../../test/in-app.ts';
+import { paintsOver } from '../../test/painted.ts';
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 

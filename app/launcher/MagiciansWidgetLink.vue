@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { safeLink, UNSAFE_LINK } from '../links.ts';
-import type { LinkData } from '../types/launcher.ts';
-import { serviceTab } from '../utils/service-tab.ts';
+import { safeLink, UNSAFE_LINK } from './links.ts';
+import type { LinkData } from './launcher.ts';
+import { serviceTab } from './service-tab.ts';
+import { UButton } from '#components';
+import { computed } from 'vue';
 
 /** A `link` widget: one button to somewhere, disabled if it cannot safely lead there. */
 const props = defineProps<{ data: LinkData }>();

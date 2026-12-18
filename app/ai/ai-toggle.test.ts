@@ -1,8 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import MagiciansAiToggle from '../app/components/MagiciansAiToggle.vue';
-import type { AiToggleState } from '../app/types/ai-toggle.ts';
+import MagiciansAiToggle from './MagiciansAiToggle.vue';
+import type { AiToggleState } from './ai-toggle.ts';
 
 async function mount(props: {
   state: AiToggleState;

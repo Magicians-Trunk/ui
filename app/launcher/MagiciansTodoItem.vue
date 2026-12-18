@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { safeLink, todoSchemes } from '../links.ts';
-import type { Todo } from '../types/launcher.ts';
+import { safeLink, todoSchemes } from './links.ts';
+import type { Todo } from './launcher.ts';
+import { ULink, UBadge } from '#components';
 
 /** One to-do: its title as a link, and the PROJECT it belongs to. */
 defineProps<{ todo: Todo }>();

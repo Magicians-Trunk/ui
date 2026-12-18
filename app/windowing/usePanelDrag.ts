@@ -1,17 +1,17 @@
 import { computed, ref, shallowRef, toRaw } from 'vue';
 import type { Ref } from 'vue';
-import { find, movePanel } from '../windowing/layout.ts';
-import type { DropTarget, Layout, Rect } from '../windowing/layout.ts';
-import { joinsAway, moveGroup } from '../windowing/layout-commands.ts';
-import { windowRects } from '../windowing/window-rects.ts';
-import type { WindowFit } from '../windowing/window-rects.ts';
-import { dropTargetAt } from '../windowing/layout-drag.ts';
-import type { DropHit, DropRules } from '../windowing/layout-drag.ts';
-import { describeDrop, LEAVES } from '../windowing/drag.ts';
-import type { DropPicture } from '../windowing/drag.ts';
-import { followPress, isElement } from '../windowing/follow-press.ts';
-import type { Point } from '../windowing/follow-press.ts';
-import { WIDE } from '../windowing/sizes.ts';
+import { find, movePanel } from './layout.ts';
+import type { DropTarget, Layout, Rect } from './layout.ts';
+import { joinsAway, moveGroup } from './layout-commands.ts';
+import { windowRects } from './window-rects.ts';
+import type { WindowFit } from './window-rects.ts';
+import { dropTargetAt } from './layout-drag.ts';
+import type { DropHit, DropRules } from './layout-drag.ts';
+import { describeDrop, LEAVES } from './drag.ts';
+import type { DropPicture } from './drag.ts';
+import { followPress, isElement } from './follow-press.ts';
+import type { Point } from './follow-press.ts';
+import { WIDE } from './sizes.ts';
 
 /** What a drag carries: one panel by its tab, or a whole group by its tab bar. */
 export type Carried = { kind: 'panel'; panel: string } | { kind: 'group'; groupId: string };

@@ -7,6 +7,8 @@
  * Leave `says` out only when the label already says it in full. An icon button has no `label`, so
  * it needs `says`. Every attribute it gets goes to the button.
  */
+import { UButton } from '#components';
+
 const props = defineProps<{ label?: string; says?: string; reason?: string; loading?: boolean }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>

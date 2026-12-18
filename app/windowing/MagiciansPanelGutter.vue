@@ -6,9 +6,10 @@
  * = key shares the room evenly, as VS Code's Even Group Widths does. It says where it sits in its split, for a screen reader. Beside a collapsed
  * group it stays put, and says why, but Enter still brings the group back.
  */
-import type { Direction } from '../windowing/layout.ts';
-import { keyedEdge, pressEdge, remIn } from '../windowing/press.ts';
-import { metrics } from '../windowing/sizes.ts';
+import type { Direction } from './layout.ts';
+import { keyedEdge, pressEdge, remIn } from './press.ts';
+import { metrics } from './sizes.ts';
+import { useTemplateRef } from 'vue';
 
 const props = withDefaults(
   defineProps<{

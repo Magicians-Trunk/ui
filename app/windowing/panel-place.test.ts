@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import MagiciansPanelPlace from '../app/components/MagiciansPanelPlace.vue';
+import MagiciansPanelPlace from './MagiciansPanelPlace.vue';
 
 const classesOf = (element: Element) => [...element.classList];
 const LOOK = { header: 'look-header', body: 'look-body', footer: 'look-footer' };

@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import { addPanel, createLayout, must } from '../../app/windowing/layout.ts';
-import { collapse } from '../../app/windowing/layout-fold.ts';
-import type { Group, Layout, Rect, Split } from '../../app/windowing/layout.ts';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
-import type { Fit } from '../../app/windowing/layout-rects.ts';
-import { pixels } from '../../app/windowing/sizes.ts';
-import { resizeEdge } from '../../app/windowing/layout-drag.ts';
-import { checkLayout, eachOnce } from '../../app/windowing/layout-check.ts';
+import { addPanel, createLayout, must } from './layout.ts';
+import { collapse } from './layout-fold.ts';
+import type { Group, Layout, Rect, Split } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
+import type { Fit } from './layout-rects.ts';
+import { pixels } from './sizes.ts';
+import { resizeEdge } from './layout-drag.ts';
+import { checkLayout, eachOnce } from './layout-check.ts';
 
 const box: Rect = { x: 0, y: 0, w: 1600, h: 800 };
 

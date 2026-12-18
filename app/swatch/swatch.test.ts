@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansSwatch from '../app/components/MagiciansSwatch.vue';
+import MagiciansSwatch from './MagiciansSwatch.vue';
 
 describe('MagiciansSwatch', () => {
   it('is a dot of its colour with a ring, hidden from a screen reader and saying nothing', async () => {

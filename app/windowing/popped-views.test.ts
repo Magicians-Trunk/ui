@@ -1,9 +1,9 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import MagiciansPoppedBack from '../app/components/MagiciansPoppedBack.vue';
-import MagiciansPoppedBar from '../app/components/MagiciansPoppedBar.vue';
-import MagiciansPoppedPlaces from '../app/components/MagiciansPoppedPlaces.vue';
+import MagiciansPoppedBack from './MagiciansPoppedBack.vue';
+import MagiciansPoppedBar from './MagiciansPoppedBar.vue';
+import MagiciansPoppedPlaces from './MagiciansPoppedPlaces.vue';
 
 describe('the way back from a window of its own', () => {
   it('names where the panel goes back to, and asks for it to go back', async () => {

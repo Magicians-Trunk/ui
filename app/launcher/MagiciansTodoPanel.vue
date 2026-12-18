@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { Todo } from '../types/launcher.ts';
+import type { Todo } from './launcher.ts';
 import MagiciansTodoItem from './MagiciansTodoItem.vue';
+import { UCard } from '#components';
 
 /** The Launcher's to-do panel: changes that await approval, onboarding steps, asks of a person. */
 defineProps<{ todos: Todo[] }>();

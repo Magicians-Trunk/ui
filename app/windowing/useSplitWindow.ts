@@ -1,13 +1,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, toRaw } from 'vue';
 import type { Ref } from 'vue';
-import { activate, find, groupsOf, must } from '../windowing/layout.ts';
-import { collapse, restore } from '../windowing/layout-fold.ts';
-import { evenSizes } from '../windowing/layout-commands.ts';
-import type { Group, Layout, Rect, Side } from '../windowing/layout.ts';
-import type { Rects } from '../windowing/layout-rects.ts';
-import { drawnAt, groupOf, narrowPlaces, sideOf } from '../windowing/split-window.ts';
-import { remIn } from '../windowing/press.ts';
-import { BASE_REM, WIDE } from '../windowing/sizes.ts';
+import { activate, find, groupsOf, must } from './layout.ts';
+import { collapse, restore } from './layout-fold.ts';
+import { evenSizes } from './layout-commands.ts';
+import type { Group, Layout, Rect, Side } from './layout.ts';
+import type { Rects } from './layout-rects.ts';
+import { drawnAt, groupOf, narrowPlaces, sideOf } from './split-window.ts';
+import { remIn } from './press.ts';
+import { BASE_REM, WIDE } from './sizes.ts';
 import {
   foldedIn,
   moveEdge,
@@ -15,8 +15,8 @@ import {
   stripHolding,
   stripPlace,
   windowRects,
-} from '../windowing/window-rects.ts';
-import type { WindowFit } from '../windowing/window-rects.ts';
+} from './window-rects.ts';
+import type { WindowFit } from './window-rects.ts';
 
 /** The window's box under its title bar, `top` pixels high, which the panels share. */
 const windowBox = (top = 0) => ({

@@ -5,6 +5,9 @@ import { MASK, useFact } from './read-only.ts';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { useLockedReason } from './locked.ts';
+import { UInput } from '#components';
+import MagiciansReasonButton from '../tooltip/MagiciansReasonButton.vue';
+import { computed, ref } from 'vue';
 
 /**
  * Names and their values, for an object of free-form string fields (`additionalProperties`).

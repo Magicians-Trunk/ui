@@ -1,7 +1,7 @@
 /** The one press follower: a click or a carry, and every way a carry ends, once and cleanly. */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { followPress } from '../../app/windowing/follow-press.ts';
-import type { PressHandlers } from '../../app/windowing/follow-press.ts';
+import { followPress } from './follow-press.ts';
+import type { PressHandlers } from './follow-press.ts';
 
 /** A tab on the page, whose presses `followPress` follows, and what the handlers heard. */
 function tabOnPage() {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansAiToggle from '../app/components/MagiciansAiToggle.vue';
+import MagiciansAiToggle from './MagiciansAiToggle.vue';
 
 const meta: Meta<typeof MagiciansAiToggle> = {
   title: 'Shell/MagiciansAiToggle',

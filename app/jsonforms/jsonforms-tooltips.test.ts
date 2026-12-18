@@ -1,8 +1,8 @@
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { assert, describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
-import { LOCKED } from '../app/jsonforms/locked.ts';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
+import { LOCKED } from './locked.ts';
 
 const NONE_ON = 'None is on: turn it off to give a value';
 

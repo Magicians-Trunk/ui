@@ -1,13 +1,13 @@
 import { mediaQueryList } from '@magicians/config/vitest/media-query';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ref, toRaw } from 'vue';
-import { usePanelDrag } from '../../app/composables/usePanelDrag.ts';
-import type { Layout } from '../../app/windowing/layout.ts';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
-import { groupOf } from '../../app/windowing/split-window.ts';
-import { groupsOf } from '../../app/windowing/layout.ts';
-import { BASE_REM } from '../../app/windowing/sizes.ts';
-import { first } from './split-app.ts';
+import { usePanelDrag } from './usePanelDrag.ts';
+import type { Layout } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
+import { groupOf } from './split-window.ts';
+import { groupsOf } from './layout.ts';
+import { BASE_REM } from './sizes.ts';
+import { first } from '../../test/split-app.ts';
 
 const box = { x: 0, y: 0, w: 1200, h: 800 };
 

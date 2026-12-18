@@ -5,6 +5,8 @@
  * tab it shows into a window of its own. Where that tab can't have one, the button stays,
  * disabled, and says why.
  */
+import { UButton } from '#components';
+
 const { reason } = defineProps<{
   /** The name of the tab the group shows, such as "History", which its button names. */
   name: string;

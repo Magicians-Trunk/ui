@@ -7,7 +7,8 @@
  * tooltip. Its class goes to the label around it, and every other attribute that it gets, such as
  * its `title`, to the `<input>`.
  */
-import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from '../utils/native-look.ts';
+import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
+import { computed, nextTick, useAttrs, useId, useTemplateRef } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(

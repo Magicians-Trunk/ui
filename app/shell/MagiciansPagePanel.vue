@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /** A dashboard page: its title in the navbar, with room on the right for the page's buttons. */
+import { UDashboardPanel, UDashboardNavbar } from '#components';
+
 defineProps<{ id: string; title: string }>();
 </script>
 

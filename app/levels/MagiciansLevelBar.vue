@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useScreenLevel } from '../composables/useScreenLevel.ts';
+import { useScreenLevel } from './useScreenLevel.ts';
 import MagiciansLevelStrip from './MagiciansLevelStrip.vue';
+import { USkeleton } from '#components';
 
 /** The screen's level above a dashboard, in a plain browser. The desktop app's frame has its own. */
 const { place, level, pageFollows, pick } = useScreenLevel();

@@ -2,7 +2,7 @@ import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { flushPromises } from '@vue/test-utils';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
+import MagiciansJsonForms from '../app/jsonforms/MagiciansJsonForms.vue';
 import type { WizardQuery } from '../app/jsonforms/ask-when.ts';
 import { labelFromOf } from '../app/jsonforms/label-from.ts';
 

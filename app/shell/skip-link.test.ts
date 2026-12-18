@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import MagiciansSkipLink from '../app/components/MagiciansSkipLink.vue';
-import { mountInApp } from './in-app.ts';
+import MagiciansSkipLink from './MagiciansSkipLink.vue';
+import { mountInApp } from '../../test/in-app.ts';
 
 const shown = () => document.body.querySelector('a')!;
 

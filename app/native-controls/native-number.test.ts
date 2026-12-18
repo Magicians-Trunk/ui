@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import MagiciansNativeNumber from '../app/components/MagiciansNativeNumber.vue';
+import MagiciansNativeNumber from './MagiciansNativeNumber.vue';
 
 describe("the system's own number field", () => {
   it('is named by its label above it, and takes what it is given', async () => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { safeLink, UNSAFE_LINK } from '../links.ts';
-import { serviceTab } from '../utils/service-tab.ts';
+import { safeLink, UNSAFE_LINK } from './links.ts';
+import { serviceTab } from './service-tab.ts';
+import { UButton } from '#components';
+import { computed } from 'vue';
 
 /**
  * The other apps a SERVICE routes besides its dashboard (authentik's admin, OpenBao's UI), as "Open

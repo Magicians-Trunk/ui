@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import MagiciansReasonButton from '../app/components/MagiciansReasonButton.vue';
-import { mountInApp } from './in-app.ts';
+import MagiciansReasonButton from './MagiciansReasonButton.vue';
+import { mountInApp } from '../../test/in-app.ts';
 
 const shown = () => document.body.querySelector('button')!;
 

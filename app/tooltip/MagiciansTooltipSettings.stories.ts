@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansTooltipSettings from '../app/components/MagiciansTooltipSettings.vue';
+import MagiciansTooltipSettings from './MagiciansTooltipSettings.vue';
 
 const meta: Meta<typeof MagiciansTooltipSettings> = {
   title: 'Forms/MagiciansTooltipSettings',

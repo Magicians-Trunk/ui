@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
-import MagiciansTree from '../app/components/MagiciansTree.vue';
-import MagiciansTreeFold from '../app/components/MagiciansTreeFold.vue';
-import { useTreeFolds } from '../app/composables/useTreeFolds.ts';
-import { useTreeKeys } from '../app/composables/useTreeKeys.ts';
-import { flatRows, rowsOf } from '../app/tree/rows.ts';
-import type { Row } from '../app/tree/rows.ts';
+import MagiciansTree from './MagiciansTree.vue';
+import MagiciansTreeFold from './MagiciansTreeFold.vue';
+import { useTreeFolds } from './useTreeFolds.ts';
+import { useTreeKeys } from './useTreeKeys.ts';
+import { flatRows, rowsOf } from './rows.ts';
+import type { Row } from './rows.ts';
 
 interface Item {
   id: string;

@@ -5,7 +5,9 @@ import type {
   FolderListing,
   FolderPick,
   NativeFolderDialog,
-} from '../types/folders.ts';
+} from './folders.ts';
+import { UButton, UModal, UIcon, UBadge } from '#components';
+import { computed, ref, watch } from 'vue';
 
 /**
  * Picks a folder The Trunk can reach, and the person types nothing by hand. In a browser it

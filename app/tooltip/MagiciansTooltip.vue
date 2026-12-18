@@ -13,9 +13,9 @@
  */
 import { computed, toValue } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
-import { besideWhat } from '../tooltip/place.ts';
-import { useTooltip } from '../tooltip/useTooltip.ts';
-import type { TooltipGroups } from '../tooltip/useTooltip.ts';
+import { besideWhat } from './place.ts';
+import { useTooltip } from './useTooltip.ts';
+import type { TooltipGroups } from './useTooltip.ts';
 import MagiciansTooltipBubble from './MagiciansTooltipBubble.vue';
 
 /** `textSize` is the size of the text the tooltip sits beside, as a CSS length. */

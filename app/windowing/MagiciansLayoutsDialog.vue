@@ -7,8 +7,10 @@
  * name already saved replaces that layout, and the button says so. Restore closes the dialog, so
  * the panels show. The app keeps the layouts, and does what the person asks.
  */
-import { builtInNamed, layoutNamed } from '../windowing/saved-layouts.ts';
-import type { SavedLayout } from '../windowing/saved-layouts.ts';
+import { builtInNamed, layoutNamed } from './saved-layouts.ts';
+import type { SavedLayout } from './saved-layouts.ts';
+import { UModal, UButton, UFormField, UInput } from '#components';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps<{
   /** The app's built-in layouts, Default first, which nobody can delete or save over. */

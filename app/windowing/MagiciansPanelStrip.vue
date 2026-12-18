@@ -10,7 +10,8 @@
  * A press on the strip selects no text, and nor does the rest of a double-click: its second press
  * lands where the group came back.
  */
-import { selectNothingInRun } from '../windowing/press.ts';
+import { selectNothingInRun } from './press.ts';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 
 const props = defineProps<{
   label: string;

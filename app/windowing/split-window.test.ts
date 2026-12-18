@@ -1,17 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
-import { pixels } from '../../app/windowing/sizes.ts';
-import type { LayoutNode } from '../../app/windowing/layout.ts';
-import {
-  drawnAt,
-  edgeName,
-  groupOf,
-  narrowPlaces,
-  paneId,
-  sideOf,
-} from '../../app/windowing/split-window.ts';
-import { first, group, split, withBottom } from './split-app.ts';
+import { computeRects } from './layout-rects.ts';
+import { pixels } from './sizes.ts';
+import type { LayoutNode } from './layout.ts';
+import { drawnAt, edgeName, groupOf, narrowPlaces, paneId, sideOf } from './split-window.ts';
+import { first, group, split, withBottom } from '../../test/split-app.ts';
 
 const box = { x: 0, y: 0, w: 1200, h: 800 };
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagicError from '../app/components/MagicError.vue';
+import MagicError from './MagicError.vue';
 
 const meta: Meta<typeof MagicError> = { title: 'Shell/MagicError', component: MagicError };
 export default meta;

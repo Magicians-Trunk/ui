@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansNativeRadios from '../app/components/MagiciansNativeRadios.vue';
+import MagiciansNativeRadios from './MagiciansNativeRadios.vue';
 
 describe("the system's own radios", () => {
   const items = [

@@ -2,8 +2,8 @@ import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { flushPromises } from '@vue/test-utils';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
-import type { WizardQuery } from '../app/jsonforms/ask-when.ts';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
+import type { WizardQuery } from './ask-when.ts';
 import {
   choicesFromOf,
   choicesOf,
@@ -11,7 +11,7 @@ import {
   factOf,
   FILL_IN_FIRST,
   noChoices,
-} from '../app/jsonforms/from-query.ts';
+} from './from-query.ts';
 
 const schema: JsonSchema = {
   type: 'object',

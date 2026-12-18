@@ -1,9 +1,9 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansPageHeader from '../app/components/MagiciansPageHeader.vue';
-import MagiciansStatusBadge from '../app/components/MagiciansStatusBadge.vue';
-import MagiciansAiSpendDays from '../app/components/MagiciansAiSpendDays.vue';
-import MagiciansAiSpendPanel from '../app/components/MagiciansAiSpendPanel.vue';
+import MagiciansPageHeader from '../app/shell/MagiciansPageHeader.vue';
+import MagiciansStatusBadge from '../app/launcher/MagiciansStatusBadge.vue';
+import MagiciansAiSpendDays from '../app/ai/MagiciansAiSpendDays.vue';
+import MagiciansAiSpendPanel from '../app/ai/MagiciansAiSpendPanel.vue';
 
 describe('MagiciansPageHeader', () => {
   it('renders title, optional description and slots', async () => {

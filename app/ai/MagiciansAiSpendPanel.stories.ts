@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansAiSpendPanel from '../app/components/MagiciansAiSpendPanel.vue';
+import MagiciansAiSpendPanel from './MagiciansAiSpendPanel.vue';
 
 const meta: Meta<typeof MagiciansAiSpendPanel> = {
   title: 'Ai@Home/MagiciansAiSpendPanel',

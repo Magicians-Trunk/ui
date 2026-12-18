@@ -6,7 +6,8 @@
  * is an icon's tooltip in an area that is off and set to hide its icons' tooltips too. The rows
  * show what they get, and tell of each change as the groups' new choices.
  */
-import type { TooltipGroupChoice } from '../tooltip/useTooltip.ts';
+import type { TooltipGroupChoice } from './useTooltip.ts';
+import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 
 /** `areas` names each area whose tooltips a person can turn off, and where it is in the window. */
 const props = defineProps<{

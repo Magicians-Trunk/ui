@@ -1,7 +1,8 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent } from 'vue';
-import { mountInApp } from './in-app.ts';
+import { mountInApp } from '../../test/in-app.ts';
+import { useToast } from '@nuxt/ui/composables';
 
 const WORDS = 'First could not be saved: the disk is full.';
 

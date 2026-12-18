@@ -1,15 +1,15 @@
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
 import {
   ajvWithTextLengths,
   lengthProblem,
   textLengthFrom,
   textLengthKeyword,
   textLengthOf,
-} from '../app/jsonforms/text-length.ts';
-import { textCountsKey } from '../app/utils/text-counts.ts';
+} from './text-length.ts';
+import { textCountsKey } from './text-counts.ts';
 
 /** Counts what a person sees as one character (a grapheme), trimmed, as a SERVICE might. */
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });

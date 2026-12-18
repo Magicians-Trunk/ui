@@ -2,10 +2,11 @@ import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import MagiciansFolderPicker from '../app/components/MagiciansFolderPicker.vue';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
-import { nativeFolderDialog, slug } from '../app/jsonforms/folder-browser.ts';
-import type { BrowseFolders } from '../app/types/folders.ts';
+import MagiciansFolderPicker from './MagiciansFolderPicker.vue';
+import MagiciansJsonForms from '../jsonforms/MagiciansJsonForms.vue';
+import { nativeFolderDialog, slug } from '../jsonforms/folder-browser.ts';
+import type { BrowseFolders } from './folders.ts';
+import { nextTick } from 'vue';
 
 /** A shared folder `/s` with `projects/garden` (a PROJECT), `projects/full`, and `projects/new`. */
 const tree: Record<string, { name: string; project?: boolean; empty?: boolean }[]> = {

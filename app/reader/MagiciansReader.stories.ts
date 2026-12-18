@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansReader from '../app/components/MagiciansReader.vue';
+import MagiciansReader from './MagiciansReader.vue';
 
 const meta: Meta<typeof MagiciansReader> = {
   title: 'Shell/MagiciansReader',

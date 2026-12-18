@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
 
 const meta: Meta<typeof MagiciansJsonForms> = {
   title: 'Wizards/MagiciansJsonForms',

@@ -11,8 +11,8 @@
  */
 import { computed, provide } from 'vue';
 import type { VNode } from 'vue';
-import type { DrawnRow, Row, TreeItem } from '../tree/rows.ts';
-import { treeStateKey } from '../tree/tree-state.ts';
+import type { DrawnRow, Row, TreeItem } from './rows.ts';
+import { treeStateKey } from './tree-state.ts';
 import MagiciansTreeRow from './MagiciansTreeRow.vue';
 
 const props = withDefaults(

@@ -8,6 +8,9 @@
  * MagiciansDashboardShell the page's guard drops such a press. The early returns cover uses
  * outside it.
  */
+import { UButton, UModal, USkeleton } from '#components';
+import { computed, ref } from 'vue';
+
 const props = defineProps<{
   label: string;
   icon?: string;

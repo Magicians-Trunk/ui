@@ -6,7 +6,7 @@
  */
 import { UIcon } from '#components';
 import { inject } from 'vue';
-import { DISABLED_LOOK } from '../utils/disabled-look.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
 import { useNodeChoice } from './node-choice.ts';
 import type { EditorNode, NodeKind } from './types.ts';

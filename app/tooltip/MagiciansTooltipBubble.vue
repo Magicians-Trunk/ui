@@ -13,11 +13,11 @@
  * tooltip describes has its text alone as its description.
  */
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
-import { TOOLTIP_FRAME, TOOLTIP_TEXT } from '../tooltip/frame.ts';
-import { placeTooltip, TOOLTIP_GAP } from '../tooltip/place.ts';
-import type { Side } from '../tooltip/place.ts';
-import type { TooltipBy } from '../tooltip/tooltip-by.ts';
-import { LAYERS } from '../utils/layers.ts';
+import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './frame.ts';
+import { placeTooltip, TOOLTIP_GAP } from './place.ts';
+import type { Side } from './place.ts';
+import type { TooltipBy } from './tooltip-by.ts';
+import { LAYERS } from '../theme/layers.ts';
 import type { Rect } from '../windowing/layout.ts';
 
 /** `textSize` is the size of the text the tooltip sits beside, as a CSS length. */

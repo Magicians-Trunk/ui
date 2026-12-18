@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansSwatch from '../app/components/MagiciansSwatch.vue';
+import MagiciansSwatch from './MagiciansSwatch.vue';
 
 const meta: Meta<typeof MagiciansSwatch> = {
   title: 'Forms/MagiciansSwatch',

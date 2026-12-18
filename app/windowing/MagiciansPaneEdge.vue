@@ -6,11 +6,13 @@
  * group, the other side, as "Secondary Side Bar width", and between two others, both, as "Sash
  * between History and Proposed Changes".
  */
-import type { GutterRects } from '../windowing/layout-rects.ts';
-import type { Layout, LayoutNode } from '../windowing/layout.ts';
-import { edgeName } from '../windowing/split-window.ts';
-import type { PlaceName } from '../windowing/split-window.ts';
-import { placed } from '../windowing/press.ts';
+import type { GutterRects } from './layout-rects.ts';
+import type { Layout, LayoutNode } from './layout.ts';
+import { edgeName } from './split-window.ts';
+import type { PlaceName } from './split-window.ts';
+import { placed } from './press.ts';
+import MagiciansPanelGutter from './MagiciansPanelGutter.vue';
+import { computed } from 'vue';
 
 const props = defineProps<{
   edge: GutterRects;

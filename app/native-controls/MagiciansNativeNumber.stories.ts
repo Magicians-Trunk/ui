@@ -1,6 +1,6 @@
 import type { InputHTMLAttributes } from 'vue';
 import type { ComponentPropsAndSlots, Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansNativeNumber from '../app/components/MagiciansNativeNumber.vue';
+import MagiciansNativeNumber from './MagiciansNativeNumber.vue';
 
 /** Its props, and the attributes it passes on to its `<input>`. */
 type Args = ComponentPropsAndSlots<typeof MagiciansNativeNumber> &

@@ -2,12 +2,12 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { nextTick } from 'vue';
 import { enableAutoUnmount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import MagiciansPanelGutter from '../../app/components/MagiciansPanelGutter.vue';
-import MagiciansPanelStrip from '../../app/components/MagiciansPanelStrip.vue';
-import MagiciansPanelTabs from '../../app/components/MagiciansPanelTabs.vue';
-import { ICON_DISABLED_LOOK } from '../../app/utils/disabled-look.ts';
-import { keyedEdge, placed, pressEdge } from '../../app/windowing/press.ts';
-import type { PanelTab } from '../../app/types/panel-tabs.ts';
+import MagiciansPanelGutter from './MagiciansPanelGutter.vue';
+import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
+import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
+import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
+import { keyedEdge, placed, pressEdge } from './press.ts';
+import type { PanelTab } from './panel-tabs.ts';
 
 // Each strip listens on the page, so nothing a test mounts outlives it, even when it fails.
 enableAutoUnmount(afterEach);

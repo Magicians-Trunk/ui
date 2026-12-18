@@ -1,8 +1,8 @@
 import type { ControlElement, JsonSchema } from '@jsonforms/core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
-import { MASK } from '../app/jsonforms/read-only.ts';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
+import { MASK } from './read-only.ts';
 
 const schema: JsonSchema = {
   type: 'object',

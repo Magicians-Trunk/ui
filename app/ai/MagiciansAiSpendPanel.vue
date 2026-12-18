@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import type { KeyBudget, SpendDay, SpendRow } from '../types/ai-spend.ts';
-import { usd } from '../utils/usd.ts';
+import type { KeyBudget, SpendDay, SpendRow } from './ai-spend.ts';
+import { usd } from './usd.ts';
+import { USkeleton, UProgress } from '#components';
+import MagiciansAiSpendDays from './MagiciansAiSpendDays.vue';
+import { computed } from 'vue';
 
 /**
  * The AI spend panel (Ai@Home Service, The Cost Dashboard): the total, what each group cost, what

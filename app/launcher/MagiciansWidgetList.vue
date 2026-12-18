@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { safeLink } from '../links.ts';
-import type { ListData } from '../types/launcher.ts';
+import { safeLink } from './links.ts';
+import type { ListData } from './launcher.ts';
+import { ULink } from '#components';
 
 /** A `list` widget: rows of a label, an optional value and an optional link. */
 defineProps<{ data: ListData }>();

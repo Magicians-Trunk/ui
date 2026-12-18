@@ -1,9 +1,9 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
-import MagiciansPanelControls from '../app/components/MagiciansPanelControls.vue';
-import MagiciansPanelDrop from '../app/components/MagiciansPanelDrop.vue';
-import MagiciansPanelCollapse from '../app/components/MagiciansPanelCollapse.vue';
-import { ICON_DISABLED_LOOK } from '../app/utils/disabled-look.ts';
+import MagiciansPanelControls from './MagiciansPanelControls.vue';
+import MagiciansPanelDrop from './MagiciansPanelDrop.vue';
+import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
+import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 
 describe('MagiciansPanelDrop', () => {
   it('draws where a carried panel lands, the mark among the tabs, and says what letting go does', async () => {

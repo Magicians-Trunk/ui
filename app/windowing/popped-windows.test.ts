@@ -1,15 +1,10 @@
 /** Windows of their own that hold an editor group, with its own tab bar. */
 import { describe, expect, it } from 'vite-plus/test';
-import { allPanels, createLayout } from '../../app/windowing/layout.ts';
-import type { Layout } from '../../app/windowing/layout.ts';
-import { checkLayout } from '../../app/windowing/layout-check.ts';
-import { dock, placePopped, popOut, popOutOwn } from '../../app/windowing/layout-popped.ts';
-import {
-  joinWindow,
-  poppedWindows,
-  showInWindow,
-  windowHolding,
-} from '../../app/windowing/layout-popped-windows.ts';
+import { allPanels, createLayout } from './layout.ts';
+import type { Layout } from './layout.ts';
+import { checkLayout } from './layout-check.ts';
+import { dock, placePopped, popOut, popOutOwn } from './layout-popped.ts';
+import { joinWindow, poppedWindows, showInWindow, windowHolding } from './layout-popped-windows.ts';
 
 const at = { x: 40, y: 60, width: 320, height: 480 };
 const elsewhere = { x: 400, y: 60, width: 320, height: 480 };

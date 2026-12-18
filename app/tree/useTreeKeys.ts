@@ -1,8 +1,8 @@
 import type { Ref } from 'vue';
-import type { Row, TreeItem } from '../tree/rows.ts';
-import { treeActionOf } from '../tree/tree-keys.ts';
-import type { TreeAction } from '../tree/tree-keys.ts';
-import { charactersOf, typeAhead, typedMatch } from '../tree/type-ahead.ts';
+import type { Row, TreeItem } from './rows.ts';
+import { treeActionOf } from './tree-keys.ts';
+import type { TreeAction } from './tree-keys.ts';
+import { charactersOf, typeAhead, typedMatch } from './type-ahead.ts';
 
 /** What the keys do to the tree, which the app carries out. */
 export interface TreeKeyParts<T extends TreeItem<T>> {

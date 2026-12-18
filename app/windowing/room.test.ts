@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import { find, must } from '../../app/windowing/layout.ts';
-import type { Drawer, Group, Layout, LayoutNode, Rect, Split } from '../../app/windowing/layout.ts';
-import { leastOf } from '../../app/windowing/layout-lengths.ts';
-import { computeRects, sizingOf } from '../../app/windowing/layout-rects.ts';
-import type { Rects } from '../../app/windowing/layout-rects.ts';
-import { resizeEdge, showGroupRoom, showRoom } from '../../app/windowing/layout-drag.ts';
+import { find, must } from './layout.ts';
+import type { Drawer, Group, Layout, LayoutNode, Rect, Split } from './layout.ts';
+import { leastOf } from './layout-lengths.ts';
+import { computeRects, sizingOf } from './layout-rects.ts';
+import type { Rects } from './layout-rects.ts';
+import { resizeEdge, showGroupRoom, showRoom } from './layout-drag.ts';
 
-import { pixels } from '../../app/windowing/sizes.ts';
+import { pixels } from './sizes.ts';
 
 const { gutter, least: minPanel, row: strip } = pixels();
 const sizing = sizingOf();

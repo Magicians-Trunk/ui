@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import MagiciansNativeSelect from '../app/components/MagiciansNativeSelect.vue';
+import MagiciansNativeSelect from './MagiciansNativeSelect.vue';
 
 describe("the system's own select", () => {
   it('lists its choices, named or plain, and shows the one it is given', async () => {

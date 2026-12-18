@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import MagiciansTooltipBubble from '../app/components/MagiciansTooltipBubble.vue';
+import MagiciansTooltipBubble from './MagiciansTooltipBubble.vue';
 import {
   besideWhat,
   CURSOR_HEIGHT,
@@ -9,8 +9,8 @@ import {
   firstSide,
   placeTooltip,
   TOOLTIP_GAP,
-} from '../app/tooltip/place.ts';
-import type { TooltipBy } from '../app/tooltip/tooltip-by.ts';
+} from './place.ts';
+import type { TooltipBy } from './tooltip-by.ts';
 
 const room = { w: 800, h: 600 };
 const size = { w: 100, h: 20 };

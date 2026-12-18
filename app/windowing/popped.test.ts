@@ -1,14 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  activate,
-  allPanels,
-  createLayout,
-  locate,
-  movePanel,
-  removePanel,
-} from '../../app/windowing/layout.ts';
-import { checkLayout, eachOnce } from '../../app/windowing/layout-check.ts';
+import { activate, allPanels, createLayout, locate, movePanel, removePanel } from './layout.ts';
+import { checkLayout, eachOnce } from './layout-check.ts';
 import {
   canPopOut,
   dock,
@@ -18,7 +11,7 @@ import {
   popOutOwn,
   popOut,
   poppedOf,
-} from '../../app/windowing/layout-popped.ts';
+} from './layout-popped.ts';
 import { onScreen } from '../../desktop/popped-window.ts';
 
 const at = { x: 40, y: 60, width: 320, height: 480 };

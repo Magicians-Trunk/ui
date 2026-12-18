@@ -4,9 +4,9 @@ import { getTransformForBounds } from '@vue-flow/core';
 import type { Dimensions } from '@vue-flow/core';
 import { computed, shallowRef } from 'vue';
 import type { ShallowRef } from 'vue';
-import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
-import { networkAt } from '../app/node-editor/network.ts';
-import type { EditorNode, EditorWire, NodeKind } from '../app/node-editor/types.ts';
+import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { networkAt } from './network.ts';
+import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [

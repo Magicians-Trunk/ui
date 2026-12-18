@@ -2,11 +2,11 @@ import { mediaQueryList } from '@magicians/config/vitest/media-query';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref, toRaw } from 'vue';
-import { useSplitWindow } from '../../app/composables/useSplitWindow.ts';
-import { find } from '../../app/windowing/layout.ts';
-import { groupOf } from '../../app/windowing/split-window.ts';
-import type { Layout } from '../../app/windowing/layout.ts';
-import { first, group, split } from './split-app.ts';
+import { useSplitWindow } from './useSplitWindow.ts';
+import { find } from './layout.ts';
+import { groupOf } from './split-window.ts';
+import type { Layout } from './layout.ts';
+import { first, group, split } from '../../test/split-app.ts';
 
 let wideNow = true;
 vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, wideNow));

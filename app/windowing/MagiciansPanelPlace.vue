@@ -10,9 +10,12 @@
  */
 import type { ComponentPublicInstance } from 'vue';
 import type { SlideoverProps } from '@nuxt/ui';
-import { paneId } from '../windowing/split-window.ts';
-import type { Side } from '../windowing/layout.ts';
-import { BUSY_LOOK } from '../utils/disabled-look.ts';
+import { paneId } from './split-window.ts';
+import type { Side } from './layout.ts';
+import { BUSY_LOOK } from '../theme/disabled-look.ts';
+import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
+import { USlideover } from '#components';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 

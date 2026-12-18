@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { rendererProps } from '@jsonforms/vue';
+import { UAlert } from '#components';
+import { computed } from 'vue';
 
 /** Shown for anything the renderers below do not cover, such as arrays and nested objects. */
 const props = defineProps(rendererProps());

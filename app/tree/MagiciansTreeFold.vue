@@ -4,6 +4,8 @@
  * is open. A row with nothing in it keeps its room, so the titles line up. The tree's own keys fold
  * a row too, so the button takes no focus and a screen reader hears the row's state instead.
  */
+import { UIcon } from '#components';
+
 defineProps<{
   open: boolean;
   /** Whether the row holds anything to fold. */

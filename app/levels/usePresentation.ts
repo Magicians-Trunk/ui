@@ -1,5 +1,6 @@
-import { firstLevel, isLevel, levelAttribute } from '../utils/levels.ts';
-import type { Level } from '../utils/levels.ts';
+import { firstLevel, isLevel, levelAttribute } from './levels.ts';
+import type { Level } from './levels.ts';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 /**
  * The presentation the shell gives this page, as it changes. The shell sets it on the page's root

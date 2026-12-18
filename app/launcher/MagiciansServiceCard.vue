@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { usePresentation } from '../composables/usePresentation.ts';
-import { safeLink, UNSAFE_LINK } from '../links.ts';
-import type { ServiceInfo } from '../types/launcher.ts';
-import { uptime } from '../utils/uptime.ts';
+import { usePresentation } from '../levels/usePresentation.ts';
+import { safeLink, UNSAFE_LINK } from './links.ts';
+import type { ServiceInfo } from './launcher.ts';
+import { uptime } from './uptime.ts';
 import MagiciansAppLinks from './MagiciansAppLinks.vue';
 import MagiciansStatusBadge from './MagiciansStatusBadge.vue';
+import { UCard, UIcon, UBadge, UButton } from '#components';
+import { computed } from 'vue';
 
 /**
  * A SERVICE in a PROJECT, for a person who wants to know if it is on, if it is broken, and if it

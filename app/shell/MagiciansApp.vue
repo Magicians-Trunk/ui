@@ -5,6 +5,7 @@
  */
 import type { ThemeDefaults, ToastProps } from '@nuxt/ui';
 import type { ButtonHTMLAttributes } from 'vue';
+import { UTheme, UApp } from '#components';
 
 /**
  * A person can choose and copy a toast's words, like any other message. A swipe away would take

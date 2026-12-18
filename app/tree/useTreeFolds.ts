@@ -1,7 +1,8 @@
 import { onMounted, watch } from 'vue';
 import type { Ref } from 'vue';
 import { z } from 'zod';
-import type { Row, TreeItem } from '../tree/rows.ts';
+import type { Row, TreeItem } from './rows.ts';
+import { useState } from '#imports';
 
 /** What the person folded and opened by hand, as session storage keeps it. */
 const SavedFolds = z.object({ closed: z.array(z.string()), opened: z.array(z.string()) });

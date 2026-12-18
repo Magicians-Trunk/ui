@@ -1,7 +1,7 @@
 import type { JsonFormsSubStates } from '@jsonforms/core';
 import { computed, inject } from 'vue';
 import type { InjectionKey } from 'vue';
-import type { FolderListing, NativeFolderDialog } from '../types/folders.ts';
+import type { FolderListing, NativeFolderDialog } from '../folder-picker/folders.ts';
 
 /**
  * Lists folders through the query a folder control's `browse` option names (`folders.list`): the

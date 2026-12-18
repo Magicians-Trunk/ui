@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { SpendDay } from '../types/ai-spend.ts';
-import { usd } from '../utils/usd.ts';
+import type { SpendDay } from './ai-spend.ts';
+import { usd } from './usd.ts';
+import { computed } from 'vue';
 
 /** What AI cost each day, oldest first: a bar per day against the priciest day. */
 const props = defineProps<{ days: SpendDay[] }>();

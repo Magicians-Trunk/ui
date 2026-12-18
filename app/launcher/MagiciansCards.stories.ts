@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import { onUnmounted } from 'vue';
-import MagiciansCatalogCard from '../app/components/MagiciansCatalogCard.vue';
-import MagiciansServiceCard from '../app/components/MagiciansServiceCard.vue';
-import { levelAttribute } from '../app/utils/levels.ts';
+import MagiciansCatalogCard from './MagiciansCatalogCard.vue';
+import MagiciansServiceCard from './MagiciansServiceCard.vue';
+import { levelAttribute } from '../levels/levels.ts';
 
 const meta: Meta<typeof MagiciansServiceCard> = {
   title: 'Launcher/MagiciansServiceCard',

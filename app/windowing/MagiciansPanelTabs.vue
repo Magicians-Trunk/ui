@@ -19,9 +19,9 @@
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
 import { computed, nextTick, useTemplateRef } from 'vue';
-import type { PanelTab, TabSide } from '../types/panel-tabs.ts';
-import { useNamesFit } from '../composables/useNamesFit.ts';
-import { ICON_DISABLED_LOOK } from '../utils/disabled-look.ts';
+import type { PanelTab, TabSide } from './panel-tabs.ts';
+import { useNamesFit } from './useNamesFit.ts';
+import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
 
 const props = withDefaults(

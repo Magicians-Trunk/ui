@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansFolderPicker from '../app/components/MagiciansFolderPicker.vue';
-import type { BrowseFolders } from '../app/types/folders.ts';
+import MagiciansFolderPicker from './MagiciansFolderPicker.vue';
+import type { BrowseFolders } from './folders.ts';
 
 /** A shared folder with a projects folder, one PROJECT in it, and an empty folder. */
 const tree: Record<string, { name: string; project?: boolean; empty?: boolean }[]> = {

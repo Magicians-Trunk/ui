@@ -5,8 +5,10 @@ import {
   levelsMeta,
   mirroredPresentations,
   presentationFor,
-} from '../utils/levels.ts';
-import type { Level } from '../utils/levels.ts';
+} from './levels.ts';
+import type { Level } from './levels.ts';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from '#imports';
 
 /** Where a dashboard keeps its level. Storage is per origin, so each SERVICE has its own. */
 const savedLevel = 'magicians-level';

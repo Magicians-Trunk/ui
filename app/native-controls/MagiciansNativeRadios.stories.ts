@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansNativeRadios from '../app/components/MagiciansNativeRadios.vue';
+import MagiciansNativeRadios from './MagiciansNativeRadios.vue';
 
 const meta: Meta<typeof MagiciansNativeRadios> = {
   title: 'Forms/MagiciansNativeRadios',

@@ -3,16 +3,9 @@ import { VueFlow } from '@vue-flow/core';
 import type { Dimensions, ViewportTransform } from '@vue-flow/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
-import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
-import {
-  MAP_SIZE,
-  MUTED_NODE,
-  MUTED_WIRE,
-  NARROW_PANE,
-  ZOOM_RANGE,
-  toFlow,
-} from '../app/node-editor/network.ts';
-import type { EditorNode, EditorWire, NodeKind } from '../app/node-editor/types.ts';
+import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { MAP_SIZE, MUTED_NODE, MUTED_WIRE, NARROW_PANE, ZOOM_RANGE, toFlow } from './network.ts';
+import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 /** A network that its app lays out: each node sits below the one it waits on. */
 const KINDS: NodeKind[] = [

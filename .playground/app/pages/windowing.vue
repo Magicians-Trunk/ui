@@ -8,7 +8,7 @@
  * strip. Make the window narrow to slide the other groups over the page. Save and restore layouts,
  * which this page alone keeps. Windows of their own need a desktop app, so this page has none.
  */
-import type { PanelTab } from '../../../app/types/panel-tabs.ts';
+import type { PanelTab } from '../../../app/windowing/panel-tabs.ts';
 import { activate, createLayout, groupsOf } from '../../../app/windowing/layout.ts';
 import { canCollapse, collapse } from '../../../app/windowing/layout-fold.ts';
 import type { Group, Layout, LayoutNode } from '../../../app/windowing/layout.ts';
@@ -21,8 +21,17 @@ import {
   layoutNamed,
 } from '../../../app/windowing/saved-layouts.ts';
 import type { SavedLayout } from '../../../app/windowing/saved-layouts.ts';
-import { useSplitWindow } from '../../../app/composables/useSplitWindow.ts';
-import { usePanelDrag } from '../../../app/composables/usePanelDrag.ts';
+import { useSplitWindow } from '../../../app/windowing/useSplitWindow.ts';
+import { usePanelDrag } from '../../../app/windowing/usePanelDrag.ts';
+import MagiciansPanelPlace from '../../../app/windowing/MagiciansPanelPlace.vue';
+import MagiciansPanelTabs from '../../../app/windowing/MagiciansPanelTabs.vue';
+import MagiciansPageHeader from '../../../app/shell/MagiciansPageHeader.vue';
+import { UButton } from '#components';
+import MagiciansNativeCheckbox from '../../../app/native-controls/MagiciansNativeCheckbox.vue';
+import MagiciansPaneEdge from '../../../app/windowing/MagiciansPaneEdge.vue';
+import MagiciansPanelDrop from '../../../app/windowing/MagiciansPanelDrop.vue';
+import MagiciansLayoutsDialog from '../../../app/windowing/MagiciansLayoutsDialog.vue';
+import { ref, toRaw } from 'vue';
 
 const NAMES: Record<string, string> = {
   page: 'Page',

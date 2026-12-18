@@ -5,10 +5,10 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import type { VNode } from 'vue';
-import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
-import { GROUP_PAD, layOut } from '../app/node-editor/expand.ts';
-import { KEY_STEP, toFlow } from '../app/node-editor/network.ts';
-import type { EditorNode, EditorWire, NodeKind } from '../app/node-editor/types.ts';
+import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { GROUP_PAD, layOut } from './expand.ts';
+import { KEY_STEP, toFlow } from './network.ts';
+import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 /** A rem in pixels, as the test page draws it. */
 const REM = 16;

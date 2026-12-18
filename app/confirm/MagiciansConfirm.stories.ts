@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansConfirm from '../app/components/MagiciansConfirm.vue';
+import MagiciansConfirm from './MagiciansConfirm.vue';
 
 const meta: Meta<typeof MagiciansConfirm> = {
   title: 'Forms/MagiciansConfirm',

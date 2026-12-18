@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansTodoPanel from '../app/components/MagiciansTodoPanel.vue';
+import MagiciansTodoPanel from './MagiciansTodoPanel.vue';
 
 const meta: Meta<typeof MagiciansTodoPanel> = {
   title: 'Launcher/MagiciansTodoPanel',

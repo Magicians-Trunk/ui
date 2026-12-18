@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { withoutInlineReasons } from '../app/utils/menu-items.ts';
+import { withoutInlineReasons } from './menu-items.ts';
 
 const REASON = 'Select two or more items in the binder to merge them.';
 

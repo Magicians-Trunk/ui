@@ -4,17 +4,14 @@ import { UTabs } from '#components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
 import type { ComponentPublicInstance, MaybeRefOrGetter } from 'vue';
-import MagiciansPanelTabs from '../app/components/MagiciansPanelTabs.vue';
-import MagiciansSelect from '../app/components/MagiciansSelect.vue';
-import MagiciansTooltip from '../app/components/MagiciansTooltip.vue';
-import {
-  useMagiciansUnavailable,
-  useMagiciansUnavailableTabs,
-} from '../app/composables/useMagiciansUnavailable.ts';
-import { CURSOR_HEIGHT, TOOLTIP_GAP, tooltipAt } from '../app/tooltip/place.ts';
-import { TOOLTIP_DELAY_MS } from '../app/tooltip/useTooltip.ts';
-import type { TooltipGroups } from '../app/tooltip/useTooltip.ts';
-import { mountInApp } from './in-app.ts';
+import MagiciansPanelTabs from '../windowing/MagiciansPanelTabs.vue';
+import MagiciansSelect from '../select/MagiciansSelect.vue';
+import MagiciansTooltip from './MagiciansTooltip.vue';
+import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagiciansUnavailable.ts';
+import { CURSOR_HEIGHT, TOOLTIP_GAP, tooltipAt } from './place.ts';
+import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
+import type { TooltipGroups } from './useTooltip.ts';
+import { mountInApp } from '../../test/in-app.ts';
 
 /** Lets what waits on timers and promises finish. */
 async function settle(ms = 0) {

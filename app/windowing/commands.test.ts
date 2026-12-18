@@ -1,8 +1,8 @@
 /** The window's commands on the layout: a whole group moved, maximized, evened, and found. */
 import { describe, expect, it } from 'vite-plus/test';
-import { allPanels, find, groupsOf, removePanel } from '../../app/windowing/layout.ts';
-import type { Layout, LayoutNode, Split } from '../../app/windowing/layout.ts';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
+import { allPanels, find, groupsOf, removePanel } from './layout.ts';
+import type { Layout, LayoutNode, Split } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
 import {
   evenGroups,
   evenSizes,
@@ -12,9 +12,9 @@ import {
   joinsAway,
   moveGroup,
   toggleMaximize,
-} from '../../app/windowing/layout-commands.ts';
-import { checkLayout } from '../../app/windowing/layout-check.ts';
-import { first, withBottom } from './split-app.ts';
+} from './layout-commands.ts';
+import { checkLayout } from './layout-check.ts';
+import { first, withBottom } from '../../test/split-app.ts';
 
 const box = { x: 0, y: 0, w: 1200, h: 800 };
 const order = (layout: Layout) => groupsOf(layout.root).map(({ id }) => id);

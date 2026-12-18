@@ -1,7 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vite-plus/test';
-import MagiciansPanelTabs from '../../app/components/MagiciansPanelTabs.vue';
-import type { PanelTab } from '../../app/types/panel-tabs.ts';
+import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
+import type { PanelTab } from './panel-tabs.ts';
+import { nextTick } from 'vue';
 
 const tabs: PanelTab[] = ['A', 'B', 'C'].map((title) => ({
   id: title.toLowerCase(),

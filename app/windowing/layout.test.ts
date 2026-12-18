@@ -13,20 +13,14 @@ import {
   removePanel,
   setDrawer,
   unfoldAround,
-} from '../../app/windowing/layout.ts';
-import {
-  FOLD_REFUSED,
-  canCollapse,
-  collapse,
-  foldOf,
-  restore,
-} from '../../app/windowing/layout-fold.ts';
-import type { Group, Layout, LayoutNode, Rect, Side, Split } from '../../app/windowing/layout.ts';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
-import { flip, referenceNode } from '../../app/windowing/layout-commands.ts';
-import { checkLayout } from '../../app/windowing/layout-check.ts';
-import { pixels } from '../../app/windowing/sizes.ts';
-import { dropTargetAt, resizeDrawer, resizeEdge } from '../../app/windowing/layout-drag.ts';
+} from './layout.ts';
+import { FOLD_REFUSED, canCollapse, collapse, foldOf, restore } from './layout-fold.ts';
+import type { Group, Layout, LayoutNode, Rect, Side, Split } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
+import { flip, referenceNode } from './layout-commands.ts';
+import { checkLayout } from './layout-check.ts';
+import { pixels } from './sizes.ts';
+import { dropTargetAt, resizeDrawer, resizeEdge } from './layout-drag.ts';
 
 const box: Rect = { x: 76, y: 76, w: 1100, h: 700 };
 const base = () => createLayout(['a', 'b', 'c']);

@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
-@import './windowing-sizes.css';
-@import './windowing.css';
+@import '../windowing/windowing-sizes.css';
+@import '../windowing/windowing.css';
 @import './reading.css';
 
 /* Let Tailwind see the classes of the layer's components, the tooltip's frame and the shared
-   looks, when another app uses the layer. */
-@source "../../components";
-@source "../../tooltip";
-@source "../../utils";
+   looks, when another app uses the layer. The tests and stories stay out of an app's styles. */
+@source "..";
+@source not "../**/*.test.ts";
+@source not "../**/*.stories.ts";
 
 @layer theme {
   :root {

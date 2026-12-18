@@ -5,7 +5,7 @@
  * button itself, says what a click does. The step that shows is the list's current step. A screen
  * reader hears each step's place from the list, so the number is hidden from it.
  */
-import type { MagiciansStep } from '../types/stepper.ts';
+import type { MagiciansStep } from './stepper.ts';
 
 defineProps<{ steps: MagiciansStep[] }>();
 const model = defineModel<number>({ required: true });

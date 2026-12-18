@@ -18,8 +18,9 @@
  * Every attribute it gets goes to Nuxt UI's select.
  */
 import { computed, useAttrs, useId, useTemplateRef, watchPostEffect } from 'vue';
-import type { MagiciansSelectItem } from '../types/select.ts';
-import MagiciansSwatch from './MagiciansSwatch.vue';
+import type { MagiciansSelectItem } from './select.ts';
+import MagiciansSwatch from '../swatch/MagiciansSwatch.vue';
+import { USelect } from '#components';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ items: MagiciansSelectItem[] }>();

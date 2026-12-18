@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { VisAxis, VisGroupedBar, VisLine, VisXYContainer } from '@unovis/vue';
-import type { ChartData } from '../types/launcher.ts';
+import type { ChartData } from './launcher.ts';
+import { ClientOnly } from '#components';
+import { computed } from 'vue';
 
 /** A `chart` widget: line or bars, one per series, over x values in the order they first appear. */
 const props = defineProps<{ data: ChartData }>();

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansTooltipBubble from '../app/components/MagiciansTooltipBubble.vue';
-import { cursorAt } from '../app/tooltip/place.ts';
+import MagiciansTooltipBubble from './MagiciansTooltipBubble.vue';
+import { cursorAt } from './place.ts';
 
 /** The tooltip's look alone, beside a given rect: what a view that draws for another uses. */
 const meta: Meta<typeof MagiciansTooltipBubble> = {

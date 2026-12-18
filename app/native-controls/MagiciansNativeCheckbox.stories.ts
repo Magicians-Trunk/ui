@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansNativeCheckbox from '../app/components/MagiciansNativeCheckbox.vue';
+import MagiciansNativeCheckbox from './MagiciansNativeCheckbox.vue';
 
 const meta: Meta<typeof MagiciansNativeCheckbox> = {
   title: 'Forms/MagiciansNativeCheckbox',

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { safeLink, UNSAFE_LINK } from '../links.ts';
-import type { Widget } from '../types/launcher.ts';
+import { safeLink, UNSAFE_LINK } from './links.ts';
+import type { Widget } from './launcher.ts';
 import MagiciansWidgetChart from './MagiciansWidgetChart.vue';
 import MagiciansWidgetLink from './MagiciansWidgetLink.vue';
 import MagiciansWidgetList from './MagiciansWidgetList.vue';
 import MagiciansWidgetStat from './MagiciansWidgetStat.vue';
 import MagiciansWidgetStatus from './MagiciansWidgetStatus.vue';
+import { UCard, UButton } from '#components';
 
 /** A SERVICE's widget on the home view: the title, the SERVICE's link, and the body for its kind. */
 defineProps<{ widget: Widget }>();

@@ -7,16 +7,17 @@ import type {
 } from '@jsonforms/core';
 import { JsonForms } from '@jsonforms/vue';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import { checksKey, noWizardQuery, wizardQueryKey } from '../jsonforms/ask-when.ts';
-import type { WizardQuery } from '../jsonforms/ask-when.ts';
-import { folderBrowserKey, noFolderBrowser } from '../jsonforms/folder-browser.ts';
-import type { FolderBrowser } from '../jsonforms/folder-browser.ts';
-import { lastStepKey } from '../jsonforms/last-step.ts';
-import { nativeControlsKey } from '../jsonforms/native.ts';
-import { magiciansRenderers } from '../jsonforms/renderers.ts';
-import { sendReason } from '../jsonforms/send-reason.ts';
-import { ajvWithTextLengths } from '../jsonforms/text-length.ts';
-import { textCountsKey } from '../utils/text-counts.ts';
+import { checksKey, noWizardQuery, wizardQueryKey } from './ask-when.ts';
+import type { WizardQuery } from './ask-when.ts';
+import { folderBrowserKey, noFolderBrowser } from './folder-browser.ts';
+import type { FolderBrowser } from './folder-browser.ts';
+import { lastStepKey } from './last-step.ts';
+import { nativeControlsKey } from './native.ts';
+import { magiciansRenderers } from './renderers.ts';
+import { sendReason } from './send-reason.ts';
+import { ajvWithTextLengths } from './text-length.ts';
+import { textCountsKey } from './text-counts.ts';
+import { computed, inject, provide, reactive, watch } from 'vue';
 
 /**
  * A JSON Forms form on Nuxt UI: a wizard's request schema with its `x-trunk-wizard` UI schema.

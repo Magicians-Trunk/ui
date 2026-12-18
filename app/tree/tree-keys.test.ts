@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import { computed, shallowRef } from 'vue';
 import { clearNuxtState } from '#imports';
-import { useTreeFolds } from '../app/composables/useTreeFolds.ts';
-import { useTreeKeys } from '../app/composables/useTreeKeys.ts';
-import type { TreeKeyParts } from '../app/composables/useTreeKeys.ts';
-import { flatRows, rowsOf } from '../app/tree/rows.ts';
-import type { Row } from '../app/tree/rows.ts';
-import { treeActionOf } from '../app/tree/tree-keys.ts';
+import { useTreeFolds } from './useTreeFolds.ts';
+import { useTreeKeys } from './useTreeKeys.ts';
+import type { TreeKeyParts } from './useTreeKeys.ts';
+import { flatRows, rowsOf } from './rows.ts';
+import type { Row } from './rows.ts';
+import { treeActionOf } from './tree-keys.ts';
 
 interface Item {
   id: string;

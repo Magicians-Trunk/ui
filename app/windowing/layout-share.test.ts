@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createLayout } from '../../app/windowing/layout.ts';
-import type { Layout } from '../../app/windowing/layout.ts';
-import { addWithShare } from '../../app/windowing/layout-share.ts';
-import { groupOf } from '../../app/windowing/split-window.ts';
+import { createLayout } from './layout.ts';
+import type { Layout } from './layout.ts';
+import { addWithShare } from './layout-share.ts';
+import { groupOf } from './split-window.ts';
 
 /** Each part of the window's split, as its share of the room in hundredths. */
 function shares({ root }: Layout): number[] {

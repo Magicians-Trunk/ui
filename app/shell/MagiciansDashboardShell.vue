@@ -1,15 +1,28 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui';
 import { useLocale } from '@nuxt/ui/composables';
-import MagiciansAppLinks from './MagiciansAppLinks.vue';
-import MagiciansLevelBar from './MagiciansLevelBar.vue';
-import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
-import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
-import { inTheApp } from '../composables/useScreenLevel.ts';
-import MagiciansTooltip from './MagiciansTooltip.vue';
-import { useMagiciansUnavailable } from '../composables/useMagiciansUnavailable.ts';
-import { edgeFade, useScrollEdges } from '../composables/useScrollEdges.ts';
-import { withoutInlineReasons } from '../utils/menu-items.ts';
+import MagiciansAppLinks from '../launcher/MagiciansAppLinks.vue';
+import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
+import MagiciansPanelCollapse from '../windowing/MagiciansPanelCollapse.vue';
+import MagiciansPanelStrip from '../windowing/MagiciansPanelStrip.vue';
+import { inTheApp } from '../levels/useScreenLevel.ts';
+import MagiciansTooltip from '../tooltip/MagiciansTooltip.vue';
+import { useMagiciansUnavailable } from '../tooltip/useMagiciansUnavailable.ts';
+import { edgeFade, useScrollEdges } from './useScrollEdges.ts';
+import { withoutInlineReasons } from '../menus/menu-items.ts';
+import {
+  UDashboardGroup,
+  UHeader,
+  UButton,
+  UNavigationMenu,
+  USkeleton,
+  UColorModeButton,
+  UDashboardSidebar,
+  UTheme,
+  UFooter,
+} from '#components';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { useColorMode } from '#imports';
 
 /**
  * The frame of every dashboard. Its header holds the way back to the Launcher (`launcher`, left

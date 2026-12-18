@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /** The fields of an oRPC error body (or any SERVICE error) that a person needs to read. */
+import { UAlert } from '#components';
+
 export interface MagicErrorBody {
   /** The machine code. The page never shows it, since the message says what went wrong. */
   code: string;

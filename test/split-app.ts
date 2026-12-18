@@ -1,6 +1,6 @@
 /** A made-up app's window of free splits, for the windowing's tests. */
-import { createLayout } from '../../app/windowing/layout.ts';
-import type { Group, Layout, LayoutNode } from '../../app/windowing/layout.ts';
+import { createLayout } from '../app/windowing/layout.ts';
+import type { Group, Layout, LayoutNode } from '../app/windowing/layout.ts';
 
 export const group = (id: string, panels: string[], collapsed = false): Group => ({
   type: 'group',

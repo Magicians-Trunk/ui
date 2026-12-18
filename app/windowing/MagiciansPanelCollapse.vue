@@ -5,8 +5,8 @@
  * window, it stays, disabled, and says why (`FOLD_REFUSED`).
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
-import { ICON_DISABLED_LOOK } from '../utils/disabled-look.ts';
-import { FOLD_REFUSED } from '../windowing/layout-fold.ts';
+import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
+import { FOLD_REFUSED } from './layout-fold.ts';
 
 const { canCollapse } = defineProps<{
   /** Whether something else in the window stays open to take the group's room. */

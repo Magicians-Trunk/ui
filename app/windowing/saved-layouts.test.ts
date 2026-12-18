@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import { createLayout } from '../../app/windowing/layout.ts';
+import { createLayout } from './layout.ts';
 import {
   builtInNamed,
   DEFAULT_LAYOUT,
   layoutNamed,
   withLayout,
   withoutLayout,
-} from '../../app/windowing/saved-layouts.ts';
+} from './saved-layouts.ts';
 
 const one = createLayout(['one']);
 const two = createLayout(['two']);

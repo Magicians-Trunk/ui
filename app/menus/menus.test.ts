@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import MagiciansContextMenu from '../app/components/MagiciansContextMenu.vue';
-import MagiciansDropdownMenu from '../app/components/MagiciansDropdownMenu.vue';
-import { mountInApp } from './in-app.ts';
+import MagiciansContextMenu from './MagiciansContextMenu.vue';
+import MagiciansDropdownMenu from './MagiciansDropdownMenu.vue';
+import { mountInApp } from '../../test/in-app.ts';
 
 const REASON = 'Select two or more items in the binder to merge them.';
 const ITEMS = [

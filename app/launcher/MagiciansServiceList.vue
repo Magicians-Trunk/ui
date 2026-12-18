@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { ServiceInfo } from '../types/launcher.ts';
+import type { ServiceInfo } from './launcher.ts';
 import MagiciansServiceCard from './MagiciansServiceCard.vue';
+import { USkeleton, UButton } from '#components';
+import { computed, ref, useId } from 'vue';
 
 /**
  * Every SERVICE, in groups by PROJECT: a plain summary line, filters for all and running, then each

@@ -1,11 +1,12 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
-import MagiciansTree from '../app/components/MagiciansTree.vue';
-import MagiciansTreeFold from '../app/components/MagiciansTreeFold.vue';
-import { useTreeFolds } from '../app/composables/useTreeFolds.ts';
-import { flatRows, keptRows, rowsOf } from '../app/tree/rows.ts';
-import type { DrawnRow, Row } from '../app/tree/rows.ts';
+import MagiciansTree from './MagiciansTree.vue';
+import MagiciansTreeFold from './MagiciansTreeFold.vue';
+import { useTreeFolds } from './useTreeFolds.ts';
+import { flatRows, keptRows, rowsOf } from './rows.ts';
+import type { DrawnRow, Row } from './rows.ts';
+import { clearNuxtState } from '#imports';
 
 interface Item {
   id: string;

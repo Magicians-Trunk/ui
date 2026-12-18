@@ -6,7 +6,8 @@
  */
 import type { ContextMenuItem, ContextMenuSlots } from '@nuxt/ui';
 import { computed } from 'vue';
-import { withoutInlineReasons } from '../utils/menu-items.ts';
+import { withoutInlineReasons } from './menu-items.ts';
+import { UContextMenu } from '#components';
 
 const props = defineProps<{ items: T }>();
 const slots = defineSlots<ContextMenuSlots<T>>();

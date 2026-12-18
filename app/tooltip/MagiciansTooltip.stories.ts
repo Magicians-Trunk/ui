@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import UButton from '@nuxt/ui/components/Button.vue';
-import MagiciansTooltip from '../app/components/MagiciansTooltip.vue';
-import { useMagiciansUnavailable } from '../app/composables/useMagiciansUnavailable.ts';
+import MagiciansTooltip from './MagiciansTooltip.vue';
+import { useMagiciansUnavailable } from './useMagiciansUnavailable.ts';
 
 const meta: Meta<typeof MagiciansTooltip> = {
   title: 'Shell/MagiciansTooltip',

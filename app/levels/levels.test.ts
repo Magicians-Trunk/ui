@@ -1,12 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  isLevel,
-  levelTip,
-  levels,
-  mirroredPresentations,
-  presentationFor,
-} from '../app/utils/levels.ts';
+import { isLevel, levelTip, levels, mirroredPresentations, presentationFor } from './levels.ts';
 
 describe('levels', () => {
   it('are four, simplest first', () => {

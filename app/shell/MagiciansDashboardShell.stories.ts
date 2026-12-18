@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UDashboardNavbar from '@nuxt/ui/components/DashboardNavbar.vue';
 import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue';
-import MagiciansDashboardShell from '../app/components/MagiciansDashboardShell.vue';
+import MagiciansDashboardShell from './MagiciansDashboardShell.vue';
 
 const meta: Meta<typeof MagiciansDashboardShell> = {
   title: 'Shell/MagiciansDashboardShell',

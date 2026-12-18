@@ -8,7 +8,8 @@
  * One choice can be off on its own, with its own `reason`. Every attribute that it gets goes to
  * the `<fieldset>`.
  */
-import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from '../utils/native-look.ts';
+import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
+import { useId, useTemplateRef } from 'vue';
 
 const props = withDefaults(
   defineProps<{

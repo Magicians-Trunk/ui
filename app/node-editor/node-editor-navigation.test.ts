@@ -4,9 +4,9 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import type { VNode } from 'vue';
-import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
-import { KEY_STEP, inOrder, nodeBorder, pinchedAt } from '../app/node-editor/network.ts';
-import type { EditorNode, NodeKind } from '../app/node-editor/types.ts';
+import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { KEY_STEP, inOrder, nodeBorder, pinchedAt } from './network.ts';
+import type { EditorNode, NodeKind } from './types.ts';
 
 /** A rem in pixels, as the test page draws it. */
 const REM = 16;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { AiToggleState } from '../types/ai-toggle.ts';
+import type { AiToggleState } from './ai-toggle.ts';
+import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 
 /**
  * The AI control: a light and an on/off switch beside it, the system's own tick box read out as a

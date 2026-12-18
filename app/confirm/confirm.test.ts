@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import MagiciansConfirm from '../app/components/MagiciansConfirm.vue';
+import MagiciansConfirm from './MagiciansConfirm.vue';
 
 const props = {
   label: 'Remove',

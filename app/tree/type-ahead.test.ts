@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { charactersOf, TYPE_AHEAD_MS, typeAhead, typedMatch } from '../app/tree/type-ahead.ts';
+import { charactersOf, TYPE_AHEAD_MS, typeAhead, typedMatch } from './type-ahead.ts';
 
 const NAMES = ['Draft', 'Scene', 'Second', 'Draft notes', 'sketch'];
 

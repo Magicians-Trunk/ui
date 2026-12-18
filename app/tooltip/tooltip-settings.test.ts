@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansTooltipSettings from '../app/components/MagiciansTooltipSettings.vue';
+import MagiciansTooltipSettings from './MagiciansTooltipSettings.vue';
 
 const AREAS = [
   { label: 'Binder', value: 'binder', where: 'the binder' },

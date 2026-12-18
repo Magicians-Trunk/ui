@@ -8,8 +8,8 @@
  * on the screen.
  */
 import { computed, useTemplateRef } from 'vue';
-import type { DropPicture } from '../windowing/drag.ts';
-import { placed } from '../windowing/press.ts';
+import type { DropPicture } from './drag.ts';
+import { placed } from './press.ts';
 
 const props = defineProps<{
   picture: DropPicture;

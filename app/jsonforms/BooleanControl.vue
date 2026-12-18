@@ -6,6 +6,8 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { useLockedReason } from './locked.ts';
 import { describedBy, useNativeControls } from './native.ts';
+import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
+import { USwitch } from '#components';
 
 /**
  * A switch. Its tooltip is the field's `description`, or why it is disabled. A read-only one is a

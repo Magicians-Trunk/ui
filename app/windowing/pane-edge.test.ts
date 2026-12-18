@@ -1,9 +1,9 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
-import MagiciansPaneEdge from '../app/components/MagiciansPaneEdge.vue';
-import { createLayout } from '../app/windowing/layout.ts';
-import type { Group, Layout, LayoutNode } from '../app/windowing/layout.ts';
-import { computeRects } from '../app/windowing/layout-rects.ts';
+import MagiciansPaneEdge from './MagiciansPaneEdge.vue';
+import { createLayout } from './layout.ts';
+import type { Group, Layout, LayoutNode } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
 
 /** A made-up app: a tree, a page with a note under it, and two tabs stacked on the right. */
 const group = (id: string, panels: string[], collapsed = false): Group => ({

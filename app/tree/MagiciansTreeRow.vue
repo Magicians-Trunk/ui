@@ -7,8 +7,8 @@
  */
 import { computed, inject } from 'vue';
 import type { FunctionalComponent, VNode } from 'vue';
-import type { DrawnRow, Row, TreeItem } from '../tree/rows.ts';
-import { treeStateKey } from '../tree/tree-state.ts';
+import type { DrawnRow, Row, TreeItem } from './rows.ts';
+import { treeStateKey } from './tree-state.ts';
 
 const props = defineProps<{
   row: Row<T>;

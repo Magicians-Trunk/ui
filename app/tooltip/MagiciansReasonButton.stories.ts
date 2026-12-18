@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansReasonButton from '../app/components/MagiciansReasonButton.vue';
+import MagiciansReasonButton from './MagiciansReasonButton.vue';
 
 const meta: Meta<typeof MagiciansReasonButton> = {
   title: 'Forms/MagiciansReasonButton',

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import { useToast } from '@nuxt/ui/composables';
-import MagiciansApp from '../app/components/MagiciansApp.vue';
+import MagiciansApp from './MagiciansApp.vue';
 
 /**
  * Every story already sits in `MagiciansApp`, as every app's page does. So a story shows only the

@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'vue';
 import type { ComponentPropsAndSlots, Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansSelect from '../app/components/MagiciansSelect.vue';
+import MagiciansSelect from './MagiciansSelect.vue';
 
 /** Its props, and the `title` it passes on to its select, after the reasons. */
 type Args = ComponentPropsAndSlots<typeof MagiciansSelect> & Pick<HTMLAttributes, 'title'>;

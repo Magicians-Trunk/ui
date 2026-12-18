@@ -3,8 +3,8 @@ import type { ControlElement, JsonSchema, UISchemaElement } from '@jsonforms/cor
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import MagiciansJsonForms from '../app/components/MagiciansJsonForms.vue';
-import { sendReason } from '../app/jsonforms/send-reason.ts';
+import MagiciansJsonForms from './MagiciansJsonForms.vue';
+import { sendReason } from './send-reason.ts';
 
 const schema: JsonSchema = {
   type: 'object',

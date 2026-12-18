@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vite-plus/test';
-import MagiciansPanelTabs from '../../app/components/MagiciansPanelTabs.vue';
+import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 
 describe("MagiciansPanelTabs' stand-in names", () => {
   it('shows a name that stands in for a title in grey italic, and tells a screen reader so', async () => {

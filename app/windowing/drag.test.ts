@@ -1,19 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { createDrag, describeDrop } from '../../app/windowing/drag.ts';
-import type { DragHost, DropPicture } from '../../app/windowing/drag.ts';
-import {
-  addPanel,
-  allPanels,
-  createLayout,
-  movePanel,
-  removePanel,
-} from '../../app/windowing/layout.ts';
-import type { Layout } from '../../app/windowing/layout.ts';
-import { computeRects } from '../../app/windowing/layout-rects.ts';
-import type { Room } from '../../app/windowing/layout-rects.ts';
-import { BASE_REM, metrics } from '../../app/windowing/sizes.ts';
-import type { DropHit } from '../../app/windowing/layout-drag.ts';
+import { createDrag, describeDrop } from './drag.ts';
+import type { DragHost, DropPicture } from './drag.ts';
+import { addPanel, allPanels, createLayout, movePanel, removePanel } from './layout.ts';
+import type { Layout } from './layout.ts';
+import { computeRects } from './layout-rects.ts';
+import type { Room } from './layout-rects.ts';
+import { BASE_REM, metrics } from './sizes.ts';
+import type { DropHit } from './layout-drag.ts';
 
 const box = { x: 0, y: 0, w: 1000, h: 700 };
 

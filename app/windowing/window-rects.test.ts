@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vite-plus/test';
-import { must } from '../../app/windowing/layout.ts';
-import type { Group, Layout } from '../../app/windowing/layout.ts';
+import { must } from './layout.ts';
+import type { Group, Layout } from './layout.ts';
 import {
   fitOf,
   foldedIn,
@@ -11,10 +11,10 @@ import {
   stripHolding,
   stripPlace,
   windowRects,
-} from '../../app/windowing/window-rects.ts';
-import type { WindowFit } from '../../app/windowing/window-rects.ts';
-import { BASE_REM, pixels } from '../../app/windowing/sizes.ts';
-import { first, group as groupOf, split, withBottom } from './split-app.ts';
+} from './window-rects.ts';
+import type { WindowFit } from './window-rects.ts';
+import { BASE_REM, pixels } from './sizes.ts';
+import { first, group as groupOf, split, withBottom } from '../../test/split-app.ts';
 
 const metrics = pixels();
 /** The page needs 20rem of rows under its tab bar. */

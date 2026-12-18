@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StatData } from '../types/launcher.ts';
+import type { StatData } from './launcher.ts';
 
 /** A `stat` widget: one big value, with an optional unit and label. */
 defineProps<{ data: StatData }>();

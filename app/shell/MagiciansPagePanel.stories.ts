@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UDashboardGroup from '@nuxt/ui/components/DashboardGroup.vue';
-import MagiciansPagePanel from '../app/components/MagiciansPagePanel.vue';
+import MagiciansPagePanel from './MagiciansPagePanel.vue';
 
 const meta: Meta<typeof MagiciansPagePanel> = {
   title: 'Shell/MagiciansPagePanel',

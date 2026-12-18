@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import MagiciansNativeCheckbox from '../app/components/MagiciansNativeCheckbox.vue';
+import MagiciansNativeCheckbox from './MagiciansNativeCheckbox.vue';
 
 describe("the system's own tick box", () => {
   it('is named by its label, described by what is under it, and takes what it is given', async () => {

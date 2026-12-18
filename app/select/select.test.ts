@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import MagiciansSelect from '../app/components/MagiciansSelect.vue';
+import MagiciansSelect from './MagiciansSelect.vue';
 import USelect from '@nuxt/ui/components/Select.vue';
-import { mountInApp } from './in-app.ts';
+import { mountInApp } from '../../test/in-app.ts';
 
 const DRAFT = "The Draft always compiles, so it can't also be front matter.";
 const LICENCE = 'This folder is in the Draft, so its items compile here as front matter.';

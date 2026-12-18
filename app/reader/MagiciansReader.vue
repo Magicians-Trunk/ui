@@ -10,10 +10,15 @@
 import type { Group, Layout, LayoutNode } from '../windowing/layout.ts';
 import { createLayout } from '../windowing/layout.ts';
 import { canCollapse, collapse } from '../windowing/layout-fold.ts';
-import { useSplitWindow } from '../composables/useSplitWindow.ts';
-import type { PlacedGroup } from '../composables/useSplitWindow.ts';
+import { useSplitWindow } from '../windowing/useSplitWindow.ts';
+import type { PlacedGroup } from '../windowing/useSplitWindow.ts';
 import { placed } from '../windowing/press.ts';
 import { metrics } from '../windowing/sizes.ts';
+import MagiciansTitleBar from '../shell/MagiciansTitleBar.vue';
+import MagiciansPanelPlace from '../windowing/MagiciansPanelPlace.vue';
+import MagiciansPanelTabs from '../windowing/MagiciansPanelTabs.vue';
+import MagiciansPaneEdge from '../windowing/MagiciansPaneEdge.vue';
+import { computed, ref, toRaw, watch } from 'vue';
 
 /** A panel's name, what its tab shows, what its strip does, and what its sash says it resizes. */
 interface Panel {

@@ -4,6 +4,8 @@
  * back. It has no name, as the window's title gives it, only the Move Back icon at its end
  * (`MagiciansPoppedBack`). The rest of it drags the window.
  */
+import MagiciansPoppedBack from './MagiciansPoppedBack.vue';
+
 defineProps<{ back: string }>();
 const emit = defineEmits<{ back: [] }>();
 </script>

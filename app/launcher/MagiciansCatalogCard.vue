@@ -5,6 +5,8 @@
  * A panel with buttons of its own, such as an uninstall or a consent page, puts them in the
  * `actions` slot, in place of the Install button and the state badge.
  */
+import { UCard, UIcon, UButton, UBadge } from '#components';
+
 withDefaults(
   defineProps<{
     name: string;

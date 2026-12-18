@@ -4,6 +4,8 @@
  * choice closes it and shows it again later. It never has OK and Cancel, and nothing else closes
  * it.
  */
+import { UModal, UButton } from '#components';
+
 defineProps<{ title: string; description?: string }>();
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ dismiss: []; remind: [] }>();

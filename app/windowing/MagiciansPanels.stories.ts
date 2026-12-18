@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import MagiciansPanelControls from '../app/components/MagiciansPanelControls.vue';
-import MagiciansPanelDrop from '../app/components/MagiciansPanelDrop.vue';
-import MagiciansPanelGutter from '../app/components/MagiciansPanelGutter.vue';
-import MagiciansPanelStrip from '../app/components/MagiciansPanelStrip.vue';
-import MagiciansPanelTabs from '../app/components/MagiciansPanelTabs.vue';
+import MagiciansPanelControls from './MagiciansPanelControls.vue';
+import MagiciansPanelDrop from './MagiciansPanelDrop.vue';
+import MagiciansPanelGutter from './MagiciansPanelGutter.vue';
+import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
+import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 
 const meta: Meta<typeof MagiciansPanelTabs> = {
   title: 'Shell/MagiciansPanelTabs',
