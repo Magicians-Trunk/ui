@@ -9,7 +9,6 @@ const meta: Meta<typeof MagiciansSwatch> = {
 export default meta;
 
 /** A label's colour, as the binder and the Inspector show it. */
-export const Coloured: StoryObj<typeof MagiciansSwatch> = { args: { colour: '#7fb8f5' } };
-
-/** A pale colour, kept in sight by its ring. */
-export const Pale: StoryObj<typeof MagiciansSwatch> = { args: { colour: '#fdb3bb' } };
+export const Main: StoryObj<typeof MagiciansSwatch> = {
+  args: { colour: '#7fb8f5' },
+};

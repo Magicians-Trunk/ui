@@ -1,28 +1,26 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import { useArgs } from 'storybook/preview-api';
 import MagiciansAiToggle from './MagiciansAiToggle.vue';
 
 const meta: Meta<typeof MagiciansAiToggle> = {
-  title: 'Shell/MagiciansAiToggle',
+  title: 'AI/MagiciansAiToggle',
   component: MagiciansAiToggle,
 };
 export default meta;
 
-type Story = StoryObj<typeof MagiciansAiToggle>;
-
-export const On: Story = { args: { state: 'on' } };
-export const Off: Story = { args: { state: 'off' } };
-export const TurningOff: Story = { args: { state: 'turning-off' } };
-export const TurningOn: Story = { args: { state: 'turning-on' } };
-export const Broken: Story = {
-  args: { state: 'broken', note: 'Ai@Home is broken: its page in the Launcher says why.' },
+export const Main: StoryObj<typeof MagiciansAiToggle> = {
+  args: { state: 'on', unavailable: undefined, note: undefined, hidden: false },
+  render: (args) => {
+    const [, updateArgs] = useArgs();
+    return {
+      components: { MagiciansAiToggle },
+      setup: () => ({ args, updateArgs }),
+      template: `
+        <MagiciansAiToggle
+          v-bind="args"
+          @turn-off="updateArgs({ state: 'off' })"
+          @turn-on="updateArgs({ state: 'on' })"
+        />`,
+    };
+  },
 };
-export const Loading: Story = {
-  args: { state: 'loading', unavailable: 'The Launcher has not been read yet.' },
-};
-export const Unavailable: Story = {
-  args: { state: 'on', unavailable: 'Only an install admin can turn AI off.' },
-};
-export const UnavailableOff: Story = {
-  args: { state: 'off', unavailable: 'Only an install admin can turn AI on.' },
-};
-export const Hidden: Story = { args: { state: 'on', hidden: true } };

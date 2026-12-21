@@ -36,11 +36,10 @@ const meta: Meta<typeof MagiciansFolderPicker> = {
 };
 export default meta;
 
-type Story = StoryObj<typeof MagiciansFolderPicker>;
-
-/** Where a new PROJECT folder goes: the value is the new folder, which the short name names. */
-export const NewFolder: Story = { args: { pick: 'new', newName: 'my-home' } };
-/** An existing PROJECT folder: the person can choose only folders with a TRUNK CONFIG. */
-export const ProjectFolder: Story = { args: { pick: 'project' } };
-/** Any folder. */
-export const AnyFolder: Story = { args: { pick: 'any' } };
+/**
+ * `new` picks where a new folder goes, by its short name. `project` picks a folder with a TRUNK
+ * CONFIG, and `any` picks any folder.
+ */
+export const Main: StoryObj<typeof MagiciansFolderPicker> = {
+  args: { pick: 'new', newName: 'my-home', disabled: false },
+};

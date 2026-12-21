@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansJsonForms from './MagiciansJsonForms.vue';
 
 const meta: Meta<typeof MagiciansJsonForms> = {
-  title: 'Wizards/MagiciansJsonForms',
+  title: 'Forms/MagiciansJsonForms',
   component: MagiciansJsonForms,
   args: {
     schema: {
       type: 'object',
       properties: {
         title: { type: 'string', description: 'Shown in lists' },
-        body: { type: 'string' },
+        body: { type: 'string', maxLength: 2000 },
         summary: { type: 'string', maxLength: 140 },
         stars: { type: 'integer', minimum: 0, maximum: 5, description: 'Rates it out of 5' },
         pinned: { type: 'boolean', description: 'Keeps it at the top of the list' },
@@ -59,8 +59,15 @@ const control = (name: string, options?: Record<string, unknown>) => ({
   ...(options && { options }),
 });
 
-/** Every control the renderers cover, and the notice for one they do not. */
-export const Controls: StoryObj<typeof MagiciansJsonForms> = {
+/** Hides the control of the step that a wizard opens on, for a form with no steps. */
+const withoutSteps = { lastStep: { table: { disable: true } } };
+
+/**
+ * Every control that the renderers cover, and the notice for one they do not. Stage is a read-only
+ * reference, which shows its label. State opens with a value that is no choice, so the form sends
+ * nothing for it until the person chooses one. Body and Summary count what they hold.
+ */
+export const Main: StoryObj<typeof MagiciansJsonForms> = {
   args: {
     uischema: {
       type: 'VerticalLayout',
@@ -74,13 +81,28 @@ export const Controls: StoryObj<typeof MagiciansJsonForms> = {
           type: 'HorizontalLayout',
           elements: [control('stars'), control('color'), control('size')],
         },
+        control('summary'),
+        control('stage'),
+        control('state'),
         { type: 'Group', label: 'More', elements: [control('pinned'), control('tags')] },
       ],
     },
+    data: {
+      body: 'The release has two parts.',
+      summary: 'Planned the next release.',
+      stage: 'p-2',
+      state: 'claimed',
+    },
+    native: false,
+    disabled: false,
   },
+  argTypes: withoutSteps,
 };
 
-/** A Categorization is a wizard: one step per Category. */
+/**
+ * A Categorization is a wizard: one step per Category. The form reads `lastStep` only as it opens, so
+ * a change of it opens the form again.
+ */
 export const Wizard: StoryObj<typeof MagiciansJsonForms> = {
   args: {
     uischema: {
@@ -91,27 +113,13 @@ export const Wizard: StoryObj<typeof MagiciansJsonForms> = {
         { type: 'Category', label: 'Options', elements: [control('pinned'), control('color')] },
       ],
     },
+    lastStep: false,
   },
-};
-
-/** In a desktop app's window: the same controls, as the system draws them. */
-export const NativeControls: StoryObj<typeof MagiciansJsonForms> = {
-  args: { ...Controls.args, native: true },
-};
-
-/** While the page sends the form, each control says why it is disabled, in its tooltip. */
-export const Sending: StoryObj<typeof MagiciansJsonForms> = {
-  args: { ...Controls.args, disabled: true },
-};
-
-/** The same, as the system draws it in a desktop app's window. */
-export const NativeSending: StoryObj<typeof MagiciansJsonForms> = {
-  args: { ...Sending.args, native: true },
-};
-
-/** A read-only reference shows its label, with its id in the title. */
-export const ReadOnlyReference: StoryObj<typeof MagiciansJsonForms> = {
-  args: { uischema: control('stage'), data: { stage: 'p-2' } },
+  render: (args) => ({
+    components: { MagiciansJsonForms },
+    setup: () => ({ args }),
+    template: '<MagiciansJsonForms :key="String(args.lastStep)" v-bind="args" />',
+  }),
 };
 
 /**
@@ -127,28 +135,5 @@ export const ReferenceByLabel: StoryObj<typeof MagiciansJsonForms> = {
     data: { title: '00000000-0000-4000-8000-000000000001' },
     askQuery: () => Promise.resolve({ label: 'Plant the plums' }),
   },
-};
-
-/**
- * A value the form opens with that is no choice, such as one a link fills in, shows by its label
- * with why in its tooltip. The form sends nothing for it until the person chooses.
- */
-export const ShownOnlyValue: StoryObj<typeof MagiciansJsonForms> = {
-  args: { uischema: control('state'), data: { state: 'claimed' } },
-};
-
-/** The same, as the system draws it in a desktop app's window. */
-export const NativeShownOnlyValue: StoryObj<typeof MagiciansJsonForms> = {
-  args: { ...ShownOnlyValue.args, native: true },
-};
-
-/** A field with a `maxLength` counts what it holds. Past the limit, the form gives its reason. */
-export const CharacterCount: StoryObj<typeof MagiciansJsonForms> = {
-  args: {
-    uischema: {
-      type: 'VerticalLayout',
-      elements: [control('summary'), control('summary', { multi: true })],
-    },
-    data: { summary: 'Planned the next release.' },
-  },
+  argTypes: withoutSteps,
 };

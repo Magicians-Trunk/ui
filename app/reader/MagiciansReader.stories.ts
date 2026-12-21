@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansReader from './MagiciansReader.vue';
 
 const meta: Meta<typeof MagiciansReader> = {
-  title: 'Shell/MagiciansReader',
+  title: 'Tree and reader/MagiciansReader',
   component: MagiciansReader,
   args: {
     name: 'Help',
@@ -30,7 +30,7 @@ const PAGE = `
     </div>
   </article>`;
 
-/** GrimSpec's Help: its Pages beside the Preview of the chosen page. */
+/** Help in an app: a plain name, and no panel of headings. */
 export const Help: StoryObj<typeof MagiciansReader> = {
   render: (args) => ({
     components: { MagiciansReader },
@@ -44,7 +44,7 @@ export const Help: StoryObj<typeof MagiciansReader> = {
 };
 
 /** A docs site: its name a link home, its controls in the title bar, and the page's headings. */
-export const DocsSite: StoryObj<typeof MagiciansReader> = {
+export const Main: StoryObj<typeof MagiciansReader> = {
   args: {
     name: 'GrimSpec',
     contentsPanel: {
@@ -60,7 +60,7 @@ export const DocsSite: StoryObj<typeof MagiciansReader> = {
     template: `
       <MagiciansReader v-bind="args">
         <template #name>
-          <a href="#" class="truncate text-xs font-medium" title="Opens the first page">GrimSpec</a>
+          <a href="#" class="truncate text-xs font-medium" title="Opens the first page">{{ args.name }}</a>
         </template>
         <template #title-bar>
           <button type="button" class="px-2 text-xs" title="Searches the pages">Search</button>

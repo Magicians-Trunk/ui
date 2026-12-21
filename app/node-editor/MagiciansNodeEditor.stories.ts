@@ -2,7 +2,7 @@ import UButton from '@nuxt/ui/components/Button.vue';
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import { getTransformForBounds } from '@vue-flow/core';
 import type { Dimensions } from '@vue-flow/core';
-import { computed, shallowRef } from 'vue';
+import { computed, shallowRef, watchEffect } from 'vue';
 import type { ShallowRef } from 'vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { networkAt } from './network.ts';
@@ -173,7 +173,10 @@ function displayed(held: Held, path: string[], id: string) {
   }
 }
 
-const meta: Meta = { title: 'Graphs/MagiciansNodeEditor' };
+const meta: Meta<typeof MagiciansNodeEditor> = {
+  title: 'Node editor/MagiciansNodeEditor',
+  component: MagiciansNodeEditor,
+};
 export default meta;
 
 /**
@@ -183,12 +186,27 @@ export default meta;
  * Source can't be bypassed, and says why. The wire from Lint to Report says when it carries on.
  * Shift-click or Command-click, Ctrl-click off the Mac, chooses more nodes, and the inspector names them too.
  */
-export const Network: StoryObj = {
-  render: () => ({
+export const Main: StoryObj<typeof MagiciansNodeEditor> = {
+  args: {
+    nodes: NODES,
+    wires: WIRES,
+    kinds: KINDS,
+    rootLabel: 'Network',
+    direction: 'right',
+    readOnly: undefined,
+    movable: true,
+    chooseSeveral: true,
+    scrollPans: false,
+    expandInPlace: false,
+    listBelow: undefined,
+  },
+  render: (args) => ({
     components: { MagiciansNodeEditor },
     setup() {
-      const nodes = shallowRef(NODES);
-      const wires = shallowRef(WIRES);
+      const nodes = shallowRef(args.nodes);
+      const wires = shallowRef(args.wires);
+      watchEffect(() => (nodes.value = args.nodes));
+      watchEffect(() => (wires.value = args.wires));
       const selected = shallowRef<string>();
       const also = shallowRef<string[]>([]);
       const path = shallowRef<string[]>([]);
@@ -203,7 +221,7 @@ export const Network: StoryObj = {
       const groupOf = (id: string) =>
         all.value.find((each) => each.nodes?.some((inner) => inner.id === id));
       return {
-        kinds: KINDS,
+        args,
         nodes,
         wires,
         selected,
@@ -242,14 +260,12 @@ export const Network: StoryObj = {
       <div class="flex h-[36rem] border border-default">
         <div class="min-w-0 flex-1">
           <MagiciansNodeEditor
+            v-bind="args"
             v-model:selected="selected"
             v-model:also="also"
             v-model:path="path"
-            choose-several
             :nodes="nodes"
             :wires="wires"
-            :kinds="kinds"
-            root-label="Network"
             @bypass="bypass"
             @display="display"
             @move="move"
@@ -264,25 +280,6 @@ export const Network: StoryObj = {
           <p v-if="chosen?.detail" class="text-muted">{{ chosen.detail }}</p>
           <p v-if="others" class="text-muted">Also chosen: {{ others }}</p>
         </aside>
-      </div>
-    `,
-  }),
-};
-
-/** The same network where the person can't change it: every control stays, with the reason. */
-export const ReadOnly: StoryObj = {
-  render: () => ({
-    components: { MagiciansNodeEditor },
-    setup: () => ({ kinds: KINDS, nodes: NODES, wires: WIRES }),
-    template: `
-      <div class="h-[36rem] border border-default">
-        <MagiciansNodeEditor
-          :nodes="nodes"
-          :wires="wires"
-          :kinds="kinds"
-          root-label="Network"
-          read-only="The project is open read only."
-        />
       </div>
     `,
   }),
