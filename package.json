@@ -27,7 +27,9 @@
     "dev": "nuxt dev .playground --host localhost",
     "format": "vp fmt",
     "slop:check": "aislop ci",
-    "knip": "knip"
+    "knip": "knip",
+    "live:browser": "node live/install-browser.ts",
+    "live:check": "vp test run --config vitest.live.config.ts"
   },
   "dependencies": {
     "@magicians/filesystem": "^0.1.0",
@@ -62,6 +64,7 @@
     "happy-dom": "21.0.4",
     "knip": "6.53.0",
     "nuxt": "4.7.1",
+    "playwright": "1.64.1",
     "storybook": "11.0.4",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
