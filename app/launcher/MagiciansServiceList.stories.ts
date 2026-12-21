@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansServiceList from './MagiciansServiceList.vue';
 
 const meta: Meta<typeof MagiciansServiceList> = {
-  title: 'Launcher/MagiciansServiceList',
+  title: 'Cards/MagiciansServiceList',
   component: MagiciansServiceList,
 };
 export default meta;
 
-export const Mixed: StoryObj<typeof MagiciansServiceList> = {
+export const Main: StoryObj<typeof MagiciansServiceList> = {
   args: {
     services: [
       { name: 'Jellyfin', project: 'Home', state: 'running', cpu: 'high', memory: 'medium' },
@@ -20,12 +20,6 @@ export const Mixed: StoryObj<typeof MagiciansServiceList> = {
       { name: 'Work', title: 'Work' },
       { name: 'Garden', title: 'The Garden' },
     ],
+    loading: false,
   },
-};
-
-export const Empty: StoryObj<typeof MagiciansServiceList> = { args: { services: [] } };
-
-/** While the list loads: skeletons in place of the summary and the cards. */
-export const Loading: StoryObj<typeof MagiciansServiceList> = {
-  args: { services: [], loading: true },
 };

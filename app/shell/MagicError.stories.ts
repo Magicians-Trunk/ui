@@ -1,10 +1,14 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagicError from './MagicError.vue';
 
-const meta: Meta<typeof MagicError> = { title: 'Shell/MagicError', component: MagicError };
+const meta: Meta<typeof MagicError> = {
+  title: 'Dashboard frame/MagicError',
+  component: MagicError,
+};
 export default meta;
 
-export const WithDetails: StoryObj<typeof MagicError> = {
+/** Its Details show the status and the data, where the error has them. */
+export const Main: StoryObj<typeof MagicError> = {
   args: {
     error: {
       code: 'NOT_FOUND',
@@ -13,8 +17,4 @@ export const WithDetails: StoryObj<typeof MagicError> = {
       data: { id: 'n1' },
     },
   },
-};
-
-export const MessageOnly: StoryObj<typeof MagicError> = {
-  args: { error: { code: 'UNAUTHORIZED', message: 'A bearer token is required' } },
 };

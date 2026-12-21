@@ -8,7 +8,7 @@
 defineProps<{
   places: readonly { pane: Pane; place: HTMLElement; back: string }[];
 }>();
-defineSlots<{ default: (props: { pane: Pane; place: HTMLElement; back: string }) => unknown }>();
+defineSlots<{ default?: (props: { pane: Pane; place: HTMLElement; back: string }) => unknown }>();
 </script>
 
 <template>

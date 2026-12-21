@@ -4,7 +4,7 @@ import MagiciansTooltip from './MagiciansTooltip.vue';
 import { useMagiciansUnavailable } from './useMagiciansUnavailable.ts';
 
 const meta: Meta<typeof MagiciansTooltip> = {
-  title: 'Shell/MagiciansTooltip',
+  title: 'Tooltips/MagiciansTooltip',
   component: MagiciansTooltip,
   // The story mounts the tooltip itself, with its own text size.
   parameters: { ownTooltip: true },
@@ -26,8 +26,7 @@ export default meta;
 
 type Story = StoryObj<typeof MagiciansTooltip>;
 
-export const Default: Story = {};
-export const LargeText: Story = { args: { textSize: '1.5rem' } };
+export const Main: Story = { args: { textSize: '1rem' } };
 
 /**
  * A link whose name is in parts, as a search result's path, title and text sit side by side, cut

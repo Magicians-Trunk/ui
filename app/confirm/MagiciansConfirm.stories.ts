@@ -4,6 +4,8 @@ import MagiciansConfirm from './MagiciansConfirm.vue';
 const meta: Meta<typeof MagiciansConfirm> = {
   title: 'Forms/MagiciansConfirm',
   component: MagiciansConfirm,
+  // What runs on the same thing: nothing, this button's own command, or another one.
+  argTypes: { busy: { control: 'select', options: [undefined, 'Remove', 'Stop'] } },
 };
 export default meta;
 
@@ -32,39 +34,13 @@ const render = (args: InstanceType<typeof MagiciansConfirm>['$props']) => ({
   template: `<MagiciansConfirm v-bind="args">${facts}</MagiciansConfirm>`,
 });
 
-export const Remove: StoryObj<typeof MagiciansConfirm> = { args: remove, render };
-
-export const Running: StoryObj<typeof MagiciansConfirm> = {
-  args: { ...remove, busy: 'Remove' },
+export const Main: StoryObj<typeof MagiciansConfirm> = {
+  args: { ...remove, busy: undefined, reason: undefined, blocked: undefined },
   render,
 };
 
-export const Waiting: StoryObj<typeof MagiciansConfirm> = {
-  args: { ...remove, busy: 'Stop' },
-  render,
-};
-
-export const Unavailable: StoryObj<typeof MagiciansConfirm> = {
-  args: { ...remove, reason: 'Only an install admin can remove a PROJECT.' },
-  render,
-};
-
+/** The dialog first reads what it shows, with a skeleton while it reads. */
 export const ReadsFirst: StoryObj<typeof MagiciansConfirm> = {
   args: { ...remove, prepare: () => new Promise((resolve) => setTimeout(resolve, 1500)) },
   render,
-};
-
-export const Blocked: StoryObj<typeof MagiciansConfirm> = {
-  args: {
-    label: 'Restore',
-    title: 'Restore the latest snapshot?',
-    confirm: 'Restore it',
-    blocked: 'There is no snapshot yet',
-  },
-  render: (args) => ({
-    components: { MagiciansConfirm },
-    setup: () => ({ args }),
-    template:
-      '<MagiciansConfirm v-bind="args"><p>There is no snapshot yet. Take one first.</p></MagiciansConfirm>',
-  }),
 };

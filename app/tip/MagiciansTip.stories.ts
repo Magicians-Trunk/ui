@@ -7,10 +7,11 @@ const meta: Meta<typeof MagiciansTip> = {
 };
 export default meta;
 
-export const Tip: StoryObj<typeof MagiciansTip> = {
-  render: () => ({
+export const Main: StoryObj<typeof MagiciansTip> = {
+  args: { open: true, title: 'Your to-do panel', description: 'Onboarding steps wait here.' },
+  render: (args) => ({
     components: { MagiciansTip },
-    template:
-      '<MagiciansTip :open="true" title="Your to-do panel" description="Onboarding steps wait here.">Click a to-do to start it.</MagiciansTip>',
+    setup: () => ({ args }),
+    template: '<MagiciansTip v-bind="args">Click a to-do to start it.</MagiciansTip>',
   }),
 };

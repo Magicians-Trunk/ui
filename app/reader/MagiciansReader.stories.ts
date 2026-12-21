@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansReader from './MagiciansReader.vue';
 
 const meta: Meta<typeof MagiciansReader> = {
-  title: 'Shell/MagiciansReader',
+  title: 'Tree and reader/MagiciansReader',
   component: MagiciansReader,
   args: {
     name: 'Help',
@@ -30,21 +30,8 @@ const PAGE = `
     </div>
   </article>`;
 
-/** GrimSpec's Help: its Pages beside the Preview of the chosen page. */
-export const Help: StoryObj<typeof MagiciansReader> = {
-  render: (args) => ({
-    components: { MagiciansReader },
-    setup: () => ({ args }),
-    template: `
-      <MagiciansReader v-bind="args">
-        <template #pages><p class="text-sm">The list of pages</p></template>
-        ${PAGE}
-      </MagiciansReader>`,
-  }),
-};
-
 /** A docs site: its name a link home, its controls in the title bar, and the page's headings. */
-export const DocsSite: StoryObj<typeof MagiciansReader> = {
+export const Main: StoryObj<typeof MagiciansReader> = {
   args: {
     name: 'GrimSpec',
     contentsPanel: {

@@ -25,7 +25,7 @@ const ITEMS = [
 /** A row's name: its title. */
 const nameOf = ({ title }: Item) => title;
 
-const meta: Meta = { title: 'Shell/MagiciansTree' };
+const meta: Meta = { title: 'Tree and reader/MagiciansTree', component: MagiciansTree };
 export default meta;
 
 /** Puts the focus on the row of an item, once it shows. */
@@ -48,7 +48,7 @@ function keysTo(tree: HTMLElement, focused: { value: string }, row: Row<Item> | 
  * click on a fold button opens or folds a row, and a click on a title chooses it. The tree's keys
  * move the focus, fold and open, go to a typed name, and choose a row with Return or Space.
  */
-export const Pages: StoryObj = {
+export const Main: StoryObj = {
   render: () => ({
     components: { MagiciansTree, MagiciansTreeFold },
     setup() {

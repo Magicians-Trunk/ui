@@ -1,4 +1,6 @@
 import type { Preview } from '@storybook-vue/nuxt';
+import { watch } from 'vue';
+import { useColorMode } from '#imports';
 import MagiciansApp from '../app/shell/MagiciansApp.vue';
 import MagiciansTooltip from '../app/tooltip/MagiciansTooltip.vue';
 
@@ -6,13 +8,39 @@ import MagiciansTooltip from '../app/tooltip/MagiciansTooltip.vue';
  * Every story sits in `MagiciansApp`, as every app's page does, so its toasts work as they do in an
  * app. The page's one tooltip shows each `title`, as in every app. A story that mounts its own, such
  * as the dashboard frame's, sets `ownTooltip`, so the page never has two. Nuxt resolves a component
- * only in a compiled template, so this runtime template names the two it uses.
+ * only in a compiled template, so this runtime template names the two it uses. The toolbar's color
+ * mode is the preference of `@nuxtjs/color-mode`, which every app uses.
  */
 const preview: Preview = {
+  globalTypes: {
+    colorMode: {
+      description: 'Sets whether the stories are light, dark or as the system is',
+      toolbar: {
+        title: 'Color mode',
+        icon: 'mirror',
+        items: [
+          { value: 'light', title: 'Light', icon: 'sun' },
+          { value: 'dark', title: 'Dark', icon: 'moon' },
+          { value: 'system', title: 'System', icon: 'browser' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+  },
+  initialGlobals: { colorMode: 'system' },
   decorators: [
-    (_, { parameters }) => ({
+    (_, { globals, parameters }) => ({
       components: { MagiciansApp, MagiciansTooltip },
-      setup: () => ({ tooltip: parameters.ownTooltip !== true }),
+      setup() {
+        const colorMode = useColorMode();
+        // Storybook changes the globals in place, so the open story follows the toolbar.
+        watch(
+          () => globals.colorMode,
+          (chosen) => (colorMode.preference = chosen),
+          { immediate: true },
+        );
+        return { tooltip: parameters.ownTooltip !== true };
+      },
       template: '<MagiciansApp><story /><MagiciansTooltip v-if="tooltip" /></MagiciansApp>',
     }),
   ],

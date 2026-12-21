@@ -1,31 +1,34 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansNativeRadios from './MagiciansNativeRadios.vue';
 
-const meta: Meta<typeof MagiciansNativeRadios> = {
-  title: 'Forms/MagiciansNativeRadios',
-  // Storybook's `component` type has no form for a generic component, such as this one.
-  component: MagiciansNativeRadios as Meta<typeof MagiciansNativeRadios>['component'],
+// Storybook's types have no form for a generic component, so this one's `Meta` names none.
+const meta: Meta = {
+  title: 'Native controls/MagiciansNativeRadios',
+  component: MagiciansNativeRadios,
 };
 export default meta;
 
-const items = [
-  { label: 'Edit', value: 'edit', says: 'Edits the text as it looks' },
-  { label: 'Markdown', value: 'markdown', says: 'Edits the text as Markdown' },
-];
-
-export const InARow: StoryObj<typeof MagiciansNativeRadios> = {
-  args: { items, legend: 'Opens in', modelValue: 'edit' },
-};
-
-export const AsCards: StoryObj<typeof MagiciansNativeRadios> = {
+export const Main: StoryObj<typeof MagiciansNativeRadios> = {
   args: {
-    items: items.map((item) => ({ ...item, description: `${item.says}, in the editor.` })),
+    items: [
+      {
+        label: 'Edit',
+        value: 'edit',
+        says: 'Edits the text as it looks',
+        description: 'Edits the text as it looks, in the editor.',
+      },
+      {
+        label: 'Markdown',
+        value: 'markdown',
+        says: 'Edits the text as Markdown',
+        description: 'Edits the text as Markdown, in the editor.',
+      },
+    ],
     legend: 'Opens in',
-    modelValue: 'markdown',
-    cards: true,
+    legendHidden: false,
+    modelValue: 'edit',
+    cards: false,
+    size: 'md',
+    reason: undefined,
   },
-};
-
-export const Unavailable: StoryObj<typeof MagiciansNativeRadios> = {
-  args: { items, legend: 'Opens in', modelValue: 'edit', reason: 'Open a project first.' },
 };
