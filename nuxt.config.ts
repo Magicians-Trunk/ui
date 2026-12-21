@@ -32,6 +32,32 @@ export default defineNuxtConfig({
       ],
     },
   },
+  // Each app bundles the icons that its layers' and its own app folders name. The browser asks the
+  // app's own server for any other icon, even where the app renders with no SSR, and never asks
+  // Iconify's public API. The server serves the installed sets. The scan takes in stories, so
+  // Storybook, which has no server, draws each story's icons. It leaves out tests and fixtures,
+  // so an icon that only a test names stays out of the bundle. The first seven globs are
+  // @nuxt/icon's own excludes.
+  icon: {
+    provider: 'server',
+    fallbackToApi: 'server-only',
+    clientBundle: {
+      scan: {
+        globInclude: ['app/**/*.{vue,ts}'],
+        globExclude: [
+          'node_modules',
+          'dist',
+          'build',
+          'coverage',
+          'test',
+          'tests',
+          '.*',
+          '**/*.test.ts',
+          '**/fixtures/**',
+        ],
+      },
+    },
+  },
   css: [fileURLToPath(new URL('./app/theme/main.css', import.meta.url))],
   // Under test, Nuxt UI leaves out its fonts module, whose font providers ask the internet for their
   // lists when Nuxt loads. A test uses no network (Testing Standards). The built apps keep it.
