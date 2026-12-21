@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import { kept } from '../../.storybook/kept.ts';
 import MagiciansNativeCheckbox from './MagiciansNativeCheckbox.vue';
 
 const meta: Meta<typeof MagiciansNativeCheckbox> = {
@@ -17,4 +18,5 @@ export const Main: StoryObj<typeof MagiciansNativeCheckbox> = {
     title: 'Wraps long lines',
     reason: undefined,
   },
+  render: kept(MagiciansNativeCheckbox),
 };

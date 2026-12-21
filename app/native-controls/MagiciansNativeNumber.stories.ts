@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes } from 'vue';
 import type { ComponentPropsAndSlots, Meta, StoryObj } from '@storybook-vue/nuxt';
+import { kept } from '../../.storybook/kept.ts';
 import MagiciansNativeNumber from './MagiciansNativeNumber.vue';
 
 /** Its props, and the attributes it passes on to its `<input>`. */
@@ -24,4 +25,5 @@ export const Main: StoryObj<Args> = {
     optional: false,
     reason: undefined,
   },
+  render: kept(MagiciansNativeNumber),
 };

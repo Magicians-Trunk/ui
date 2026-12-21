@@ -15,6 +15,8 @@ const core: NonNullable<StorybookConfig['core']> & Omit<CoreConfig, 'builder'> =
 
 const config: StorybookConfig = {
   stories: ['../app/**/*.stories.ts'],
+  // Its Code panel shows the code of each example.
+  addons: ['@storybook/addon-docs'],
   framework: { name: '@storybook-vue/nuxt', options: {} },
   // The color-mode head script runs before the framework's preview starts Nuxt's plugins.
   previewAnnotations: (entries = []) => [
