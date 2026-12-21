@@ -7,13 +7,13 @@ import MagiciansApp from './MagiciansApp.vue';
  * page, and what `MagiciansApp` gives it.
  */
 const meta: Meta<typeof MagiciansApp> = {
-  title: 'Shell/MagiciansApp',
+  title: 'Dashboard frame/MagiciansApp',
   component: MagiciansApp,
 };
 export default meta;
 
 /** A drag across the toast's words chooses them to copy. Its close button has a tooltip. */
-export const AToast: StoryObj<typeof MagiciansApp> = {
+export const Main: StoryObj<typeof MagiciansApp> = {
   render: () => ({
     setup() {
       useToast().add({ title: 'First could not be saved: the disk is full.', duration: 0 });

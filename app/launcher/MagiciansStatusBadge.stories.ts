@@ -3,19 +3,13 @@ import MagiciansStatusBadge from './MagiciansStatusBadge.vue';
 import { stateWords } from './state-words.ts';
 
 const meta: Meta<typeof MagiciansStatusBadge> = {
-  title: 'Status/MagiciansStatusBadge',
+  title: 'Cards/MagiciansStatusBadge',
   component: MagiciansStatusBadge,
+  // The last is a state that the words don't know, which shows as it is.
   argTypes: {
     state: { control: 'select', options: [...Object.keys(stateWords), 'something-new'] },
   },
 };
 export default meta;
 
-/** A SERVICE that is up. */
-export const Running: StoryObj<typeof MagiciansStatusBadge> = { args: { state: 'running' } };
-
-/** A SERVICE whose dashboard can't reach its health check. */
-export const NotAnswering: StoryObj<typeof MagiciansStatusBadge> = { args: { state: 'error' } };
-
-/** A state the map doesn't know shows as it is. */
-export const Unknown: StoryObj<typeof MagiciansStatusBadge> = { args: { state: 'something-new' } };
+export const Main: StoryObj<typeof MagiciansStatusBadge> = { args: { state: 'running' } };

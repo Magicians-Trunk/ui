@@ -2,13 +2,12 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansAiSpendPanel from './MagiciansAiSpendPanel.vue';
 
 const meta: Meta<typeof MagiciansAiSpendPanel> = {
-  title: 'Ai@Home/MagiciansAiSpendPanel',
+  title: 'AI/MagiciansAiSpendPanel',
   component: MagiciansAiSpendPanel,
 };
 export default meta;
-type Story = StoryObj<typeof MagiciansAiSpendPanel>;
 
-export const ByModel: Story = {
+export const Main: StoryObj<typeof MagiciansAiSpendPanel> = {
   args: {
     totalUsd: 12.4821,
     groupedBy: 'model',
@@ -31,10 +30,7 @@ export const ByModel: Story = {
   },
 };
 
-export const LoadingDays: Story = {
-  args: { totalUsd: 0, rows: [], groupedBy: 'model', daily: 'loading' },
-};
-
-export const NoCallsYet: Story = {
-  args: { totalUsd: 0, rows: [], groupedBy: 'model' },
+/** While the page fetches what each day cost, a skeleton keeps the bars' place. */
+export const LoadingDays: StoryObj<typeof MagiciansAiSpendPanel> = {
+  args: { ...Main.args, daily: 'loading' },
 };

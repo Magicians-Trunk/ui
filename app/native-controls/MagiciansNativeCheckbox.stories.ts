@@ -2,15 +2,19 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansNativeCheckbox from './MagiciansNativeCheckbox.vue';
 
 const meta: Meta<typeof MagiciansNativeCheckbox> = {
-  title: 'Forms/MagiciansNativeCheckbox',
+  title: 'Native controls/MagiciansNativeCheckbox',
   component: MagiciansNativeCheckbox,
 };
 export default meta;
 
-export const Ticked: StoryObj<typeof MagiciansNativeCheckbox> = {
-  args: { modelValue: true, label: 'Wrap', description: 'Over many lines' },
-};
-
-export const AsASwitch: StoryObj<typeof MagiciansNativeCheckbox> = {
-  args: { modelValue: false, label: 'Binder', switch: true },
+export const Main: StoryObj<typeof MagiciansNativeCheckbox> = {
+  args: {
+    modelValue: true,
+    label: 'Wrap',
+    description: 'Over many lines',
+    size: 'md',
+    switch: false,
+    title: 'Wraps long lines',
+    reason: undefined,
+  },
 };

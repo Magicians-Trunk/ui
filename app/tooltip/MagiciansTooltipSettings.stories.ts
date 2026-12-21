@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansTooltipSettings from './MagiciansTooltipSettings.vue';
 
-const meta: Meta<typeof MagiciansTooltipSettings> = {
-  title: 'Forms/MagiciansTooltipSettings',
-  // Storybook's `component` type has no form for a generic component, such as this one.
-  component: MagiciansTooltipSettings as Meta<typeof MagiciansTooltipSettings>['component'],
+// Storybook's types have no form for a generic component, so this one's `Meta` names none.
+const meta: Meta = {
+  title: 'Tooltips/MagiciansTooltipSettings',
+  component: MagiciansTooltipSettings,
 };
 export default meta;
 
-export const TwoAreas: StoryObj<typeof MagiciansTooltipSettings> = {
+export const Main: StoryObj<typeof MagiciansTooltipSettings> = {
   args: {
     areas: [
       { label: 'Binder', value: 'binder', where: 'the binder' },

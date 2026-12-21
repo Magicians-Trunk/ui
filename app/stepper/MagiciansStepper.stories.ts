@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import { computed, ref, watch } from 'vue';
 import MagiciansStepper from './MagiciansStepper.vue';
 
 const meta: Meta<typeof MagiciansStepper> = {
@@ -7,24 +8,30 @@ const meta: Meta<typeof MagiciansStepper> = {
 };
 export default meta;
 
-export const OnTheFirstStep: StoryObj<typeof MagiciansStepper> = {
+/** Each step's tooltip says where a click goes, or that its step is open. */
+export const Main: StoryObj<typeof MagiciansStepper> = {
   args: {
     modelValue: 0,
-    steps: [
-      { title: 'What to make', says: 'What to make is open' },
-      { title: 'How each part looks', says: 'Goes to How each part looks' },
-      { title: 'What goes in', says: 'Goes to What goes in' },
-    ],
+    steps: ['What to make', 'How each part looks', 'What goes in'].map((title) => ({
+      title,
+      says: `Goes to ${title}`,
+    })),
   },
-};
-
-export const OnTheLastStep: StoryObj<typeof MagiciansStepper> = {
-  args: {
-    modelValue: 2,
-    steps: [
-      { title: 'What to make', says: 'Goes to What to make' },
-      { title: 'How each part looks', says: 'Goes to How each part looks' },
-      { title: 'What goes in', says: 'What goes in is open' },
-    ],
-  },
+  render: (args) => ({
+    components: { MagiciansStepper },
+    setup() {
+      const at = ref(args.modelValue);
+      watch(
+        () => args.modelValue,
+        (now) => (at.value = now),
+      );
+      const steps = computed(() =>
+        args.steps.map((step, index) =>
+          index === at.value ? { ...step, says: `${step.title} is open` } : step,
+        ),
+      );
+      return { at, steps };
+    },
+    template: '<MagiciansStepper v-model="at" :steps="steps" />',
+  }),
 };

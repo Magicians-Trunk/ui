@@ -2,13 +2,12 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansTodoPanel from './MagiciansTodoPanel.vue';
 
 const meta: Meta<typeof MagiciansTodoPanel> = {
-  title: 'Launcher/MagiciansTodoPanel',
+  title: 'Cards/MagiciansTodoPanel',
   component: MagiciansTodoPanel,
 };
 export default meta;
-type Story = StoryObj<typeof MagiciansTodoPanel>;
 
-export const WithTodos: Story = {
+export const Main: StoryObj<typeof MagiciansTodoPanel> = {
   args: {
     todos: [
       {
@@ -28,5 +27,3 @@ export const WithTodos: Story = {
     ],
   },
 };
-
-export const Empty: Story = { args: { todos: [] } };

@@ -11,6 +11,21 @@ const meta: Meta<Args> = {
 };
 export default meta;
 
+/** The Inspector's Label select: each label with its colour, and No Label with none. */
+export const Main: StoryObj<Args> = {
+  args: {
+    modelValue: 'red',
+    title: 'Label',
+    items: [
+      { label: 'No Label', value: 'none' },
+      { label: 'Red', value: 'red', swatch: '#fdb3bb' },
+      { label: 'Green', value: 'green', swatch: '#a6e3a1' },
+      { label: 'Blue', value: 'blue', swatch: '#7fb8f5' },
+    ],
+  },
+};
+
+/** A choice that can't be chosen now, with its reason. */
 export const OneUnavailable: StoryObj<Args> = {
   args: {
     modelValue: 'none',
@@ -27,6 +42,7 @@ export const OneUnavailable: StoryObj<Args> = {
   },
 };
 
+/** A choice with a note under it. */
 export const OneNoted: StoryObj<Args> = {
   args: {
     modelValue: 'none',
@@ -39,20 +55,6 @@ export const OneNoted: StoryObj<Args> = {
         note: 'This folder is in the Draft, so its items compile here as front matter instead of in their place in the Draft.',
       },
       { label: 'Front', value: 'front' },
-    ],
-  },
-};
-
-/** The Inspector's Label select: each label with its colour, and No Label with none. */
-export const Swatched: StoryObj<Args> = {
-  args: {
-    modelValue: 'red',
-    title: 'Label',
-    items: [
-      { label: 'No Label', value: 'none' },
-      { label: 'Red', value: 'red', swatch: '#fdb3bb' },
-      { label: 'Green', value: 'green', swatch: '#a6e3a1' },
-      { label: 'Blue', value: 'blue', swatch: '#7fb8f5' },
     ],
   },
 };
