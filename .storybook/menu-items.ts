@@ -5,7 +5,6 @@ export const menuItems = [
     {
       label: 'Move to',
       icon: 'i-lucide-folder-input',
-      title: 'Moves the document to another folder',
       children: [
         { label: 'Drafts', title: 'Moves the document to Drafts' },
         { label: 'Research', title: 'Moves the document to Research' },
