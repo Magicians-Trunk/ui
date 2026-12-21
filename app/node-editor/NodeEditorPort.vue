@@ -19,6 +19,8 @@ const props = defineProps<{
   nodeLabel: string;
   port: NodePort;
   input: boolean;
+  /** The side that the port stands on. */
+  side: Position;
   /** Where the port sits along its side, from 0 to 1. */
   along: number;
   /** Why the node can't be used, where it can't. */
@@ -26,13 +28,6 @@ const props = defineProps<{
 }>();
 const editor = inject(editorContextKey)!;
 const end = computed(() => ({ node: props.node, port: props.port.id }));
-const position = computed(() => {
-  const down = editor.direction === 'down';
-  if (props.input) {
-    return down ? Position.Top : Position.Left;
-  }
-  return down ? Position.Bottom : Position.Right;
-});
 const started = computed(
   () => editor.wireFrom.value?.node === props.node && editor.wireFrom.value.port === props.port.id,
 );
@@ -69,6 +64,8 @@ const says = computed(() => {
 
 const name = computed(() => `${props.port.label} of ${props.nodeLabel}`);
 const offset = computed(() => `${props.along * 100}%`);
+/** Whether the port stands on the top or the bottom of its node. */
+const upright = computed(() => props.side === Position.Top || props.side === Position.Bottom);
 
 function pressed() {
   if (reason.value === undefined) {
@@ -81,14 +78,14 @@ function pressed() {
   <Handle
     :id="props.port.id"
     :type="props.input ? 'target' : 'source'"
-    :position="position"
+    :position="props.side"
     :connectable="blocked === undefined"
     class="size-3! border-0! bg-transparent!"
-    :style="editor.direction === 'down' ? { left: offset } : { top: offset }"
+    :style="upright ? { left: offset } : { top: offset }"
   >
     <button
       type="button"
-      class="block size-3 rounded-full border-2 border-default bg-accented"
+      class="pointer-events-auto block size-3 rounded-full border-2 border-default bg-accented"
       :class="[DISABLED_LOOK, { 'ring-2 ring-primary': started }]"
       :aria-label="name"
       :aria-pressed="props.input ? undefined : started"

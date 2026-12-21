@@ -268,15 +268,20 @@ describe('a group that expands in place, as the editor lays it out', () => {
   });
 });
 
-/** A node's size observer, which a test runs as the browser would on a resize. */
+/** A size observer of the nodes, which a test runs as the browser would on a resize. */
 interface Observer {
+  /** Tells the observer of a new size of every node that it observes. */
   measure: () => void;
-  disconnected: boolean;
+  observed: Set<Element>;
+  /** The nodes whose first size the browser has not delivered yet. */
+  unmeasured: Set<Element>;
+  resized: ResizeObserverCallback;
 }
 /** The nodes' size observers. */
-const observers: Observer[] = [];
-/** The observers whose first size the browser has not delivered yet. */
-const unmeasured: Observer[] = [];
+const observers = new Set<Observer>();
+/** Delivers a size of each element to an observer, all at once, as the browser does. */
+const deliver = (resized: ResizeObserverCallback, targets: Set<Element>) =>
+  Reflect.apply(resized, undefined, [[...targets].map((target) => ({ target }))]);
 /** The size that the nodes measure at, as the browser lays them out. */
 let size: Dimensions = HEAD;
 /** The size of a node that measures at its own, by its id. */
@@ -297,20 +302,24 @@ beforeEach(() => {
     'ResizeObserver',
     class {
       private readonly kept: Observer;
-      constructor(measure: () => void) {
-        this.kept = { measure, disconnected: false };
+      constructor(resized: ResizeObserverCallback) {
+        const observed = new Set<Element>();
+        const measure = () => deliver(resized, observed);
+        this.kept = { measure, observed, unmeasured: new Set(), resized };
       }
       observe(element: HTMLElement) {
         // Only the nodes' own observers: Vue Flow keeps its own for its pane and its nodes.
         if (element.dataset.nodeHead !== undefined) {
-          observers.push(this.kept);
-          unmeasured.push(this.kept);
+          observers.add(this.kept);
+          this.kept.observed.add(element);
+          this.kept.unmeasured.add(element);
         }
       }
-      unobserve() {}
-      disconnect() {
-        this.kept.disconnected = true;
+      unobserve(element: HTMLElement) {
+        this.kept.observed.delete(element);
+        this.kept.unmeasured.delete(element);
       }
+      disconnect() {}
     },
   );
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
@@ -336,8 +345,7 @@ afterEach(() => {
   for (const page of mounted.splice(0)) {
     page.unmount();
   }
-  observers.splice(0);
-  unmeasured.splice(0);
+  observers.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.documentElement.style.fontSize = '';
@@ -369,18 +377,19 @@ async function editor(props: Record<string, unknown> = {}, slots: { node?: Body 
 /**
  * Draws frames as the browser does: after it lays out the nodes that are new, it delivers each
  * one's first size, which can grow a group and draw the nodes it holds as new nodes in turn. It
- * delivers none to an observer disconnected before its first size, as the browser does.
+ * delivers none of a node that the editor stopped to observe before its first size.
  */
 async function frames() {
   // Vue Flow takes a new set of nodes on the tick after the one where its own nodes change.
   await nextTick();
   await nextTick();
-  if (unmeasured.length > 0) {
-    for (const observer of unmeasured.splice(0)) {
-      if (!observer.disconnected) {
-        observer.measure();
-      }
-    }
+  const waiting = [...observers].filter(({ unmeasured }) => unmeasured.size > 0);
+  for (const { resized, unmeasured } of waiting) {
+    const first = new Set(unmeasured);
+    unmeasured.clear();
+    deliver(resized, first);
+  }
+  if (waiting.length > 0) {
     await frames();
   }
 }
@@ -607,7 +616,7 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
     expect(drawnAt(page, 'beside')).toEqual({ x: 300 + WIDER + 40, y: 100 });
     page.unmount();
     mounted.splice(0);
-    expect(observers.every(({ disconnected }) => disconnected)).toBe(true);
+    expect([...observers].map(({ observed }) => observed.size)).toEqual([0]);
   });
 
   it('measures a grown group’s head again as it grows taller, and moves its nodes under it', async () => {
@@ -688,20 +697,20 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
 
   it('measures no node where groups open to their own network', async () => {
     const page = await editor({ expandInPlace: false });
-    expect(observers).toEqual([]);
+    expect(observers.size).toBe(0);
     expect(button(page, 'Open Label group').attributes('aria-expanded')).toBeUndefined();
   });
 
   it('measures the nodes once the app turns expand in place on, and stops when it turns it off', async () => {
     const page = await editor({ expandInPlace: false, expanded: ['group'] });
-    expect(observers).toEqual([]);
+    expect(observers.size).toBe(0);
     await page.setProps({ expandInPlace: true });
     await frames();
-    expect(observers).not.toEqual([]);
+    expect(observers.size).toBe(1);
     expect(page.find('[data-node="group"] [data-room]').exists()).toBe(true);
     await page.setProps({ expandInPlace: false });
     await nextTick();
-    expect(observers.every(({ disconnected }) => disconnected)).toBe(true);
+    expect([...observers].map(({ observed }) => observed.size)).toEqual([0]);
     expect(page.find('[data-room]').exists()).toBe(false);
   });
 });

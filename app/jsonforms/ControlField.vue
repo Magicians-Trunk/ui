@@ -2,6 +2,8 @@
 import { askReasonKey } from './ask-when.ts';
 import { useNativeControls } from './native.ts';
 import { valueFieldKey } from './nullable.ts';
+import { rowKey } from './row.ts';
+import RowLine from './RowLine.vue';
 import { UFormField } from '#components';
 import { computed, inject, watchEffect } from 'vue';
 
@@ -11,7 +13,8 @@ import { computed, inject, watchEffect } from 'vue';
  * a field that labels it, such as a nullable field's value, is no field of its own. It hands its
  * description and errors up, and its input takes that field's label. In a form that draws the
  * system's own controls, the field draws its own label, for the control's `id`. Nuxt UI's field
- * names only Nuxt UI's inputs. The ids that `describedBy` gives describe the control.
+ * names only Nuxt UI's inputs. The ids that `describedBy` gives describe the control. In a form
+ * drawn as rows, the field is one row, and its description is its tooltip.
  */
 const props = defineProps<{
   id: string;
@@ -26,6 +29,7 @@ const reason = inject(askReasonKey, undefined);
 const explanation = computed(() => reason?.value ?? props.description);
 const around = props.label === '' ? inject(valueFieldKey, undefined) : undefined;
 const native = useNativeControls();
+const row = inject(rowKey, undefined);
 if (around !== undefined) {
   watchEffect(() => {
     around.value = { description: props.description, errors: props.errors };
@@ -35,6 +39,9 @@ if (around !== undefined) {
 
 <template>
   <slot v-if="around !== undefined" />
+  <RowLine v-else-if="row" :for="id" :row="row" :label="label">
+    <slot />
+  </RowLine>
   <div v-else-if="native" class="flex flex-col gap-1 text-sm">
     <label :id="`${id}-label`" :for="group ? undefined : id" class="font-medium text-default">
       {{ label }}<span v-if="required" aria-hidden="true" class="text-error"> *</span>

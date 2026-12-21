@@ -2,7 +2,10 @@
 import CharacterCount from './CharacterCount.vue';
 import ControlField from './ControlField.vue';
 import FactLine from './FactLine.vue';
+import { useLockedReason } from './locked.ts';
 import { MASK, useFact } from './read-only.ts';
+import { useRowDraft } from './row-draft.ts';
+import { rowKey } from './row.ts';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { slug, useRootData } from './folder-browser.ts';
@@ -23,7 +26,9 @@ const characterRem = 0.5;
  * shows how much of it the text uses. A `maxLength` counts code points, as JSON Schema does. An
  * `x-trunk-length` counts with the app's own count, as its SERVICE does, when the app has it. A
  * read-only field is a fact, as a labelled line, and a masked one says only that it is set (see:
- * useFact).
+ * useFact). In a form drawn as rows, the field tells of its text once the person presses Enter or
+ * leaves it, and Escape takes back what they typed (see: useRowDraft). It has its row's tooltip, and while the person
+ * can't change it, it stays in the tab order, read only, with why in that tooltip.
  */
 const props = defineProps(rendererProps<ControlElement>());
 const { control, handleChange } = useJsonFormsControl(props);
@@ -53,11 +58,32 @@ const placeholder = computed(() => {
   return typeof value === 'string' ? value : undefined;
 });
 
-/** An emptied field is unset, so a required one reports as missing. */
+const row = inject(rowKey, undefined);
+const locked = useLockedReason(() => control.value.enabled);
+/** An emptied field is unset, so a required one reports as missing. In a row, it is empty. */
 function update(value: string) {
-  handleChange(control.value.path, value === '' ? undefined : value);
+  handleChange(control.value.path, value === '' && row === undefined ? undefined : value);
 }
-
+const draft = useRowDraft<string>(
+  {
+    name: () => control.value.path,
+    value: () => control.value.data ?? '',
+    enabled: () => control.value.enabled,
+  },
+  update,
+);
+/** What a row gives its field, and nothing outside one. */
+const inRow = computed(() =>
+  row === undefined
+    ? { disabled: !control.value.enabled }
+    : {
+        readonly: !control.value.enabled,
+        size: 'xs' as const,
+        title: locked.value ?? row.value.says,
+        ...draft.listeners,
+        'aria-disabled': control.value.enabled ? undefined : ('true' as const),
+      },
+);
 const root = useRootData();
 const follows = ref(true);
 const source = computed(() => {
@@ -73,8 +99,14 @@ watch(source, (text) => {
 /** A keystroke in the field means it no longer follows. */
 function type(value: string) {
   follows.value = false;
-  update(value);
+  if (row === undefined) {
+    update(value);
+  } else {
+    draft.typed(value);
+  }
 }
+/** What the field shows. */
+const shown = computed(() => draft.shown.value);
 </script>
 
 <template>
@@ -96,38 +128,30 @@ function type(value: string) {
     <UTextarea
       v-if="multi"
       :id="control.id"
-      :model-value="control.data ?? ''"
+      :model-value="shown"
       :placeholder="placeholder"
-      :disabled="!control.enabled"
+      v-bind="inRow"
       class="w-full"
       :style="limit && { paddingInlineEnd: `calc(${limit.width} + 1rem)` }"
       @update:model-value="type"
     >
       <template v-if="limit" #trailing>
-        <CharacterCount
-          :count="limit.count(control.data ?? '')"
-          :max="limit.max"
-          :width="limit.width"
-        />
+        <CharacterCount :count="limit.count(shown)" :max="limit.max" :width="limit.width" />
       </template>
     </UTextarea>
     <UInput
       v-else
       :id="control.id"
       :type="masked ? 'password' : 'text'"
-      :model-value="control.data ?? ''"
+      :model-value="shown"
       :placeholder="placeholder"
-      :disabled="!control.enabled"
+      v-bind="inRow"
       class="w-full"
       :style="limit && { paddingInlineEnd: `calc(${limit.width} + 1rem)` }"
       @update:model-value="type"
     >
       <template v-if="limit" #trailing>
-        <CharacterCount
-          :count="limit.count(control.data ?? '')"
-          :max="limit.max"
-          :width="limit.width"
-        />
+        <CharacterCount :count="limit.count(shown)" :max="limit.max" :width="limit.width" />
       </template>
     </UInput>
   </ControlField>

@@ -33,6 +33,7 @@ import NullableControl from './NullableControl.vue';
 import NumberControl from './NumberControl.vue';
 import OneOfEnumControl from './OneOfEnumControl.vue';
 import ReferenceControl from './ReferenceControl.vue';
+import RowControl from './RowControl.vue';
 import StackLayout from './StackLayout.vue';
 import TextControl from './TextControl.vue';
 import UnsupportedRenderer from './UnsupportedRenderer.vue';
@@ -81,6 +82,7 @@ export const magiciansRenderers: JsonFormsRendererRegistryEntry[] = markRaw([
   { tester: rankWith(1, or(uiTypeIs('Group'), uiTypeIs('Category'))), renderer: StackLayout },
   { tester: rankWith(1, uiTypeIs('Label')), renderer: LabelRenderer },
   { tester: rankWith(1, isCategorization), renderer: CategorizationStepper },
+  { tester: rankWith(20, and(uiTypeIs('Control'), optionIs('row', true))), renderer: RowControl },
   {
     tester: rankWith(
       10,

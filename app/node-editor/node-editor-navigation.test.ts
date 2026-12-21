@@ -167,17 +167,25 @@ describe('the network model', () => {
   it('zooms a pinch about the pointer, by the wheel mode, inside the zoom range', () => {
     const range = { min: 0.5, max: 2 };
     const at = { x: 100, y: 50 };
-    expect(pinchedAt({ x: 0, y: 0, zoom: 1 }, at, { deltaY: -50, deltaMode: 0 }, range)).toEqual({
-      x: -100,
-      y: -50,
-      zoom: 2,
-    });
-    expect(pinchedAt({ x: 0, y: 0, zoom: 1 }, at, { deltaY: 2, deltaMode: 1 }, range).zoom).toBe(
-      0.5,
-    );
-    expect(pinchedAt({ x: 0, y: 0, zoom: 1 }, at, { deltaY: 0.1, deltaMode: 2 }, range).zoom).toBe(
-      0.5,
-    );
+    const from = { x: 0, y: 0, zoom: 1 };
+    const zoomed = (deltaY: number, deltaMode: number) =>
+      pinchedAt(from, at, { deltaY, deltaMode }, range).zoom;
+    const { x, y, zoom } = pinchedAt(from, at, { deltaY: -10, deltaMode: 0 }, range);
+    expect(zoom).toBeCloseTo(2 ** 0.2);
+    expect((at.x - x) / zoom).toBeCloseTo(at.x);
+    expect((at.y - y) / zoom).toBeCloseTo(at.y);
+    expect(zoomed(0.4, 1)).toBeCloseTo(2 ** -0.2);
+    expect(zoomed(0.02, 2)).toBeCloseTo(2 ** -0.2);
+    const near = { x: 0, y: 0, zoom: 0.51 };
+    expect(pinchedAt(near, at, { deltaY: 10, deltaMode: 0 }, range).zoom).toBe(0.5);
+  });
+
+  it('zooms one notch of a mouse wheel no further than one press of a zoom button', () => {
+    const range = { min: 0.01, max: 10 };
+    const notch = (deltaY: number) =>
+      pinchedAt({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, { deltaY, deltaMode: 0 }, range).zoom;
+    expect(notch(-100)).toBeCloseTo(1.2);
+    expect(notch(100)).toBeCloseTo(1 / 1.2);
   });
 });
 

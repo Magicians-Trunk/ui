@@ -4,7 +4,15 @@ import type { Dimensions, ViewportTransform } from '@vue-flow/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
-import { MAP_SIZE, MUTED_NODE, MUTED_WIRE, NARROW_PANE, ZOOM_RANGE, toFlow } from './network.ts';
+import {
+  MAP_SIZE,
+  MUTED_NODE,
+  MUTED_WIRE,
+  NARROW_PANE,
+  ZOOM_RANGE,
+  positionOf,
+  toFlow,
+} from './network.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 /** A network that its app lays out: each node sits below the one it waits on. */
@@ -176,7 +184,7 @@ describe('a network its app lays out', () => {
     const read = (part: RegExp) => Number(part.exec(viewport(page))![1]);
     const x = read(/translate\(([-\d.]+)px/);
     const zoom = read(/scale\(([\d.]+)\)/);
-    const right = steps.at(-1)!.position.x + node.width;
+    const right = positionOf(steps.at(-1)!).x + node.width;
     expect(x).toBeGreaterThanOrEqual(0);
     expect(x + right * zoom).toBeLessThanOrEqual(pane.width);
   });

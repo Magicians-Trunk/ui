@@ -3,16 +3,38 @@
  * the nodes beside it and under it move aside. The nodes it holds keep their places from the
  * group's own corner, and follow it in the Tab order.
  */
-import type { Dimensions, Edge, GraphNode, Node, Rect, XYPosition } from '@vue-flow/core';
+import type { Dimensions, Edge, GraphNode, Node, Position, Rect, XYPosition } from '@vue-flow/core';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import { remIn } from '../windowing/press.ts';
-import { inOrder, toFlow } from './network.ts';
+import type { SizeOfNode } from './editor-context.ts';
+import { inOrder, positionOf, toFlow } from './network.ts';
 import type { DrawnNode, Network } from './network.ts';
+import type { PlacedMove } from './move-place.ts';
+import { useStagedLayouts } from './staged-layouts.ts';
 import type { EditorNode, EditorWire, NodeKind, WireEnd } from './types.ts';
 
 /** The room around the nodes that a group expanded in place shows, inside its card, in rem. */
 export const GROUP_PAD = 1;
+
+/** How a frame, a fat arrow or a box draws in a network of stages, with each length in pixels. */
+export interface StagedLook {
+  size: Dimensions;
+  /** The height of a frame's heading. */
+  head: number;
+  /** A rem, as the stages were laid out by it. */
+  rem: number;
+  /** The colour of the stage. */
+  colour: string | undefined;
+  /** Whether the node is a stage's own frame, rather than one inside it. */
+  stage?: boolean;
+  /** The stage that a fat arrow goes on to. */
+  next?: EditorNode;
+  /** The sides that the ports of a box, or of a frame inside a stage, stand on. */
+  sides?: { input: Position; output: Position };
+  /** Where the buttons that add a node to a frame stand, from the frame's corner. */
+  adds?: XYPosition;
+}
 
 /**
  * What each node the editor draws carries, besides the node itself and its kind.
@@ -27,6 +49,8 @@ export interface PlacedNode extends DrawnNode {
   grown?: Dimensions;
   /** How far the editor drew the node from its own position, which a drag takes back off. */
   offset: XYPosition;
+  /** How the node draws in a network of stages. */
+  staged?: StagedLook;
 }
 
 /**
@@ -98,8 +122,9 @@ function shiftOf(node: EditorNode, nodes: EditorNode[], grown: Map<string, Growt
     const group = grown.get(other.id);
     if (group !== undefined && other !== node) {
       const { head } = group;
-      by.x += node.position.x >= other.position.x + head.width ? group.card.width - head.width : 0;
-      by.y += node.position.y >= other.position.y + head.height ? group.room.height : 0;
+      const [at, from] = [positionOf(node), positionOf(other)];
+      by.x += at.x >= from.x + head.width ? group.card.width - head.width : 0;
+      by.y += at.y >= from.y + head.height ? group.room.height : 0;
     }
   }
   return by;
@@ -149,7 +174,7 @@ export function layOut(
   for (const drawn of flow.nodes) {
     const node = drawn.data!.node;
     const offset = shiftOf(node, network.nodes, grown);
-    const at = plus(node.position, offset);
+    const at = plus(drawn.position, offset);
     const group = grown.get(node.id);
     placed.push({ ...at, ...(group?.card ?? heads[node.id] ?? { width: 0, height: 0 }) });
     nodes.push({
@@ -193,14 +218,17 @@ export function layOut(
 /** What the person chose and started in the editor, which the editor lets go of as it stops drawing it. */
 export interface Choices {
   selected: Ref<string | undefined>;
+  /** The row or the item of the chosen node that the person pressed. */
+  item: Ref<string | undefined>;
   also: Ref<string[]>;
   wireFrom: ShallowRef<WireEnd | undefined>;
 }
 
 /** Lets go of the chosen nodes among `hidden`, and ends a wire started at one of them. */
-function letGoOf({ selected, also, wireFrom }: Choices, hidden: string[]) {
+function letGoOf({ selected, item, also, wireFrom }: Choices, hidden: string[]) {
   if (selected.value !== undefined && hidden.includes(selected.value)) {
     selected.value = undefined;
+    item.value = undefined;
   }
   if (also.value.some((id) => hidden.includes(id))) {
     also.value = also.value.filter((id) => !hidden.includes(id));
@@ -210,29 +238,90 @@ function letGoOf({ selected, also, wireFrom }: Choices, hidden: string[]) {
   }
 }
 
-/**
- * The network as the editor draws it, its nodes in the Tab order. Where `expandInPlace` is on,
- * each group in `expanded` grows, once its node has measured itself.
- */
-export function useExpandInPlace(
-  props: { kinds: NodeKind[]; order: string[]; expandInPlace: boolean },
-  network: Readonly<Ref<Network>>,
-  expanded: Ref<string[]>,
-  choices: Choices,
-) {
+/** The size of each node as it draws before it grows, as the nodes measure themselves. */
+function useHeads() {
   /** The size of each node as it draws before it grows, as the nodes measure themselves. */
   const heads = shallowRef<Record<string, Dimensions>>({});
   /** A rem in Vue Flow's pixels, as the page drew it when a node last measured itself. */
   const rem = shallowRef(0);
-  const flow = computed(() =>
-    layOut(network.value, {
+
+  /** What each node measured by its head reads of its size. */
+  const read = new Map<Element, SizeOfNode>();
+  let observer: ResizeObserver | undefined;
+
+  /**
+   * Takes the sizes that changed, all in one write, so the network lays itself out once however
+   * many nodes measure themselves. A grown group gives only its head's height, and keeps the width
+   * it had. A hidden node measures 0 high, its head too.
+   */
+  function resized(entries: ResizeObserverEntry[]) {
+    const next = { ...heads.value };
+    let changed = false;
+    for (const { target } of entries) {
+      const { node, size: given } = read.get(target)!();
+      const known = next[node];
+      const size = 'width' in given ? given : { width: known!.width, height: given.height };
+      if (size.height > 0 && (known?.width !== size.width || known.height !== size.height)) {
+        next[node] = size;
+        changed = true;
+      }
+    }
+    if (changed) {
+      rem.value = remIn(document);
+      heads.value = next;
+    }
+  }
+
+  /** Measures a node each time its head changes size, until the function it gives back runs. */
+  function measure(head: Element, sizeOf: SizeOfNode) {
+    read.set(head, sizeOf);
+    observer ??= new ResizeObserver(resized);
+    observer.observe(head);
+    return () => {
+      read.delete(head);
+      observer!.unobserve(head);
+    };
+  }
+
+  /** Forgets the size of a node that the editor no longer draws. */
+  function forget(node: string) {
+    const { [node]: gone, ...kept } = heads.value;
+    if (gone !== undefined) {
+      heads.value = kept;
+    }
+  }
+
+  return { heads, rem, measure, forget };
+}
+
+/**
+ * The network as the editor draws it, its nodes in the Tab order. Where `expandInPlace` is on,
+ * each group in `expanded` grows, once its node has measured itself. Where `stages` is on, each
+ * group is a frame, open while `expanded` holds it, and `far` says whether the boxes show only
+ * their titles.
+ */
+export function useExpandInPlace(
+  props: { kinds: NodeKind[]; order: string[]; expandInPlace: boolean; stages: boolean },
+  network: Readonly<Ref<Network>>,
+  expanded: Ref<string[]>,
+  choices: Choices,
+  far: Readonly<Ref<boolean>>,
+  placed: Readonly<Ref<PlacedMove | undefined>>,
+) {
+  const { heads, rem, measure, forget } = useHeads();
+  const staged = useStagedLayouts(props, network, expanded, heads, rem, placed);
+  const flow = computed(() => {
+    if (props.stages) {
+      return (far.value ? staged.far : staged.near).value;
+    }
+    return layOut(network.value, {
       kinds: props.kinds,
       order: props.order,
       open: props.expandInPlace ? expanded.value : [],
       heads: heads.value,
       pad: GROUP_PAD * rem.value,
-    }),
-  );
+    });
+  });
 
   // A selection never holds a node the editor doesn't draw. However a node leaves, as a group
   // collapses or opens, or as the app takes it out, the editor lets go of it.
@@ -252,28 +341,6 @@ export function useExpandInPlace(
       : [...expanded.value, group];
   }
 
-  /**
-   * Takes a node's size before it grows, where it changed. A grown group gives only its head's
-   * height, and keeps the width it had. A hidden node measures 0 high, its head too.
-   */
-  function measure(node: string, given: Dimensions | Pick<Dimensions, 'height'>) {
-    const known = heads.value[node];
-    const size = 'width' in given ? given : { width: known!.width, height: given.height };
-    const changed = known?.width !== size.width || known.height !== size.height;
-    if (changed && size.height > 0) {
-      rem.value = remIn(document);
-      heads.value = { ...heads.value, [node]: size };
-    }
-  }
-
-  /** Forgets the size of a node that the editor no longer draws. */
-  function forget(node: string) {
-    const { [node]: gone, ...kept } = heads.value;
-    if (gone !== undefined) {
-      heads.value = kept;
-    }
-  }
-
   /** Where a node that the person dragged now sits, less how far the editor drew it from there. */
   function ownPlace({ id, position }: GraphNode): XYPosition {
     const { offset } = flow.value.nodes.find((drawn) => drawn.id === id)!.data!;
@@ -286,9 +353,15 @@ export function useExpandInPlace(
 
   return {
     flow,
+    /** A rem in Vue Flow's pixels. */
+    rem,
+    /** The stages at a size to read, and zoomed out to their titles. */
+    staged,
+    /** The size of each node as it draws before it grows. */
+    heads,
     /** Expands a group in place, or collapses it back to one node. */
     toggle,
-    /** Takes a node's size before it grows, where it changed. */
+    /** Measures a node each time its head changes size, until the function it gives back runs. */
     measure,
     /** Forgets the size of a node that the editor no longer draws. */
     forget,

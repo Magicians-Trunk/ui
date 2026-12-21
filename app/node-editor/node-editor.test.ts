@@ -280,15 +280,18 @@ describe('MagiciansNodeEditor', () => {
     await nodeButton(page, 'one').trigger('keydown', { key: 'ArrowRight', altKey: true });
     await button(page, 'Output of Label one').trigger('click');
     await button(page, 'Bypass Row one').trigger('click');
-    await button(page, 'Move Row one').trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await button(page, 'Move Row one').trigger('keydown', { key: ' ' });
+    await button(page, 'Move Row one').trigger('keydown', { key: 'ArrowDown' });
+    await button(page, 'Move Row one').trigger('pointerdown', { button: 0 });
+    expect(button(page, 'Move Row one').attributes()).toMatchObject({
+      'aria-pressed': 'false',
+      title: reason,
+    });
     expect(nodeButton(page, 'one').attributes('title')).toBe('Chooses the node');
     expect(button(page, 'Output of Label one').attributes('title')).toBe(reason);
     for (const event of ['bypass', 'move', 'bypassRow', 'reorder']) {
       expect(emitted(page, event)).toEqual([]);
     }
-    const dragStart = new Event('dragstart', { cancelable: true });
-    page.find('li').element.dispatchEvent(dragStart);
-    expect(dragStart.defaultPrevented).toBe(true);
     page.findComponent(VueFlow).vm.$emit('connect', connection('one', 'three'));
     expect(emitted(page, 'connect')).toEqual([]);
   });
@@ -366,26 +369,30 @@ describe('MagiciansNodeEditor', () => {
     expect(emitted(page, 'update:path').at(-1)).toEqual([[]]);
   });
 
-  it('bypasses a row of a list, and moves rows with the keys and with a drag', async () => {
+  it('bypasses a row of a list, and moves rows with the keys', async () => {
     const page = await editor();
     await button(page, 'Bypass Row two').trigger('click');
     expect(emitted(page, 'bypassRow')).toEqual([['rows', 'r2', false]]);
-    const grip = button(page, 'Move Row two');
-    await grip.trigger('keydown', { key: 'ArrowUp', altKey: true });
-    await grip.trigger('keydown', { key: 'ArrowDown', altKey: true });
-    await grip.trigger('keydown', { key: 'ArrowDown' });
-    await button(page, 'Move Row one').trigger('keydown', { key: 'ArrowUp', altKey: true });
-    const rows = page.findAll('li');
-    await rows[2]!.trigger('dragstart');
-    await rows[0]!.trigger('dragover');
-    expect(rows[2]!.classes()).toContain('bg-elevated');
-    await rows[0]!.trigger('drop');
-    await rows[1]!.trigger('drop');
-    await rows[1]!.trigger('dragend');
+    const move = async (row: string, ...keys: string[]) => {
+      const grip = button(page, `Move ${row}`);
+      for (const key of keys) {
+        await grip.trigger('keydown', { key });
+      }
+    };
+    await move('Row two', ' ', 'ArrowUp', ' ');
+    // An app that gives its rows again, as they were, refuses the move.
+    await page.setProps({
+      nodes: NODES.map((each) => ({ ...each, rows: each.rows && [...each.rows] })),
+    });
+    await move('Row two', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter');
+    await page.setProps({
+      nodes: NODES.map((each) => ({ ...each, rows: each.rows && [...each.rows] })),
+    });
+    await move('Row one', ' ', 'ArrowUp', ' ');
+    await move('Row one', 'ArrowDown', 'Escape');
     expect(emitted(page, 'reorder')).toEqual([
       ['rows', ['r2', 'r1', 'r3']],
       ['rows', ['r1', 'r3', 'r2']],
-      ['rows', ['r3', 'r1', 'r2']],
     ]);
   });
 });

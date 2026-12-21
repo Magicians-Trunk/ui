@@ -4,9 +4,12 @@ import { getTransformForBounds } from '@vue-flow/core';
 import type { Dimensions } from '@vue-flow/core';
 import { computed, shallowRef, watchEffect } from 'vue';
 import type { ShallowRef } from 'vue';
+import type { Mark } from '../jsonforms/row.ts';
+import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
-import { networkAt } from './network.ts';
-import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import { networkAt, positionOf } from './network.ts';
+import { countMarks } from './settings-form.ts';
+import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [
@@ -142,7 +145,11 @@ function changed(
   to: (each: EditorNode) => EditorNode,
 ): EditorNode[] {
   return list.map((each) =>
-    each.id === id ? to(each) : { ...each, nodes: each.nodes && changed(each.nodes, id, to) },
+    each.id !== id && each.nodes
+      ? { ...each, nodes: changed(each.nodes, id, to) }
+      : each.id === id
+        ? to(each)
+        : each,
   );
 }
 
@@ -355,8 +362,8 @@ const PLAN: EditorWire[] = [
 
 /** The viewport that fits the whole plan by its own layout, with no measured nodes. */
 function fitPlan({ width, height }: Dimensions) {
-  const xs = TASKS.map(({ position }) => position.x);
-  const ys = TASKS.map(({ position }) => position.y);
+  const xs = TASKS.map((each) => positionOf(each).x);
+  const ys = TASKS.map((each) => positionOf(each).y);
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   const bounds = {
@@ -579,6 +586,457 @@ export const ExpandsInPlace: StoryObj = {
           direction="down"
           @move="move"
         />
+      </div>
+    `,
+  }),
+};
+
+/** A frame of a stage, with no ports of its own. */
+const FRAME: NodeKind = {
+  id: 'frame',
+  label: 'Frame',
+  form: 'group',
+  inputs: [],
+  outputs: [],
+  flags: false,
+};
+/** A frame inside a stage, which wires join to the others of the stage. */
+const PART: NodeKind = {
+  ...FRAME,
+  id: 'part',
+  inputs: [port('in', 'Input')],
+  outputs: [port('out', 'Output')],
+};
+const BOX: NodeKind = { ...PART, id: 'box', label: 'Step', form: 'step' };
+/** A box of a stage, which flows down its column. */
+const box = (
+  id: string,
+  label: string,
+  detail: string,
+  more: Partial<EditorNode> = {},
+): EditorNode => ({
+  id,
+  kind: 'box',
+  label,
+  detail,
+  width: 18,
+  bypassed: false,
+  displayed: false,
+  ...more,
+});
+const frame = (
+  id: string,
+  label: string,
+  nodes: EditorNode[],
+  more: Partial<EditorNode> = {},
+): EditorNode => ({ ...box(id, label, ''), kind: 'frame', nodes, ...more });
+const chain = (...ids: string[]) => ids.slice(1).map((id, at) => wire(ids[at]!, id));
+
+const BAKERY: EditorNode[] = [
+  frame('order', 'Order', [box('form', 'Order form', '12 orders for Saturday')], {
+    colour: '#3b82f6',
+    icon: 'i-lucide-clipboard-list',
+  }),
+  frame(
+    'prepare',
+    'Prepare',
+    [
+      box('weigh', 'Weigh the flour', '4 kinds'),
+      box('mix', 'Mix the dough', '3 bowls'),
+      box('rest', 'Let the dough rest', 'Two hours'),
+    ],
+    { colour: '#d97706', icon: 'i-lucide-scale', wires: chain('weigh', 'mix', 'rest') },
+  ),
+  frame(
+    'shape',
+    'Shape',
+    [
+      box('split', 'Split by order', 'Loaves and rolls'),
+      box('loaves', 'Shape the loaves', '8 loaves', { column: 1 }),
+      box('rolls', 'Shape the rolls', '40 rolls', { column: 1 }),
+      box('tray', 'Fill the trays', '6 trays', { column: 2 }),
+    ],
+    {
+      colour: '#0d9488',
+      icon: 'i-lucide-shapes',
+      wires: [
+        { ...wire('split', 'loaves'), label: 'Loaves' },
+        { ...wire('split', 'rolls'), label: 'Rolls' },
+        wire('loaves', 'tray'),
+        wire('rolls', 'tray'),
+      ],
+    },
+  ),
+  frame(
+    'glaze',
+    'Glazes',
+    [
+      frame('general', 'General', [box('brush', 'What all glazes share', 'One thin coat')]),
+      frame('yours', 'Your glazes (4)', [
+        box('egg', 'Egg wash', '20 rolls'),
+        box('milk', 'Milk', '20 rolls'),
+        box('honey', 'Honey', '5 loaves'),
+        box('salt', 'Salt water', 'No order uses it', { muted: true }),
+      ]),
+    ],
+    { colour: '#8b5cf6', icon: 'i-lucide-paintbrush' },
+  ),
+  frame(
+    'bake',
+    'Bake',
+    [
+      frame(
+        'heat',
+        'Heat',
+        [
+          box('preheat', 'Heat the oven', '230 degrees'),
+          box('steam', 'Add steam', 'First minutes'),
+        ],
+        { kind: 'part' },
+      ),
+      frame('watch', 'Watch', [box('turn', 'Turn the trays', 'Once')], { kind: 'part' }),
+      frame(
+        'finish',
+        'Finish',
+        [box('check', 'Check the crust', 'By colour'), box('cool', 'Cool on racks', 'One hour')],
+        { kind: 'part', column: 1, wires: chain('check', 'cool') },
+      ),
+    ],
+    {
+      colour: '#ca8a04',
+      icon: 'i-lucide-flame',
+      wires: [wire('heat', 'finish'), wire('watch', 'finish')],
+    },
+  ),
+  frame('deliver', 'Deliver', [box('van', 'Load the van', '3 stops')], {
+    colour: '#ef4444',
+    icon: 'i-lucide-truck',
+  }),
+];
+
+/**
+ * A process in stages, each a frame in a row in its own colour. All the frames share one top line
+ * and one height, and a fat arrow leads from each to the next. The boxes flow down their columns.
+ * Glazes and Bake hold frames of their own. The button beside a frame's name folds it shut and
+ * opens it again. Drag or scroll pans. A pinch or Command-scroll, Ctrl-scroll off the Mac, zooms
+ * about the pointer, and below half size each box shows only its title. The step menu marks the
+ * stage in the middle of the view. A click there, on an arrow or on a stage's name goes to the top
+ * of that stage, and Everything shows them all.
+ */
+export const Stages: StoryObj = {
+  render: () => ({
+    components: { MagiciansNodeEditor },
+    setup: () => ({
+      kinds: [FRAME, PART, BOX],
+      nodes: BAKERY,
+      selected: shallowRef<string>(),
+      expanded: shallowRef(
+        everyNode(BAKERY)
+          .filter((each) => each.nodes)
+          .map(({ id }) => id),
+      ),
+    }),
+    template: `
+      <div class="h-[44rem] border border-default">
+        <MagiciansNodeEditor
+          v-model:selected="selected"
+          v-model:expanded="expanded"
+          stages
+          :nodes="nodes"
+          :wires="[]"
+          :kinds="kinds"
+          :list-below="40"
+          root-label="Bakery"
+          read-only="The story shows the process to explore, not to change."
+        />
+      </div>
+    `,
+  }),
+};
+
+/** The marks that the bakery's options carry, each with why. */
+const IGNORED = (reason: string): Mark => ({ label: 'ignored', reason, colour: 'error' });
+const PART_DONE = (reason: string): Mark => ({ label: 'part', reason, colour: 'info' });
+const STOPS = (reason: string): Mark => ({ label: 'stops', reason, colour: 'warning' });
+
+/** A heading of a form, with its rows. */
+const heading = (label: string, ...names: string[]) => ({
+  type: 'Group',
+  label,
+  elements: names.map((name) => ({ type: 'Control', scope: `#/properties/${name}` })),
+});
+
+const DOUGH: NodeSettings = {
+  schema: {
+    type: 'object',
+    properties: {
+      flour: {
+        title: 'Flour',
+        description: 'Says which flour the dough takes.',
+        default: 'wheat',
+        oneOf: [
+          { const: 'wheat', title: 'Wheat' },
+          { const: 'rye', title: 'Rye' },
+          { const: 'spelt', title: 'Spelt' },
+        ],
+      },
+      water: {
+        title: 'Water',
+        type: 'string',
+        description: 'Says how much water goes in, as a share of the flour.',
+        default: '65%',
+      },
+      salt: {
+        title: 'Salt',
+        type: 'boolean',
+        description: 'Adds two parts of salt to a hundred of flour.',
+        default: true,
+      },
+      seeds: {
+        title: 'Seeds',
+        type: 'string',
+        description: 'Names the seeds that go in.',
+        default: '',
+      },
+      knead: {
+        title: 'Knead by hand',
+        type: 'boolean',
+        description: 'Leaves the machine out.',
+        default: false,
+      },
+      minutes: {
+        title: 'Minutes to knead',
+        type: 'integer',
+        minimum: 1,
+        maximum: 60,
+        description: 'Says how long the dough is worked.',
+        default: 12,
+      },
+      steam: {
+        title: 'Steam from',
+        description: 'Says where the steam comes from.',
+        default: 'oven',
+        enum: ['oven', 'pan', 'spray'],
+      },
+      yeast: {
+        title: 'Yeast',
+        type: 'string',
+        readOnly: true,
+        default: 'from the starter, never dried',
+        description: 'The dough always rises on the starter.',
+      },
+      label: {
+        title: 'Print a label',
+        type: 'boolean',
+        description: 'Prints the name of each loaf.',
+        default: false,
+      },
+    },
+  },
+  uischema: {
+    type: 'VerticalLayout',
+    elements: [
+      heading('What goes in', 'flour', 'water', 'salt', 'seeds', 'yeast'),
+      heading('Work the dough', 'knead', 'minutes'),
+      heading('In the oven', 'steam'),
+      heading('Afterward', 'label'),
+    ],
+  },
+  data: { flour: 'rye', knead: true },
+  options: {
+    flour: [
+      { id: 'wheat', label: 'Wheat', choices: ['wheat'] },
+      {
+        id: 'rye',
+        label: 'Rye',
+        choices: ['rye'],
+        mark: PART_DONE('The scale weighs rye in whole kilos only.'),
+      },
+      {
+        id: 'spelt',
+        label: 'Spelt',
+        choices: ['spelt'],
+        mark: STOPS('The mill grinds no spelt, so the bake stops.'),
+      },
+    ],
+    water: [{ id: 'water', label: 'Water' }],
+    seeds: [{ id: 'seeds', label: 'Seeds', mark: IGNORED('The mixer drops no seeds.') }],
+    knead: [{ id: 'knead', label: 'Knead by hand' }],
+    label: [{ id: 'label', label: 'Print a label', mark: IGNORED('No printer is set up.') }],
+  },
+  unavailable: { label: 'The bakery prints labels only for loaves that it sells in a shop.' },
+};
+
+const SCRIPT: NodeSettings = {
+  schema: {
+    type: 'object',
+    properties: {
+      who: { title: 'Who does it', type: 'string', description: 'Names the baker.' },
+      stop: {
+        title: 'Stop if it fails',
+        type: 'boolean',
+        description: 'Ends the bake when the step fails.',
+        default: true,
+      },
+    },
+  },
+  data: { who: 'The early shift' },
+};
+
+/** The settings of one swap of the list. */
+const swap = (from: string, to: string): NodeSettings => ({
+  schema: {
+    type: 'object',
+    properties: {
+      from: { title: 'Take out', type: 'string', description: 'Names what the order asks for.' },
+      to: { title: 'Put in', type: 'string', description: 'Names what goes in for it.' },
+      whole: {
+        title: 'Whole order',
+        type: 'boolean',
+        description: 'Swaps it in every loaf of the order.',
+        default: false,
+      },
+    },
+  },
+  data: { from, to },
+});
+
+const SWAPS: NodeKind = { ...BOX, id: 'swaps', label: 'List', form: 'list' };
+const FORMS: EditorNode[] = [
+  frame(
+    'dough',
+    'Dough',
+    [
+      box('recipe', 'Recipe', 'For every loaf', {
+        width: 38,
+        runsBack: 'part',
+        settings: { ...DOUGH, columns: 2 },
+      }),
+      box('swap', 'Swaps', 'In this order', {
+        kind: 'swaps',
+        width: 22,
+        skippable: true,
+        runsBack: 'no',
+        rows: [
+          { id: 'butter', label: 'Butter → oil', bypassed: false, settings: swap('Butter', 'Oil') },
+          { id: 'milk', label: 'Milk → water', bypassed: true, settings: swap('Milk', 'Water') },
+        ],
+      }),
+    ],
+    { colour: '#d97706', icon: 'i-lucide-scale', wires: chain('recipe', 'swap') },
+  ),
+  frame(
+    'after',
+    'After the bake',
+    [
+      box('cool', 'Cool on racks', 'Your own step', {
+        width: 22,
+        skippable: true,
+        removable: true,
+        runsBack: 'both',
+        settings: SCRIPT,
+      }),
+      box('pack', 'Pack the loaves', 'Your own step', {
+        width: 22,
+        skippable: true,
+        removable: true,
+        bypassed: true,
+        settings: SCRIPT,
+      }),
+    ],
+    { colour: '#0d9488', icon: 'i-lucide-package', wires: chain('cool', 'pack') },
+  ),
+];
+
+/** Puts another value in the settings that hold one. */
+const withValue = (
+  settings: NodeSettings | undefined,
+  name: string,
+  value: unknown,
+): NodeSettings | undefined =>
+  settings && { ...settings, data: { ...settings.data, [name]: value } };
+
+/**
+ * Boxes with their settings as forms. Recipe is a wide box, so its headings stand in two columns.
+ * It first lists what differs from its default. A click on a heading opens the rest. A row that
+ * changes goes to its new place once the focus leaves the form. Show the marks puts a mark, with
+ * why, on each option that the bakery ignores, stops on or does in part, and counts them on each
+ * heading, on each box and for the whole network. Swaps holds rows in an order, each with an On
+ * switch and settings of its own. Skip leaves a step out and keeps its settings, and Remove takes
+ * one out.
+ */
+export const Forms: StoryObj = {
+  render: () => ({
+    components: { MagiciansNodeEditor, MagiciansNativeCheckbox },
+    setup() {
+      const nodes = shallowRef(FORMS);
+      const change = (id: string, to: (each: EditorNode) => EditorNode) => {
+        nodes.value = changed(nodes.value, id, to);
+      };
+      return {
+        nodes,
+        kinds: [FRAME, PART, BOX, SWAPS],
+        selected: shallowRef<string>(),
+        expanded: shallowRef(['dough', 'after']),
+        marks: shallowRef(false),
+        count: computed(() => countMarks(nodes.value)),
+        set: (id: string, name: string, value: unknown) =>
+          change(id, (each) => ({ ...each, settings: withValue(each.settings, name, value) })),
+        setRow: (id: string, row: string, name: string, value: unknown) =>
+          change(id, (each) => ({
+            ...each,
+            rows: each.rows!.map((one) =>
+              one.id === row ? { ...one, settings: withValue(one.settings, name, value) } : one,
+            ),
+          })),
+        bypass: (id: string, bypassed: boolean) => change(id, (each) => ({ ...each, bypassed })),
+        bypassRow: (id: string, row: string, bypassed: boolean) =>
+          change(id, (each) => ({
+            ...each,
+            rows: each.rows!.map((one) => (one.id === row ? { ...one, bypassed } : one)),
+          })),
+        reorder: (id: string, order: string[]) =>
+          change(id, (each) => ({
+            ...each,
+            rows: order.map((row) => each.rows!.find((one) => one.id === row)!),
+          })),
+        remove(id: string) {
+          nodes.value = nodes.value.map((each) => ({
+            ...each,
+            nodes: each.nodes!.filter((one) => one.id !== id),
+            wires: each.wires!.filter(({ from, to }) => from.node !== id && to.node !== id),
+          }));
+        },
+      };
+    },
+    template: `
+      <div class="h-[44rem] border border-default">
+        <MagiciansNodeEditor
+          v-model:selected="selected"
+          v-model:expanded="expanded"
+          stages
+          :nodes="nodes"
+          :wires="[]"
+          :kinds="kinds"
+          :marked="marks ? 'not full' : undefined"
+          root-label="Bakery"
+          @setting="set"
+          @row-setting="setRow"
+          @bypass="bypass"
+          @bypass-row="bypassRow"
+          @reorder="reorder"
+          @remove="remove"
+        >
+          <template #controls>
+            <MagiciansNativeCheckbox
+              v-model="marks"
+              switch
+              size="xs"
+              :label="'Show the marks (' + count.marked + ' of ' + count.options + ' options)'"
+              title="Marks each option that the bakery ignores, stops on or does in part"
+            />
+          </template>
+        </MagiciansNodeEditor>
       </div>
     `,
   }),

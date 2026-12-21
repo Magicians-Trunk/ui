@@ -2,7 +2,8 @@
 /**
  * A node's buttons beside its choose button, in the network and in its list form: a group node's
  * button that opens it, or where the editor expands groups in place, that expands it and collapses
- * it, and the button that runs the action the parent gives in `opens`. A node the person can't use
+ * it, and the button that runs the action the parent gives in `opens`. A node that the person can
+ * skip has Skip, which becomes Turn on, and one that they can remove has Remove. A node the person can't use
  * keeps them, `aria-disabled`, with why in their tooltips.
  */
 import { UIcon } from '#components';
@@ -15,6 +16,14 @@ const props = defineProps<{ node: EditorNode; kind: NodeKind }>();
 const editor = inject(editorContextKey)!;
 /** Where the node can't be used, `aria-disabled` for each of its buttons. */
 const disabled = () => (props.node.unavailable === undefined ? undefined : 'true');
+/** Why the person can't remove the node, where they can't. */
+const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
+/** Why the person can't skip the node, where they can't. */
+const unskippable = computed(() => fixed.value ?? props.node.bypassUnavailable);
+const skip = computed(() => (props.node.bypassed ? 'Turn on' : 'Skip'));
+/** The look of a button that shows its word. */
+const WORDED =
+  'my-1 shrink-0 self-start rounded-md border border-default bg-elevated px-2 py-0.5 text-xs hover:bg-accented';
 /** Whether the group is expanded in place. */
 const expanded = computed(() => editor.expanded.includes(props.node.id));
 </script>
@@ -65,4 +74,33 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
   >
     <UIcon name="i-lucide-arrow-up-right" class="block size-4" />
   </button>
+  <span v-if="props.node.skippable || props.node.removable" class="flex shrink-0 gap-1 pe-1">
+    <button
+      v-if="props.node.skippable"
+      type="button"
+      :class="[WORDED, DISABLED_LOOK]"
+      :aria-label="`${skip} ${props.node.label}`"
+      :aria-disabled="unskippable === undefined ? undefined : 'true'"
+      :title="
+        unskippable ??
+        (props.node.bypassed
+          ? 'Runs the step again, with the settings it kept'
+          : 'Leaves the step out, and keeps its settings')
+      "
+      @click="unskippable === undefined && editor.bypass(props.node.id, !props.node.bypassed)"
+    >
+      {{ skip }}
+    </button>
+    <button
+      v-if="props.node.removable"
+      type="button"
+      :class="[WORDED, DISABLED_LOOK]"
+      :aria-label="`Remove ${props.node.label}`"
+      :aria-disabled="fixed === undefined ? undefined : 'true'"
+      :title="fixed ?? 'Takes the step out, with its settings'"
+      @click="fixed === undefined && editor.remove(props.node.id)"
+    >
+      Remove
+    </button>
+  </span>
 </template>

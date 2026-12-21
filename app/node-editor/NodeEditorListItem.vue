@@ -10,12 +10,17 @@ import type { EditorNode, NodeKind } from './types.ts';
 
 const props = defineProps<{ node: EditorNode; kind: NodeKind }>();
 const editor = inject(editorContextKey)!;
+const on = computed(() => editor.litWithin(props.node));
 const chosen = computed(() => isChosen(editor, props.node.id));
 </script>
 
 <template>
-  <li :class="[NODE_FRAME, nodeBorder(chosen, props.node.bypassed)]" :data-node="props.node.id">
-    <NodeEditorChoose :node="props.node" :kind="props.kind" :movable="false" />
+  <li
+    :class="[NODE_FRAME, nodeBorder(chosen, props.node.bypassed)]"
+    :data-node="props.node.id"
+    :data-on="on || undefined"
+  >
+    <NodeEditorChoose :node="props.node" :kind="props.kind" :movable="false" listed />
     <NodeEditorActions :node="props.node" :kind="props.kind" />
   </li>
 </template>

@@ -2,7 +2,8 @@
  * What a press on a node's choose button does, in the network and in its list form alike. A press
  * chooses the node. Where the editor takes several, Shift with a press, or Command on a Mac and
  * Ctrl off it, chooses it beside the others, and so does Shift-Enter. Enter runs the action of a
- * node that has one. Where the node can move, Alt with an arrow key moves it.
+ * node that has one. Where the node can move, Alt with an arrow key moves it. Over stages, a press
+ * also zooms to the box and lights its path.
  */
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
@@ -13,6 +14,12 @@ import type { EditorNode, NodeKind } from './types.ts';
 
 /** What a press on a node that the person can move does. */
 const MOVABLE = 'Chooses the node, and moves it with Alt and an arrow key';
+
+/** What a press on a node over stages does, in the network and in its list form. */
+const LIGHTS = {
+  network: 'Zooms to the box, and lights its path',
+  list: 'Lights the path of the node',
+};
 
 /** What a press with Shift, or with Command on a Mac and Ctrl off it, does, and Shift-Enter. */
 const several = () =>
@@ -42,27 +49,33 @@ export interface NodeChoice {
   keyed(event: KeyboardEvent): void;
 }
 
-/** Whether the node is chosen, alone or beside others. */
+/**
+ * Whether the node is chosen, alone or beside others. Over stages, a press on a row or an item in
+ * a node chooses that, and not the node.
+ */
 export const isChosen = (editor: EditorContext, node: string) =>
-  editor.selected === node || editor.also.includes(node);
+  (editor.stages ? editor.isPressed(node) : editor.selected === node) || editor.also.includes(node);
 
 /** What a press on a node does, where `movable` says whether the person can move it there. */
 export function useNodeChoice(
-  drawn: () => { node: EditorNode; kind: NodeKind },
+  drawn: () => { node: EditorNode; kind: NodeKind; listed?: boolean },
   editor: EditorContext,
   movable: () => boolean,
 ): NodeChoice {
   const chosen = computed(() => isChosen(editor, drawn().node.id));
   const state = computed(() => {
     const { node, kind } = drawn();
-    return [kind.label, node.bypassed && 'bypassed', node.displayed && 'displayed']
+    const out = node.skippable ? 'skipped' : 'bypassed';
+    return [kind.label, node.bypassed && out, node.displayed && 'displayed']
       .filter(Boolean)
       .join(', ');
   });
   const says = computed(() => {
-    const { opens } = drawn().node;
+    const { node, listed } = drawn();
+    const { opens } = node;
+    const press = editor.stages ? LIGHTS[listed ? 'list' : 'network'] : 'Chooses the node';
     return [
-      movable() ? MOVABLE : 'Chooses the node',
+      movable() ? MOVABLE : press,
       editor.chooseSeveral && several(),
       opens && `${opens} (Enter)`,
     ]

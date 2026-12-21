@@ -1,9 +1,13 @@
 import { MarkerType } from '@vue-flow/core';
-import type { Edge, Node, ViewportTransform } from '@vue-flow/core';
+import type { Edge, Node, ViewportTransform, XYPosition } from '@vue-flow/core';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
-/** The Vue Flow node type that every node of the editor draws as. */
-const EDITOR_NODE_TYPE = 'editor';
+/** Whether a network holds a node, in its groups too. */
+export const holds = (nodes: EditorNode[], id: string): boolean =>
+  nodes.some((node) => node.id === id || holds(node.nodes ?? [], id));
+
+/** The Vue Flow node type that a step, a list, or a group outside a stage draws as. */
+export const EDITOR_NODE_TYPE = 'editor';
 
 /** How far a node moves for one press of Alt with an arrow key, in Vue Flow's pixels. */
 export const KEY_STEP = 20;
@@ -81,6 +85,28 @@ export function kindOf(kinds: NodeKind[], node: EditorNode): NodeKind {
   return kind;
 }
 
+/** Where a node sits in its network. A node outside a stage with no position is a bug of its caller. */
+export function positionOf({ id, position }: EditorNode): XYPosition {
+  if (position === undefined) {
+    throw new Error(`The node ${id} has no position, which a node outside a stage needs.`);
+  }
+  return position;
+}
+
+/** A network's wires, as Vue Flow draws them. */
+export function toEdges(wires: EditorWire[]): Edge[] {
+  return wires.map((wire) => ({
+    id: wire.id,
+    source: wire.from.node,
+    sourceHandle: wire.from.port,
+    target: wire.to.node,
+    targetHandle: wire.to.port,
+    markerEnd: MarkerType.ArrowClosed,
+    label: wire.label,
+    class: wire.muted === true ? MUTED_WIRE : undefined,
+  }));
+}
+
 /** A network's nodes and wires, as Vue Flow draws them. */
 export function toFlow(
   network: Network,
@@ -90,26 +116,17 @@ export function toFlow(
     nodes: network.nodes.map((node) => ({
       id: node.id,
       type: EDITOR_NODE_TYPE,
-      position: node.position,
+      position: positionOf(node),
       data: { node, kind: kindOf(kinds, node) },
       class: node.muted === true ? MUTED_NODE : undefined,
     })),
-    edges: network.wires.map((wire) => ({
-      id: wire.id,
-      source: wire.from.node,
-      sourceHandle: wire.from.port,
-      target: wire.to.node,
-      targetHandle: wire.to.port,
-      markerEnd: MarkerType.ArrowClosed,
-      label: wire.label,
-      class: wire.muted === true ? MUTED_WIRE : undefined,
-    })),
+    edges: toEdges(network.wires),
   };
 }
 
-/** The ids of a list's rows, with the row at `from` moved to `to`. */
-export function rowsMoved(ids: string[], from: number, to: number): string[] {
-  const moved = [...ids];
+/** A list's rows, with the row at `from` moved to `to`. */
+export function rowsMoved<Row>(rows: Row[], from: number, to: number): Row[] {
+  const moved = [...rows];
   const [row] = moved.splice(from, 1);
   moved.splice(to, 0, row!);
   return moved;
@@ -130,25 +147,44 @@ export function inOrder(nodes: EditorNode[], order: string[]): EditorNode[] {
 /** How far a pinch zooms for one step of each wheel mode, as Vue Flow reads a pinch on the Mac. */
 const PINCH_STEP = { pixel: 0.02, line: 0.5, page: 10 };
 
-/**
- * The viewport after a touchpad pinch, which arrives as a wheel with Ctrl held: it zooms about
- * the pointer at `at`, in the pane's pixels, and stays in the zoom range.
- */
-export function pinchedAt(
+/** How far Zoom In and Zoom Out zoom at one press, as Vue Flow's own buttons do. */
+export const ZOOM_STEP = 1.2;
+
+/** The viewport at another zoom, about the point at `at`, in the pane's pixels, which stays still. */
+export function zoomedAt(
   viewport: ViewportTransform,
-  at: { x: number; y: number },
-  wheel: Pick<WheelEvent, 'deltaY' | 'deltaMode'>,
-  range: { min: number; max: number },
+  at: XYPosition,
+  zoom: number,
 ): ViewportTransform {
-  const step = [PINCH_STEP.pixel, PINCH_STEP.line, PINCH_STEP.page][wheel.deltaMode]!;
-  const zoom = Math.min(
-    range.max,
-    Math.max(range.min, viewport.zoom * 2 ** (-wheel.deltaY * step)),
-  );
   const scale = zoom / viewport.zoom;
   return {
     x: at.x - (at.x - viewport.x) * scale,
     y: at.y - (at.y - viewport.y) * scale,
     zoom,
   };
+}
+
+/**
+ * The zoom after a touchpad pinch, which arrives as a wheel with Ctrl held. It stays in the range.
+ * A mouse's wheel with Ctrl held arrives the same way, and one notch of it is as long as many steps
+ * of a pinch. So one event zooms no further than one press of a zoom button.
+ */
+export function pinchedZoom(
+  zoom: number,
+  wheel: Pick<WheelEvent, 'deltaY' | 'deltaMode'>,
+  range: { min: number; max: number },
+): number {
+  const step = [PINCH_STEP.pixel, PINCH_STEP.line, PINCH_STEP.page][wheel.deltaMode]!;
+  const by = Math.min(ZOOM_STEP, Math.max(1 / ZOOM_STEP, 2 ** (-wheel.deltaY * step)));
+  return Math.min(range.max, Math.max(range.min, zoom * by));
+}
+
+/** The viewport after a touchpad pinch, which zooms about the pointer at `at`. */
+export function pinchedAt(
+  viewport: ViewportTransform,
+  at: XYPosition,
+  wheel: Pick<WheelEvent, 'deltaY' | 'deltaMode'>,
+  range: { min: number; max: number },
+): ViewportTransform {
+  return zoomedAt(viewport, at, pinchedZoom(viewport.zoom, wheel, range));
 }

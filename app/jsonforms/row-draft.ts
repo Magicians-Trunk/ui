@@ -1,0 +1,56 @@
+/**
+ * What a person types in a row and has not entered yet. The row tells of it once they press Enter
+ * or leave the field, and Escape takes it back. Another draw of the row keeps it. As the row goes
+ * away, such as when its heading folds, it tells of what they typed.
+ */
+import { computed, inject, onBeforeUnmount, shallowRef } from 'vue';
+import { isSame, rowTellKey } from './row.ts';
+
+/** The draft of one field, which `name` names. `send` tells JSON Forms of a value. */
+export function useRowDraft<Value>(
+  field: { name: () => string; value: () => Value; enabled: () => boolean },
+  send: (value: Value) => void,
+) {
+  const tell = inject(rowTellKey, undefined);
+  const draft = shallowRef<{ value: Value }>();
+  /** Whether the field takes all that it holds. A number past its limit is no draft. */
+  let valid = true;
+
+  /** Ends the draft, and gives what there is to tell of it to `to`. */
+  function end(to: (value: Value) => void) {
+    const typed = draft.value;
+    draft.value = undefined;
+    if (typed !== undefined && valid && field.enabled() && !isSame(typed.value, field.value())) {
+      to(typed.value);
+    }
+  }
+  onBeforeUnmount(() => end((value) => tell!(field.name(), value)));
+
+  return {
+    /** What the field shows: the draft, or else its value. */
+    shown: computed(() => (draft.value === undefined ? field.value() : draft.value.value)),
+    /** Takes what the person typed as the draft. */
+    typed: (value: Value) => {
+      draft.value = { value };
+    },
+    /** The listeners of the field in a row. */
+    listeners: {
+      /** Notes whether the field takes all that it holds. */
+      onInput(event: Event) {
+        valid = event
+          .composedPath()
+          .every((each) => !(each instanceof HTMLInputElement) || each.validity.valid);
+      },
+      /** Tells of the draft, once the person enters it or leaves the field. */
+      onChange: () => end(send),
+      /** Takes the draft back at Escape. */
+      onKeydown(event: KeyboardEvent) {
+        if (event.key === 'Escape') {
+          draft.value = undefined;
+          Object.assign(event.target!, { value: field.value() ?? '' });
+          event.stopPropagation();
+        }
+      },
+    },
+  };
+}

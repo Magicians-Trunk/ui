@@ -6,29 +6,45 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { useLocale } from '@nuxt/ui/composables';
 import { useLockedReason } from './locked.ts';
+import { useRowDraft } from './row-draft.ts';
+import { rowKey } from './row.ts';
 import { describedBy, useNativeControls } from './native.ts';
 import MagiciansNativeNumber from '../native-controls/MagiciansNativeNumber.vue';
 import { DECIMAL_STEP } from './number-step.ts';
 import { UInputNumber, UButton } from '#components';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import { useAppConfig } from '#imports';
 
 /**
  * A number field. Its tooltip is the field's `description`, or why it is disabled. Its buttons
  * say how much each one adds or takes away, and, at the schema's `maximum` or `minimum`, that the
  * field takes no higher or lower number. Nuxt UI's own buttons take no `title`, so the field
- * draws them as Nuxt UI does, with one.
+ * draws them as Nuxt UI does, with one. In a form drawn as rows, the field tells of its number once
+ * the person enters it (see: useRowDraft).
  */
 const props = defineProps(rendererProps<ControlElement>());
 const { control, handleChange } = useJsonFormsControl(props);
 const readOnly = useFact(control);
 const step = computed(() => (control.value.schema.type === 'integer' ? 1 : DECIMAL_STEP));
 const native = useNativeControls();
+/** The row that the field is in, where its form draws rows. */
+const row = inject(rowKey, undefined);
 const locked = useLockedReason(() => control.value.enabled);
 const { icons } = useAppConfig().ui;
 const { t } = useLocale();
 const at = computed(() =>
   typeof control.value.data === 'number' ? control.value.data : undefined,
+);
+const tell = (value: number | undefined) => handleChange(control.value.path, value);
+const draft = useRowDraft<number | undefined>(
+  { name: () => control.value.path, value: () => at.value, enabled: () => control.value.enabled },
+  tell,
+);
+/** What a row gives its field, and what the field gives with none. */
+const inRow = computed(() =>
+  row === undefined
+    ? { size: 'md' as const, 'onUpdate:modelValue': tell }
+    : { size: 'xs' as const, 'onUpdate:modelValue': draft.typed, ...draft.listeners },
 );
 /** The increment button's tooltip. */
 const raises = computed(() => {
@@ -71,12 +87,12 @@ const lowers = computed(() => {
       :aria-required="control.required"
       :max="control.schema.maximum"
       :min="control.schema.minimum"
-      :model-value="at"
+      :model-value="draft.shown.value"
       :optional="!control.required"
       :reason="locked"
       :step="step"
       :title="control.description"
-      @update:model-value="handleChange(control.path, $event)"
+      v-bind="inRow"
     />
     <UInputNumber
       v-else
