@@ -31,6 +31,8 @@ export default createVitestConfig({
       exclude: [
         '**/*.test.ts',
         '**/*.stories.ts',
+        // What the example stories show.
+        '**/*Example.vue',
         // Theme config only.
         'app/app.config.ts',
       ],

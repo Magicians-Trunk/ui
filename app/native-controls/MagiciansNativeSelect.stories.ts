@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import { kept } from '../../.storybook/kept.ts';
 import MagiciansNativeSelect from './MagiciansNativeSelect.vue';
 
 // Storybook's types have no form for a generic component, so this one's `Meta` names none.
@@ -18,10 +19,5 @@ export const Main: StoryObj<typeof MagiciansNativeSelect> = {
     placeholder: 'Pick a range',
     size: 'md',
   },
-  // Storybook passes an arg that is no prop as a slot, so the select's title is in the template.
-  render: (args) => ({
-    components: { MagiciansNativeSelect },
-    setup: () => ({ args }),
-    template: '<MagiciansNativeSelect v-bind="args" title="Shows the costs of this many days" />',
-  }),
+  render: kept(MagiciansNativeSelect, { title: 'Shows the costs of this many days' }),
 };

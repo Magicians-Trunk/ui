@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import { kept } from '../../.storybook/kept.ts';
 import MagiciansTooltipSettings from './MagiciansTooltipSettings.vue';
 
 // Storybook's types have no form for a generic component, so this one's `Meta` names none.
@@ -19,4 +20,5 @@ export const Main: StoryObj<typeof MagiciansTooltipSettings> = {
       tabs: { shown: true, hideIcons: false },
     },
   },
+  render: kept(MagiciansTooltipSettings),
 };
