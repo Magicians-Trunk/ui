@@ -26,7 +26,7 @@ export default defineNuxtConfig({
 });
 ```
 Your app's pages then use the theme. A page imports each component that it uses by its path, as each Nuxt app imports its components (see: Frontend / Backend Nuxt, Our Nuxt Standards). For the node editor, that is `import MagiciansNodeEditor from '@magicians/ui/app/node-editor/MagiciansNodeEditor.vue'`. A component of Nuxt UI comes by its path in `@nuxt/ui/components/` the same way.
-An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc. The [playground](https://magicianstrunk.org/ui/playground/) shows each component, and an example of each group of components.
+An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc. The playground in a checkout shows each component (see: Develop @magicians/ui).
 
 ## Develop @magicians/ui
 A component comes here, with a Storybook story, when a SERVICE first needs it. Nobody builds it inside the SERVICE.
@@ -42,10 +42,10 @@ vp run storybook
 ```
 
 * Stories - each component has a main story. Its controls change the component's props.
-* Examples - each group of components, such as Forms or Windowing, has an example. It does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
+* Examples - eight groups of components have an example: Forms, Native controls, Windowing, Menus, Tooltips, Cards, Dashboard frame, and Tree and reader. Each one does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
 * Light and dark - the toolbar switches the stories between Light, Dark and System.
 
-The documentation site shows the static build of the playground under a path of the site. To check that the build works under such a path, run these commands. The first one installs a headless Chromium in the checkout's `.scratch/` folder. CI does not run this check.
+The static build of the playground also works under a path of a site, such as `/ui/playground/`. To check this, run these commands. The first one installs a headless Chromium in the checkout's `.scratch/` folder. The last one serves the build under that path, and opens it in that browser. CI does not run this check.
 ```
 vp run live:browser
 vp run build

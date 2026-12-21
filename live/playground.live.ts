@@ -8,7 +8,7 @@ import { serveUnder } from './serve-under.ts';
 
 /** Where `vp run build` writes the static Storybook. */
 const BUILT = join(import.meta.dirname, '../storybook-static');
-/** The path of the documentation site that shows the playground. */
+/** The path of a site that the check serves the playground under. */
 const PATH = '/ui/playground/';
 /** How long a story may take to draw. */
 const DRAWS_MS = 10_000;
@@ -33,17 +33,18 @@ afterAll(async () => {
   await site?.close();
 });
 
-/** The first story of each group, such as Forms. */
-async function storyOfEachGroup() {
+/** The stories to open of each group, such as Forms: its first one, and its example if it has one. */
+async function storiesOfEachGroup() {
   const { entries } = Index.parse(await (await fetch(`${site.url}index.json`)).json());
-  const first = new Map<string, string>();
+  const groups = new Map<string, string[]>();
   for (const [id, { title, type }] of Object.entries(entries)) {
-    const [group = title] = title.split('/');
-    if (type === 'story' && !first.has(group)) {
-      first.set(group, id);
+    const [group = title, name] = title.split('/');
+    const opened = groups.get(group);
+    if (type === 'story' && (!opened || name === 'Example')) {
+      groups.set(group, [...(opened ?? []), id]);
     }
   }
-  return first;
+  return groups;
 }
 
 /** Records each request of a page that fails, or that leaves the path of the playground. */
@@ -59,11 +60,14 @@ function lostRequests(page: Page) {
       lost.push(`${response.url()} answers ${response.status()}`);
     }
   });
+  page.on('requestfailed', (request) => {
+    lost.push(`${request.url()} got no answer: ${request.failure()?.errorText}`);
+  });
   return lost;
 }
 
 /** Opens one story, and expects it drawn whole, with nothing lost. */
-async function expectDrawn(group: string, id: string) {
+async function expectDrawn(id: string) {
   const page = await browser.newPage();
   const lost = lostRequests(page);
   await page.goto(`${site.url}iframe.html?id=${id}&viewMode=story`);
@@ -81,8 +85,8 @@ async function expectDrawn(group: string, id: string) {
       (icon) => getComputedStyle(icon).maskImage === 'none' && icon.childElementCount === 0,
     ).length,
   }));
-  expect({ group, lost, shown, ...drawn }).toEqual({
-    group,
+  expect({ id, lost, shown, ...drawn }).toEqual({
+    id,
     lost: [],
     shown: true,
     failed: false,
@@ -93,13 +97,13 @@ async function expectDrawn(group: string, id: string) {
 }
 
 /**
- * Must show: under a path of a site, a story of each group draws in a real browser, with the styles
- * and the icons of the build, and no request goes anywhere else.
+ * Must show: under a path of a site, a story of each group and each example draw in a real browser,
+ * with the styles and the icons of the build, and no request goes anywhere else.
  */
-it('draws a story of each group under a path of a site', async () => {
-  const groups = await storyOfEachGroup();
+it('draws a story of each group, and each example, under a path of a site', async () => {
+  const groups = await storiesOfEachGroup();
   expect(groups.size).toBeGreaterThan(1);
-  await Promise.all([...groups].map(([group, id]) => expectDrawn(group, id)));
+  await Promise.all([...groups.values()].flat().map(expectDrawn));
 });
 
 /** Must show: Storybook itself opens there, lists the stories, and shows one. */
@@ -110,6 +114,23 @@ it('opens Storybook under a path of a site', async () => {
   await page.waitForSelector('[data-item-id="menus-example--example"]', { timeout: DRAWS_MS });
   const story = page.frameLocator('#storybook-preview-iframe');
   await story.getByText('The plum tree').waitFor({ timeout: DRAWS_MS });
+  await page.waitForLoadState('networkidle');
   expect(lost).toEqual([]);
+  await page.close();
+});
+
+/** Must show: a story keeps the choice that a person makes in it, and the Controls panel follows. */
+it('keeps a choice made in a story', async () => {
+  const page = await browser.newPage();
+  await page.goto(`${site.url}?path=/story/native-controls-magiciansnativecheckbox--main`);
+  const box = page.frameLocator('#storybook-preview-iframe').getByRole('checkbox');
+  const control = page.locator('#control-modelValue');
+  await control.waitFor({ state: 'attached', timeout: DRAWS_MS });
+  await box.waitFor({ timeout: DRAWS_MS });
+  const before = await box.isChecked();
+  expect(await control.isChecked()).toBe(before);
+  await box.click();
+  await expect.poll(() => control.isChecked(), { timeout: DRAWS_MS }).toBe(!before);
+  expect(await box.isChecked()).toBe(!before);
   await page.close();
 });
