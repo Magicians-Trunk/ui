@@ -30,6 +30,19 @@ const PAGE = `
     </div>
   </article>`;
 
+/** Help in an app: a plain name, and no panel of headings. */
+export const Help: StoryObj<typeof MagiciansReader> = {
+  render: (args) => ({
+    components: { MagiciansReader },
+    setup: () => ({ args }),
+    template: `
+      <MagiciansReader v-bind="args">
+        <template #pages><p class="text-sm">The list of pages</p></template>
+        ${PAGE}
+      </MagiciansReader>`,
+  }),
+};
+
 /** A docs site: its name a link home, its controls in the title bar, and the page's headings. */
 export const Main: StoryObj<typeof MagiciansReader> = {
   args: {
@@ -47,7 +60,7 @@ export const Main: StoryObj<typeof MagiciansReader> = {
     template: `
       <MagiciansReader v-bind="args">
         <template #name>
-          <a href="#" class="truncate text-xs font-medium" title="Opens the first page">GrimSpec</a>
+          <a href="#" class="truncate text-xs font-medium" title="Opens the first page">{{ args.name }}</a>
         </template>
         <template #title-bar>
           <button type="button" class="px-2 text-xs" title="Searches the pages">Search</button>

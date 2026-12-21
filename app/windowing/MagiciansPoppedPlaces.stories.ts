@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import { computed, useTemplateRef } from 'vue';
+import { shallowRef, useTemplateRef, watchPostEffect } from 'vue';
 import MagiciansPoppedPlaces from './MagiciansPoppedPlaces.vue';
 
 /** The panels in windows of their own, by name, from which the story makes the `places`. */
@@ -26,13 +26,16 @@ export const Main: StoryObj<Args> = {
     components: { MagiciansPoppedPlaces },
     setup() {
       const windows = useTemplateRef<HTMLElement[]>('windows');
-      const places = computed(() =>
-        (windows.value ?? []).map((place) => ({
-          pane: place.dataset.pane!,
-          place,
+      const places = shallowRef<{ pane: string; place: HTMLElement; back: string }[]>([]);
+      // Vue fills the list of boxes in place, so this follows `panes`, once their boxes are drawn.
+      watchPostEffect(() => {
+        const drawn = new Map(windows.value!.map((place) => [place.dataset.pane, place]));
+        places.value = args.panes.map((pane) => ({
+          pane,
+          place: drawn.get(pane)!,
           back: 'the Secondary Side Bar',
-        })),
-      );
+        }));
+      });
       return { args, places };
     },
     template: `
