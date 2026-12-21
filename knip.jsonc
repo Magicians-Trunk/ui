@@ -24,9 +24,8 @@
     "app/theme/disabled-look.ts",
     "app/theme/layers.ts",
     "app/windowing/panel-tabs.ts",
-    // The live check, which no test runs, the install of its browser, and the config that runs it.
+    // The live check, which no test runs, and the config that runs it.
     "live/*.live.ts",
-    "live/install-browser.ts",
     "vitest.live.config.ts",
   ],
   "nuxt": { "config": ["nuxt.config.ts", ".playground/nuxt.config.ts"] },
