@@ -1,3 +1,8 @@
+<script lang="ts">
+/** How long the made-up server takes to answer. */
+export const ANSWER_MS = 400;
+</script>
+
 <script setup lang="ts">
 /**
  * A wizard that restores a SERVICE from a backup folder. It lists the folders and answers the
@@ -94,7 +99,7 @@ const SERVICES = [
 /** An answer after a moment, as a server gives it. */
 const answer = <T>(value: T) =>
   new Promise<T>((resolve) => {
-    setTimeout(resolve, 400, value);
+    setTimeout(resolve, ANSWER_MS, value);
   });
 
 const listFolders = (_query: string, path = ROOT): Promise<FolderListing> =>

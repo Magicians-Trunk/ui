@@ -76,7 +76,7 @@ const settings = reactive<Settings>({
     <section
       class="min-w-0 overflow-x-auto rounded border border-default p-4"
       :class="[settings.font, settings.wrap ? '' : 'whitespace-nowrap']"
-      :style="{ fontSize: `${(settings.size ?? 16) / 16}rem` }"
+      :style="{ fontSize: `${settings.size! / 16}rem` }"
       aria-label="Page"
     >
       <h2 class="font-semibold">

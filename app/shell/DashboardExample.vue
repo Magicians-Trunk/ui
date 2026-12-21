@@ -1,12 +1,18 @@
+<script lang="ts">
+/** How long the made-up server takes to answer. */
+export const ANSWER_MS = 1000;
+</script>
+
 <script setup lang="ts">
 /**
  * A SERVICE's dashboard, with a page of secrets. The list loads from made-up data, where an app
  * asks its server. A SERVICE still uses the first secret, so its delete fails.
  */
 import { useToast } from '@nuxt/ui/composables';
-import { onMounted, shallowRef } from 'vue';
-import { UButton, USkeleton } from '#components';
+import { computed, onMounted, shallowRef } from 'vue';
+import { USkeleton } from '#components';
 import MagiciansConfirm from '../confirm/MagiciansConfirm.vue';
+import MagiciansReasonButton from '../tooltip/MagiciansReasonButton.vue';
 import MagicError from './MagicError.vue';
 import type { MagicErrorBody } from './MagicError.vue';
 import MagiciansDashboardShell from './MagiciansDashboardShell.vue';
@@ -22,7 +28,7 @@ const ITEMS = [[{ label: 'Secrets', icon: 'i-lucide-key-round', to: '/' }]];
 /** An answer after a moment, as a server gives it. */
 const answer = <T>(value: T) =>
   new Promise<T>((resolve) => {
-    setTimeout(resolve, 1000, value);
+    setTimeout(resolve, ANSWER_MS, value);
   });
 
 const stored = shallowRef<Secret[]>([
@@ -35,6 +41,13 @@ const secrets = shallowRef<Secret[]>();
 const removing = shallowRef<string>();
 const failure = shallowRef<MagicErrorBody>();
 const toast = useToast();
+/** Why the page can't read the list again now, which the button's tooltip says. */
+const waits = computed(() => {
+  if (removing.value) {
+    return `${removing.value} is running`;
+  }
+  return secrets.value ? undefined : 'The list loads now';
+});
 
 async function load() {
   secrets.value = undefined;
@@ -71,19 +84,13 @@ async function remove(secret: Secret) {
   >
     <MagiciansPagePanel id="secrets" title="Secrets">
       <template #right>
-        <UButton
+        <MagiciansReasonButton
           color="neutral"
           icon="i-lucide-refresh-cw"
           :label="secrets ? 'Refresh' : 'Reading the secrets...'"
           :loading="!secrets"
-          :aria-disabled="!secrets || removing !== undefined"
-          :title="
-            removing
-              ? `${removing} is running`
-              : secrets
-                ? 'Reads the list again'
-                : 'The list loads now'
-          "
+          says="Reads the list again"
+          :reason="waits"
           variant="outline"
           @click="load"
         />
@@ -101,7 +108,6 @@ async function remove(secret: Secret) {
       >
         <USkeleton v-for="row in 3" :key="row" class="h-12" />
       </div>
-      <p v-else-if="secrets.length === 0" class="text-muted">No secrets stored</p>
       <ul v-else class="divide-y divide-default" aria-label="Secrets">
         <li
           v-for="secret in secrets"

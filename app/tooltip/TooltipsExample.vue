@@ -20,22 +20,28 @@ const groups = ref({
   documents: { shown: true, hideIcons: false },
 });
 
-const titles = shallowRef([
-  'The plum tree at the end of the garden, and why it flowers so early',
-  'Soil notes',
+interface Page {
+  id: number;
+  title: string;
+}
+const pages = shallowRef<Page[]>([
+  { id: 1, title: 'The plum tree at the end of the garden, and why it flowers so early' },
+  { id: 2, title: 'Soil notes' },
 ]);
-const chosen = shallowRef<string>();
+/** The id of the document that the person chose. */
+const chosen = shallowRef<number>();
 const forward = shallowRef(true);
 const listed = computed(() => {
-  const sorted = titles.value.toSorted((one, other) => one.localeCompare(other));
+  const sorted = pages.value.toSorted((one, other) => one.title.localeCompare(other.title));
   return forward.value ? sorted : sorted.toReversed();
 });
 
 function add() {
-  titles.value = [...titles.value, `Document ${titles.value.length + 1}`];
+  const id = Math.max(0, ...pages.value.map((page) => page.id)) + 1;
+  pages.value = [...pages.value, { id, title: `Document ${id}` }];
 }
 function remove() {
-  titles.value = titles.value.filter((title) => title !== chosen.value);
+  pages.value = pages.value.filter(({ id }) => id !== chosen.value);
   chosen.value = undefined;
 }
 </script>
@@ -67,14 +73,14 @@ function remove() {
       </div>
       <div data-tooltip-group="documents">
         <ul class="mt-3 flex flex-col gap-1" aria-label="Documents">
-          <li v-for="title in listed" :key="title">
+          <li v-for="{ id, title } in listed" :key="id">
             <button
               type="button"
               class="block w-full truncate rounded px-2 py-1 text-left text-sm hover:bg-accented"
-              :class="title === chosen && 'bg-elevated font-medium'"
-              :aria-pressed="title === chosen"
+              :class="id === chosen && 'bg-elevated font-medium'"
+              :aria-pressed="id === chosen"
               title="Chooses the document"
-              @click="chosen = title"
+              @click="chosen = id"
             >
               {{ title }}
             </button>
