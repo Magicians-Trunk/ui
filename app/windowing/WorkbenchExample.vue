@@ -8,7 +8,7 @@
  * Windows of their own need a desktop app, so this page has none.
  */
 import type { PanelTab } from './panel-tabs.ts';
-import { activate, createLayout, groupsOf } from './layout.ts';
+import { createLayout, groupsOf } from './layout.ts';
 import { canCollapse, collapse } from './layout-fold.ts';
 import type { Group, Layout, LayoutNode } from './layout.ts';
 import { groupOf } from './split-window.ts';
@@ -142,6 +142,7 @@ const remove = (name: string) => (saved.value = withoutLayout(saved.value, name)
         :side="each.side ?? 'left'"
         :upright="each.upright"
         :collapsed="each.folded"
+        :fills="each.keep"
         :place="{ position: 'absolute', ...placed(each.rect) }"
         :label="labelOf(each.group)"
         :says="`Brings back ${labelOf(each.group)}`"
@@ -151,7 +152,7 @@ const remove = (name: string) => (saved.value = withoutLayout(saved.value, name)
         class="border-default bg-default"
         @update:open="over = undefined"
         @restore="window.showPlaced(each.group.active!)"
-        @restore-tab="(tab) => (layout = activate(toRaw(layout), tab))"
+        @restore-tab="window.showPlaced"
       >
         <template #header="{ beside }">
           <MagiciansPanelTabs
@@ -174,7 +175,11 @@ const remove = (name: string) => (saved.value = withoutLayout(saved.value, name)
               title="Opens the layouts saved on this page"
               @click="layoutsOpen = true"
             />
-            <MagiciansNativeCheckbox v-model="fold" label="Fold groups to fit the window" />
+            <MagiciansNativeCheckbox
+              v-model="fold"
+              label="Fold groups to fit the window"
+              title="Folds groups to their strips while the window is too small for them"
+            />
           </div>
           <p>
             Drag a tab onto another group's tab bar, onto any side of any group to split it there,

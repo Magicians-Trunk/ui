@@ -9,7 +9,7 @@ const meta: Meta<typeof MagiciansJsonForms> = {
       type: 'object',
       properties: {
         title: { type: 'string', description: 'Shown in lists' },
-        body: { type: 'string' },
+        body: { type: 'string', maxLength: 2000 },
         summary: { type: 'string', maxLength: 140 },
         stars: { type: 'integer', minimum: 0, maximum: 5, description: 'Rates it out of 5' },
         pinned: { type: 'boolean', description: 'Keeps it at the top of the list' },
@@ -59,10 +59,13 @@ const control = (name: string, options?: Record<string, unknown>) => ({
   ...(options && { options }),
 });
 
+/** Hides the control of the step that a wizard opens on, for a form with no steps. */
+const withoutSteps = { lastStep: { table: { disable: true } } };
+
 /**
  * Every control that the renderers cover, and the notice for one they do not. Stage is a read-only
  * reference, which shows its label. State opens with a value that is no choice, so the form sends
- * nothing for it until the person chooses one. Summary counts what it holds.
+ * nothing for it until the person chooses one. Body and Summary count what they hold.
  */
 export const Main: StoryObj<typeof MagiciansJsonForms> = {
   args: {
@@ -84,14 +87,22 @@ export const Main: StoryObj<typeof MagiciansJsonForms> = {
         { type: 'Group', label: 'More', elements: [control('pinned'), control('tags')] },
       ],
     },
-    data: { summary: 'Planned the next release.', stage: 'p-2', state: 'claimed' },
+    data: {
+      body: 'The release has two parts.',
+      summary: 'Planned the next release.',
+      stage: 'p-2',
+      state: 'claimed',
+    },
     native: false,
     disabled: false,
-    lastStep: false,
   },
+  argTypes: withoutSteps,
 };
 
-/** A Categorization is a wizard: one step per Category. */
+/**
+ * A Categorization is a wizard: one step per Category. The form reads `lastStep` only as it opens, so
+ * a change of it opens the form again.
+ */
 export const Wizard: StoryObj<typeof MagiciansJsonForms> = {
   args: {
     uischema: {
@@ -102,7 +113,13 @@ export const Wizard: StoryObj<typeof MagiciansJsonForms> = {
         { type: 'Category', label: 'Options', elements: [control('pinned'), control('color')] },
       ],
     },
+    lastStep: false,
   },
+  render: (args) => ({
+    components: { MagiciansJsonForms },
+    setup: () => ({ args }),
+    template: '<MagiciansJsonForms :key="String(args.lastStep)" v-bind="args" />',
+  }),
 };
 
 /**
@@ -118,4 +135,5 @@ export const ReferenceByLabel: StoryObj<typeof MagiciansJsonForms> = {
     data: { title: '00000000-0000-4000-8000-000000000001' },
     askQuery: () => Promise.resolve({ label: 'Plant the plums' }),
   },
+  argTypes: withoutSteps,
 };

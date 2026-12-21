@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import { onUnmounted } from 'vue';
 import { levelAttribute } from '../levels/levels.ts';
 import type { ServiceInfo } from './launcher.ts';
 import MagiciansServiceCard from './MagiciansServiceCard.vue';
@@ -30,7 +29,6 @@ export const Professional: StoryObj<typeof MagiciansServiceCard> = {
     () => ({
       setup() {
         document.documentElement.setAttribute(levelAttribute, 'professional');
-        onUnmounted(() => document.documentElement.removeAttribute(levelAttribute));
       },
       template: '<story />',
     }),

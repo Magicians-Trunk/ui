@@ -1,4 +1,3 @@
-import { flushPromises } from '@vue/test-utils';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { UTabs } from '#components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,16 +10,9 @@ import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagic
 import { CURSOR_HEIGHT, TOOLTIP_GAP, tooltipAt } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
 import type { TooltipGroups } from './useTooltip.ts';
+import { pass } from '../../test/clock.ts';
+import { cutOff } from '../../test/cut-off.ts';
 import { mountInApp } from '../../test/in-app.ts';
-
-/** Lets what waits on timers and promises finish. */
-async function settle(ms = 0) {
-  await vi.advanceTimersByTimeAsync(ms);
-  for (let turn = 0; turn < 12; turn += 1) {
-    await vi.advanceTimersByTimeAsync(0);
-    await flushPromises();
-  }
-}
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 
@@ -32,7 +24,7 @@ const pointerOut = (element: Element | null) =>
 /** The pointer going from one thing into another. */
 async function leaves(from: Element, into: Element) {
   from.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: into }));
-  await settle();
+  await pass();
 }
 
 /** Controls of a test's own, put on the page beside the tooltip. */
@@ -69,15 +61,15 @@ describe('the tooltip', () => {
     const holder = placed('<button title="Adds a project">Add</button>');
     const add = holder.querySelector('button')!;
     pointerOver(add);
-    await settle(TOOLTIP_DELAY_MS / 2);
+    await pass(TOOLTIP_DELAY_MS / 2);
     expect(tooltip()).toBeNull();
     expect(add.getAttribute('title')).toBe('');
     expect(add.dataset.heldTitle).toBe('Adds a project');
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Adds a project');
     expect(add.getAttribute('aria-describedby')).toBe(tooltip()!.id);
     pointerOut(add);
-    await settle();
+    await pass();
     expect(add.title).toBe('Adds a project');
     expect(add.dataset.heldTitle).toBeUndefined();
     expect(add.hasAttribute('aria-describedby')).toBe(false);
@@ -87,15 +79,15 @@ describe('the tooltip', () => {
     await mounted();
     const add = placed('<button title="Adds a project">Add</button>').querySelector('button')!;
     pointerOver(add);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).not.toBeNull();
     document.documentElement.dataset.carrying = '';
     add.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
     pointerOut(add);
     pointerOver(add);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
     delete document.documentElement.dataset.carrying;
   });
@@ -105,7 +97,7 @@ describe('the tooltip', () => {
     async (textSize) => {
       await mounted(textSize);
       pointerOver(placed('<button title="Said">x</button>').querySelector('button'));
-      await settle(TOOLTIP_DELAY_MS);
+      await pass(TOOLTIP_DELAY_MS);
       expect(tooltip()!.style.fontSize).toBe(`calc(${textSize ?? '1rem'} * 0.8125)`);
     },
   );
@@ -115,11 +107,11 @@ describe('the tooltip', () => {
     const choose = placed('<button title="Chooses it">c</button>').querySelector('button')!;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     choose.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Chooses it');
     expect(choose.title).toBe('Chooses it');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
   });
 
@@ -131,16 +123,16 @@ describe('the tooltip', () => {
     const [close, deny] = holder.querySelectorAll('button');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     close!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     pointerOver(close!);
-    await settle();
+    await pass();
     expect(close!.getAttribute('title')).toBe('');
     expect(tooltip()!.textContent).toBe('Closes it');
     await leaves(close!, document.body);
     expect(tooltip()).toBeNull();
     expect(close!.title).toBe('Closes it');
     pointerOver(deny!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Denies it');
     expect(close!.title).toBe('Closes it');
   });
@@ -149,13 +141,13 @@ describe('the tooltip', () => {
     await mounted();
     const choose = placed('<button title="First">c</button>').querySelector('button')!;
     pointerOver(choose);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     choose.setAttribute('title', 'Something else now.');
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Something else now.');
     expect(choose.getAttribute('title')).toBe('');
     choose.removeAttribute('title');
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
     expect(choose.hasAttribute('title')).toBe(false);
   });
@@ -166,9 +158,9 @@ describe('the tooltip', () => {
       '<button title="One">1</button><button title="Two">2</button>',
     ).querySelectorAll('button');
     pointerOver(first!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     pointerOver(second!);
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Two');
     expect(first!.title).toBe('One');
   });
@@ -178,7 +170,7 @@ describe('the tooltip', () => {
     pages.pop()!.unmount();
     const control = placed('<button title="Said">x</button>').querySelector('button')!;
     pointerOver(control);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(control.title).toBe('Said');
   });
 });
@@ -207,7 +199,7 @@ describe('where the tooltip shows', () => {
     add.dispatchEvent(
       new PointerEvent('pointermove', { bubbles: true, clientX: 230, clientY: 110 }),
     );
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect([tooltipBox().left, tooltipBox().top]).toStrictEqual([
       `${230 + TOOLTIP_GAP}px`,
       `${110 + CURSOR_HEIGHT + TOOLTIP_GAP}px`,
@@ -215,7 +207,7 @@ describe('where the tooltip shows', () => {
     add.dispatchEvent(
       new PointerEvent('pointermove', { bubbles: true, clientX: 260, clientY: 120 }),
     );
-    await settle();
+    await pass();
     expect(tooltipBox().left).toBe(`${230 + TOOLTIP_GAP}px`);
   });
 
@@ -224,7 +216,7 @@ describe('where the tooltip shows', () => {
     const add = laidOutControl();
     const [x, y] = [globalThis.innerWidth - 2, globalThis.innerHeight - 2];
     add.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     // The box measures as nothing wide here, so it ends just short of the hot spot.
     expect([tooltipBox().left, tooltipBox().top]).toStrictEqual([
       `${x - TOOLTIP_GAP}px`,
@@ -238,7 +230,7 @@ describe('where the tooltip shows', () => {
     add.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     add.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect([tooltipBox().left, tooltipBox().top]).toStrictEqual([
       '240px',
       `${130 + TOOLTIP_GAP}px`,
@@ -252,17 +244,17 @@ describe('the tooltip, for every way in and out', () => {
     const holder = placed('<button title="Does a thing"><span>inside</span></button>');
     const control = holder.querySelector('button')!;
     pointerOver(control);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     control.dispatchEvent(
       new PointerEvent('pointerout', {
         bubbles: true,
         relatedTarget: holder.querySelector('span'),
       }),
     );
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Does a thing');
     document.dispatchEvent(new Event('scroll'));
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
     expect(control.title).toBe('Does a thing');
   });
@@ -273,31 +265,31 @@ describe('the tooltip, for every way in and out', () => {
     const control = holder.querySelector('button')!;
     const elsewhere = holder.querySelector('p')!;
     pointerOver(control);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     // The page's tooltip takes the pointer, across the gap from its control too.
     expect([...tooltip()!.classList]).toEqual(
       expect.arrayContaining(['pointer-events-auto', 'relative', 'before:bottom-full']),
     );
     await leaves(control, tooltip()!);
     pointerOver(tooltip());
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Does a thing');
     expect(control.title).toBe('');
     await leaves(tooltip()!, control);
     expect(tooltip()!.textContent).toBe('Does a thing');
     await leaves(control, tooltip()!);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
     expect(control.title).toBe('Does a thing');
     pointerOver(control);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     await leaves(control, tooltip()!);
     await leaves(tooltip()!, elsewhere);
     expect(tooltip()).toBeNull();
     expect(control.title).toBe('Does a thing');
     pointerOver(control);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     await leaves(control, elsewhere);
     expect(tooltip()).toBeNull();
   });
@@ -307,7 +299,7 @@ describe('the tooltip, for every way in and out', () => {
     const holder = placed('<button title="Soon gone">x</button>');
     pointerOver(holder.querySelector('button'));
     holder.remove();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
   });
 
@@ -317,30 +309,30 @@ describe('the tooltip, for every way in and out', () => {
       '<button title="Said">x</button><button title="Next">y</button>',
     ).querySelectorAll('button');
     pointerOver(first!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     first!.setAttribute('title', 'Said');
     first!.setAttribute('title', '');
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Said');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     second!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Next');
     second!.setAttribute('title', 'Next again');
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Next again');
     expect(second!.title).toBe('Next again');
     second!.setAttribute('title', '');
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
     expect(second!.dataset.heldTitle).toBeUndefined();
     second!.setAttribute('title', 'Back');
     second!.focus();
     second!.blur();
     first!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     first!.blur();
-    await settle();
+    await pass();
     expect(tooltip()).toBeNull();
   });
 
@@ -384,19 +376,19 @@ describe('the tooltip, for what it leaves alone', () => {
     const [pointed, reached] = holder.querySelectorAll('button');
     pointerOver(holder.querySelector('p'));
     pointerOut(holder.querySelector('p'));
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
     pointerOver(pointed!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     pointerOver(holder.querySelector('span'));
     reached!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Pointed at');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     reached!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     pointerOut(reached!);
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe('Reached');
   });
 
@@ -407,11 +399,11 @@ describe('the tooltip, for what it leaves alone', () => {
     ).querySelectorAll('button');
     clicked!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     clicked!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     plain!.focus();
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
   });
 });
@@ -522,17 +514,11 @@ describe('a control that cannot be used', () => {
 /** The tooltip that shows after a rest on a control, if any, with the control let go after. */
 async function restOn(control: HTMLElement) {
   pointerOver(control);
-  await settle(TOOLTIP_DELAY_MS);
+  await pass(TOOLTIP_DELAY_MS);
   const shown = tooltip()?.textContent;
   pointerOut(control);
-  await settle(TOOLTIP_DELAY_MS);
+  await pass(TOOLTIP_DELAY_MS);
   return shown;
-}
-
-/** Has an element's text run past its box, as a long name does in a narrow one. */
-function cutOff(element: HTMLElement) {
-  Object.defineProperty(element, 'clientWidth', { configurable: true, value: 40 });
-  Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 120 });
 }
 
 describe('tooltips by group', () => {
@@ -560,11 +546,11 @@ describe('tooltips by group', () => {
         '<div data-tooltip-group="elsewhere"><button title="Somewhere">s</button></div>',
     ).querySelectorAll('button');
     pointerOver(open!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()).toBeNull();
     expect(open!.getAttribute('title')).toBe('');
     pointerOut(open!);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(open!.title).toBe('Opens it');
     expect(await restOn(other!)).toBe('Somewhere');
     groups.list.shown = true;
@@ -692,10 +678,10 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     ).querySelector('button')!;
     cutOff(tab.querySelector('.truncate')!);
     pointerOver(tab);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Show Inspector');
     tab.title = "Show the open document's details";
-    await settle();
+    await pass();
     expect(tooltip()!.textContent).toBe("Inspector. Show the open document's details");
   });
 
@@ -769,7 +755,7 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     ).querySelector('button')!;
     cutOff(tab.querySelector('.truncate')!);
     pointerOver(tab);
-    await settle(TOOLTIP_DELAY_MS);
+    await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()!.textContent).toBe('Inspector. Shows its details');
     const description = document.getElementById(tab.getAttribute('aria-describedby')!)!;
     const heard = [...description.childNodes].filter(
