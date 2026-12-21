@@ -26,7 +26,7 @@ export default defineNuxtConfig({
 });
 ```
 Your app's pages then use the theme. A page imports each component that it uses by its path, as each Nuxt app imports its components (see: Frontend / Backend Nuxt, Our Nuxt Standards). For the node editor, that is `import MagiciansNodeEditor from '@magicians/ui/app/node-editor/MagiciansNodeEditor.vue'`. A component of Nuxt UI comes by its path in `@nuxt/ui/components/` the same way.
-An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc.
+An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc. The [playground](https://magicianstrunk.org/ui/playground/) shows each component, and an example of each group of components.
 
 ## Develop @magicians/ui
 A component comes here, with a Storybook story, when a SERVICE first needs it. Nobody builds it inside the SERVICE.
@@ -35,9 +35,21 @@ Run each command in the package folder. To run the layer on its own, run this co
 vp run dev
 ```
 In dev, an app that extends the layer serves on localhost. Its Nitro worker listens on a port there, not on a socket in the temp folder. On macOS, a socket's path holds at most 104 characters, and a temp folder in a worktree can make it longer.
-To see the story of each component, run this command:
+The app's page `/windowing` shows a Workbench whose tabs, sashes and strips you can move.
+The playground is this package's Storybook. To open it from your checkout, run this command:
 ```
 vp run storybook
+```
+
+* Stories - each component has a main story. Its controls change the component's props.
+* Examples - each group of components, such as Forms or Windowing, has an example. It does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
+* Light and dark - the toolbar switches the stories between Light, Dark and System.
+
+The documentation site shows the static build of the playground under a path of the site. To check that the build works under such a path, run these commands. The first one installs a headless Chromium in the checkout's `.scratch/` folder. CI does not run this check.
+```
+vp run live:browser
+vp run build
+vp run live:check
 ```
 
 ## Cards

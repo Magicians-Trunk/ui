@@ -15,7 +15,13 @@ export default defineNuxtConfig({
       include: ['../../test/**/*', '../../.storybook/preview.ts', '../../.storybook/color-mode.ts'],
     },
     nodeTsConfig: {
-      include: ['../../vite.config.ts', '../../vitest.config.ts', '../../.storybook/main.ts'],
+      include: [
+        '../../vite.config.ts',
+        '../../vitest.config.ts',
+        '../../vitest.live.config.ts',
+        '../../live/**/*',
+        '../../.storybook/main.ts',
+      ],
     },
   },
 });
