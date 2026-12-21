@@ -2,7 +2,7 @@ import UButton from '@nuxt/ui/components/Button.vue';
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import { getTransformForBounds } from '@vue-flow/core';
 import type { Dimensions } from '@vue-flow/core';
-import { computed, shallowRef } from 'vue';
+import { computed, shallowRef, watchEffect } from 'vue';
 import type { ShallowRef } from 'vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { networkAt } from './network.ts';
@@ -188,6 +188,9 @@ export default meta;
  */
 export const Main: StoryObj<typeof MagiciansNodeEditor> = {
   args: {
+    nodes: NODES,
+    wires: WIRES,
+    kinds: KINDS,
     rootLabel: 'Network',
     direction: 'right',
     readOnly: undefined,
@@ -200,8 +203,10 @@ export const Main: StoryObj<typeof MagiciansNodeEditor> = {
   render: (args) => ({
     components: { MagiciansNodeEditor },
     setup() {
-      const nodes = shallowRef(NODES);
-      const wires = shallowRef(WIRES);
+      const nodes = shallowRef(args.nodes);
+      const wires = shallowRef(args.wires);
+      watchEffect(() => (nodes.value = args.nodes));
+      watchEffect(() => (wires.value = args.wires));
       const selected = shallowRef<string>();
       const also = shallowRef<string[]>([]);
       const path = shallowRef<string[]>([]);
@@ -217,7 +222,6 @@ export const Main: StoryObj<typeof MagiciansNodeEditor> = {
         all.value.find((each) => each.nodes?.some((inner) => inner.id === id));
       return {
         args,
-        kinds: KINDS,
         nodes,
         wires,
         selected,
@@ -262,7 +266,6 @@ export const Main: StoryObj<typeof MagiciansNodeEditor> = {
             v-model:path="path"
             :nodes="nodes"
             :wires="wires"
-            :kinds="kinds"
             @bypass="bypass"
             @display="display"
             @move="move"
