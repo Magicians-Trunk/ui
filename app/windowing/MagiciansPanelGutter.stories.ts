@@ -15,6 +15,7 @@ export const Main: StoryObj<typeof MagiciansPanelGutter> = {
   args: {
     dir: 'row',
     enabled: true,
+    opens: false,
     label: 'Binder width',
     resizes: 'the binder',
     share: 20,

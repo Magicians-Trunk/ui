@@ -8,6 +8,7 @@
  * Managing Layouts), and this reads and writes none of them.
  */
 import { join } from 'node:path';
+import { layoutName } from '../app/windowing/saved-layouts.ts';
 import { saveWhole } from './json-file.ts';
 import type { FileCalls } from '@magicians/filesystem/file-calls';
 
@@ -37,7 +38,7 @@ async function namedIn(
   try {
     const held = Object(JSON.parse(await files.readFile(file, 'utf8')));
     const { name } = held;
-    return typeof name === 'string' && name.trim() !== ''
+    return typeof name === 'string' && layoutName(name).key !== ''
       ? { name, value: Reflect.get(held, key) }
       : undefined;
   } catch {
@@ -51,7 +52,7 @@ async function namedIn(
  */
 export function namedFiles(files: FileCalls, folder: string, key: string) {
   const fileOf = (name: string) =>
-    join(folder, `${encodeURIComponent(name.trim().toLowerCase())}${JSON_FILE}`);
+    join(folder, `${encodeURIComponent(layoutName(name).key)}${JSON_FILE}`);
 
   return {
     /**
@@ -80,7 +81,7 @@ export function namedFiles(files: FileCalls, folder: string, key: string) {
     /** Saves a thing under a name, in place of any by that name in any case. It throws what stopped it. */
     async save(name: string, value: unknown): Promise<void> {
       await files.mkdir(folder, { recursive: true });
-      await saveWhole(files, fileOf(name), { name: name.trim(), [key]: value });
+      await saveWhole(files, fileOf(name), { name: layoutName(name).shown, [key]: value });
     },
     /** Deletes the thing saved under a name. A name with nothing saved deletes nothing. */
     remove: (name: string) => files.rm(fileOf(name), { force: true }),

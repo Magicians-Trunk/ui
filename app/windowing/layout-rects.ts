@@ -1,7 +1,7 @@
 import { edges, groupsOf, must } from './layout.ts';
 import { canCollapse } from './layout-fold.ts';
 import type { Direction, Edge, Group, Layout, LayoutNode, Rect, Split } from './layout.ts';
-import { lengths, openIn, squeezed } from './layout-lengths.ts';
+import { lengths, openIn, openingAt, squeezed } from './layout-lengths.ts';
 import { BASE_REM, pixels } from './sizes.ts';
 import type { Metrics } from './sizes.ts';
 
@@ -49,6 +49,8 @@ export interface GutterRects {
   index: number;
   dir: Direction;
   enabled: boolean;
+  /** Whether a drag of it can open a folded part beside it. */
+  opens: boolean;
   rect: Rect;
   /** How far along its split the edge sits, as a percentage, for a screen reader to say. */
   share: number;
@@ -231,6 +233,13 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
   const strips = (count - shown.length) * px.row;
   const free = Math.max(0, total - (count - 1) * px.gutter - strips);
   const sized = lengths(node, shown, free, sizing);
+  const drawnNow = {
+    node,
+    lengthOf: (i: number) => sized[shown.indexOf(i)],
+    total,
+    room: context.room,
+    sizing,
+  };
   const start = row ? rect.x : rect.y;
   const end = start + total;
   let at = start;
@@ -252,6 +261,7 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
         dir: node.dir,
         // It gives room from one open part to another, past any folded ones between them.
         enabled: shown.some((each) => each <= i) && shown.some((each) => each > i),
+        opens: [-total, total].some((delta) => openingAt(drawnNow, i, delta) !== undefined),
         share: total > 0 ? Math.round((100 * (at - start)) / total) : 0,
         rect: row ? { ...rect, x: at, w: width } : { ...rect, y: at, h: width },
       });

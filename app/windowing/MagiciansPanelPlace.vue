@@ -66,10 +66,13 @@ const held = computed(() => {
 });
 
 /**
- * The drawer's width: its own, but never so wide that no strip's width of the window remains
- * beside it, to click for it to go.
+ * The most a drawer takes from its edge: always a strip less than the window, which stays beside it
+ * to click for it to go. A drawer from the left or the right is no wider than its own width too.
  */
-const DRAWER_WIDTH = 'max-w-[min(var(--container-md),calc(100%-var(--windowing-row)))]';
+const ACROSS = 'max-w-[min(var(--container-md),calc(100%-var(--windowing-row)))]';
+const DOWN = 'max-h-[calc(100%-var(--windowing-row))]';
+const DRAWER_LIMIT: Record<Side, string> = { left: ACROSS, right: ACROSS, top: DOWN, bottom: DOWN };
+const drawerLimit = computed(() => DRAWER_LIMIT[props.menu?.side ?? props.side]);
 /** Below `PANES_BESIDE` only the strip is beside the document: the rest is in the drawer. */
 const NARROW_AWAY = 'max-panes-beside:hidden';
 /** What its parts hide by in a narrow window: nothing, where it fills the window. */
@@ -139,7 +142,7 @@ function closed(event: Event) {
     :side="side"
     :title="label"
     v-bind="menu"
-    :ui="{ content: `panes-beside:hidden ${DRAWER_WIDTH}`, overlay: 'panes-beside:hidden' }"
+    :ui="{ content: `panes-beside:hidden ${drawerLimit}`, overlay: 'panes-beside:hidden' }"
     :content="{ onCloseAutoFocus: closed }"
     @after:leave="over = false"
   >

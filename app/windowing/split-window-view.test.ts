@@ -3,9 +3,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref, toRaw } from 'vue';
 import { useSplitWindow } from './useSplitWindow.ts';
-import { find } from './layout.ts';
+import { find, removePanel } from './layout.ts';
 import { groupOf } from './split-window.ts';
 import type { Layout } from './layout.ts';
+import { pixels } from './sizes.ts';
 import { first, group, split } from '../../test/split-app.ts';
 
 let wideNow = true;
@@ -34,6 +35,7 @@ function resize(width: number, height: number) {
   vi.stubGlobal('innerHeight', height);
   globalThis.dispatchEvent(new Event('resize'));
 }
+const { row } = pixels();
 const collapsedOf = (layout: Layout, id: string) => find(layout, id)!.node.collapsed;
 
 afterEach(() => {
@@ -84,16 +86,47 @@ describe('useSplitWindow', () => {
     resize(800, 600);
     expect(placed.wide.value).toBe(false);
     const byId = Object.fromEntries(placed.groups.value.map((each) => [each.group.id, each]));
-    expect(byId.page!.rect).toEqual({ x: 36, y: 0, w: 728, h: 564 });
-    expect(byId.left).toMatchObject({ side: 'left', upright: true, rect: { x: 0, w: 36, h: 600 } });
-    expect(byId.right).toMatchObject({ side: 'right', rect: { x: 764, w: 36 } });
+    expect(byId.page!.rect).toEqual({ x: row, y: 0, w: 800 - 2 * row, h: 600 - row });
+    expect(byId.left).toMatchObject({
+      side: 'left',
+      upright: true,
+      rect: { x: 0, w: row, h: 600 },
+    });
+    expect(byId.right).toMatchObject({ side: 'right', rect: { x: 800 - row, w: row } });
     expect(byId.under).toMatchObject({
       side: 'bottom',
       upright: false,
-      rect: { x: 36, y: 564, w: 728, h: 36 },
+      rect: { x: row, y: 600 - row, w: 800 - 2 * row, h: row },
     });
     page.unmount();
   });
+
+  it.each([
+    [true, false],
+    [true, true],
+    [false, false],
+    [false, true],
+  ])(
+    'shows the kept group in a narrow window, whether groups fold to fit (%s) or it was folded (%s)',
+    async (fold, folded) => {
+      wideNow = false;
+      const start = {
+        ...first(),
+        root: split('all', 'row', [
+          split('side', 'column', [group('top', ['t']), group('low', ['l'])]),
+          group('page', ['page'], folded),
+        ]),
+      };
+      const { placed, page } = await windowOf(fold, start);
+      resize(300, 600);
+      const kept = placed.groups.value.find(({ keep }) => keep);
+      expect(kept).toMatchObject({
+        folded: false,
+        rect: { x: 2 * row, y: 0, w: 300 - 2 * row, h: 600 },
+      });
+      page.unmount();
+    },
+  );
 
   it('moves an edge from where the drag started, folds and shows a group, and slides one over a narrow window', async () => {
     const { layout, placed, page } = await windowOf();
@@ -103,8 +136,10 @@ describe('useSplitWindow', () => {
     placed.edge.start(edge!.splitId, edge!.index);
     placed.edge.move(20);
     placed.edge.move(40);
-    placed.edge.end();
+    placed.edge.end(false);
     expect(placed.groups.value[0]!.rect.w).toBe(before + 40);
+    placed.edge.by(edge!.splitId, edge!.index, -40);
+    expect(placed.groups.value[0]!.rect.w).toBe(before);
     // Enter on the sash folds the group it names, and again brings it back; a double-click evens.
     placed.edge.fold('left');
     expect(collapsedOf(layout.value, 'left')).toBe(true);
@@ -144,6 +179,55 @@ describe('useSplitWindow', () => {
     placed.showPlaced('a');
     expect(groupOf(toRaw(layout.value), 'a')?.active).toBe('a');
     expect(placed.over.value).toBeUndefined();
+    page.unmount();
+  });
+
+  it('opens a folded group by a drag of its edge, folds it again, and puts all back when cancelled', async () => {
+    const { layout, placed, page } = await windowOf();
+    resize(1280, 800);
+    placed.edge.fold('left');
+    const folded = toRaw(layout.value);
+    const edge = placed.edges.value[0]!;
+    const far = pixels().least;
+    // The keys pass over the folded group, so with one open side they move nothing.
+    placed.edge.by(edge.splitId, edge.index, far);
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    placed.edge.start(edge.splitId, edge.index);
+    placed.edge.move(far);
+    expect(collapsedOf(layout.value, 'left')).toBe(false);
+    expect(placed.groups.value[0]!.rect.w).toBe(row + far);
+    placed.edge.move(10);
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    placed.edge.move(far);
+    placed.edge.end(true);
+    expect(toRaw(layout.value)).toEqual(folded);
+    placed.edge.start(edge.splitId, edge.index);
+    placed.edge.move(far);
+    placed.edge.end(false);
+    expect(collapsedOf(layout.value, 'left')).toBe(false);
+    page.unmount();
+  });
+
+  it.each([
+    ['before the first move', 0],
+    ['between two moves', 1],
+    ['after the last move', 2],
+  ])('keeps a tab closed %s when the drag is cancelled, at the first sizes', async (_, at) => {
+    const { layout, placed, page } = await windowOf();
+    resize(1280, 800);
+    const start = toRaw(layout.value);
+    const close = () => {
+      layout.value = removePanel(toRaw(layout.value), 'a');
+    };
+    const steps = [() => placed.edge.move(20), () => placed.edge.move(40)];
+    steps.splice(at, 0, close);
+    const edge = placed.edges.value[0]!;
+    placed.edge.start(edge.splitId, edge.index);
+    for (const step of steps) {
+      step();
+    }
+    placed.edge.end(true);
+    expect(toRaw(layout.value)).toEqual(removePanel(start, 'a'));
     page.unmount();
   });
 

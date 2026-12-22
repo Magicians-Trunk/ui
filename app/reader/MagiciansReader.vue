@@ -250,6 +250,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
         @start="edge.start(each.splitId, each.index)"
         @move="edge.move"
         @end="edge.end"
+        @by="edge.by(each.splitId, each.index, $event)"
         @fold="edge.fold"
         @even="edge.even"
       />

@@ -537,7 +537,7 @@ describe('dropTargetAt()', () => {
     expect(at(state, 'c', first.x + 10, y)?.target).toMatchObject({ kind: 'tab', index: 0 });
     const hit = at(state, 'c', first.x + first.w - 10, y);
     expect(hit?.target).toMatchObject({ kind: 'tab', index: 1 });
-    expect(hit?.marker?.x).toBe(first.x + first.w - 2);
+    expect(hit?.marker?.x).toBe(first.x + first.w - metrics.markerWidth / 2);
     const end = at(state, 'c', strip.x + strip.w - 100, y);
     expect(end?.target).toMatchObject({ kind: 'tab', index: 3 });
   });
@@ -545,7 +545,23 @@ describe('dropTargetAt()', () => {
   it('marks the start of an empty strip', () => {
     const state = createLayout();
     const { strip } = rectsOf(state).groups[0] ?? { strip: box };
-    expect(at(state, 'x', strip.x + 300, strip.y + 5)?.marker?.x).toBe(strip.x - 2);
+    expect(at(state, 'x', strip.x + 300, strip.y + 5)?.marker?.x).toBe(
+      strip.x - metrics.markerWidth / 2,
+    );
+  });
+
+  it('draws the marker by the text size', () => {
+    const rem = 24;
+    const state = base();
+    const rects = computeRects(state, box, { rem });
+    const { strip } = must(rects.groups[0]);
+    const { markerWidth, markerInset } = pixels(rem);
+    expect(dropTargetAt(state, rects, 'x', strip.x, strip.y + 5)?.marker).toEqual({
+      x: strip.x - markerWidth / 2,
+      y: strip.y + markerInset,
+      w: markerWidth,
+      h: strip.h - 2 * markerInset,
+    });
   });
 
   it('finds nothing on the body of the panel alone in its group', () => {

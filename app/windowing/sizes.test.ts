@@ -35,8 +35,14 @@ describe('the windowing sizes', () => {
   });
 
   it("turn into pixels at the page's rem, all but the share of a side that splits a group", () => {
-    expect(pixels()).toMatchObject({ row: 36, least: 160, gutter: 6, sideZone: 0.25 });
-    expect(pixels(20)).toMatchObject({ row: 45, least: 200, step: 20, sideZone: 0.25 });
-    expect(BASE_REM).toBe(16);
+    const { sideZone, ...lengths } = metrics;
+    for (const rem of [BASE_REM, 20]) {
+      const { sideZone: share, ...drawn } = pixels(rem);
+      expect(share).toBe(sideZone);
+      expect(drawn).toEqual(
+        Object.fromEntries(Object.entries(lengths).map(([name, size]) => [name, size * rem])),
+      );
+    }
+    expect(pixels()).toEqual(pixels(BASE_REM));
   });
 });

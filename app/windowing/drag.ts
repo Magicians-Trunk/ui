@@ -2,9 +2,10 @@ import { locate, movePanel } from './layout.ts';
 import type { DropTarget, Edge, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects } from './layout-rects.ts';
-import { dropTargetAt, resizeDrawer, resizeEdge } from './layout-drag.ts';
+import { dropTargetAt, resizeDrawer } from './layout-drag.ts';
 import { poppedOf } from './layout-popped.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
+import { resizeSplit } from './resize-split.ts';
 
 /** What a drop outside every window says it does, where the app gives the carried a window. */
 export const LEAVES = 'Opens in a window of its own';
@@ -148,56 +149,25 @@ function carryPanel(host: DragHost) {
   };
 }
 
-/**
- * Resizes a split. It works from one state, so nothing drifts, until the layout changes. Then it
- * carries on from the new one.
- */
-function resizeSplit(host: DragHost) {
-  let resizing:
-    | { splitId: string; index: number; from: Layout; shown: Layout; base: number; last: number }
-    | undefined;
-
-  return {
-    /** Starts a resize at the sash `index` of the split `splitId`. */
-    resizeStart(splitId: string, index: number): void {
-      const from = host.layout();
-      resizing = { splitId, index, from, shown: from, base: 0, last: 0 };
-    },
-    /** Moves the sash `delta` pixels from where the resize started. */
-    resizeMove(delta: number): void {
-      if (!resizing) {
-        return;
-      }
-      const now = host.layout();
-      if (now !== resizing.shown) {
-        resizing.from = now;
-        resizing.base = resizing.last;
-      }
-      const { from, splitId, index, base } = resizing;
-      resizing.last = delta;
-      resizing.shown = resizeEdge(from, splitId, index, delta - base, host.box(), fitOf(host));
-      host.commit(resizing.shown);
-    },
-    /** Ends the resize. */
-    resizeEnd(): void {
-      resizing = undefined;
-    },
-  };
-}
-
 /** Resizes a drawer from its edge, and keeps its size in rem. */
 function dragDrawer(host: DragHost) {
-  let drawer: { edge: Edge; size: number; rem: number } | undefined;
+  let drawer: { edge: Edge; size: number; rem: number; kept: number } | undefined;
 
   return {
     /** Starts a resize of the drawer at `edge`, from the size it shows. */
     drawerStart(edge: Edge): void {
-      const rects = computeRects(host.layout(), host.box(), fitOf(host));
+      const state = host.layout();
+      const rects = computeRects(state, host.box(), fitOf(host));
       const shown = rects.drawers[edge]?.rect;
       if (!shown) {
         return;
       }
-      drawer = { edge, size: edge === 'bottom' ? shown.h : shown.w, rem: rects.rem };
+      drawer = {
+        edge,
+        size: edge === 'bottom' ? shown.h : shown.w,
+        rem: rects.rem,
+        kept: state.drawers[edge].size,
+      };
     },
     /** Moves the drawer's edge `delta` pixels, and keeps its size in rem. */
     drawerMove(delta: number): void {
@@ -207,8 +177,11 @@ function dragDrawer(host: DragHost) {
       const size = (drawer.size + delta) / drawer.rem;
       host.commit(resizeDrawer(host.layout(), drawer.edge, size));
     },
-    /** Ends the resize of the drawer. */
-    drawerEnd(): void {
+    /** Ends the resize of the drawer. A cancelled one puts back the size from its start. */
+    drawerEnd(cancelled: boolean): void {
+      if (cancelled && drawer) {
+        host.commit(resizeDrawer(host.layout(), drawer.edge, drawer.kept));
+      }
       drawer = undefined;
     },
   };
@@ -220,5 +193,18 @@ function dragDrawer(host: DragHost) {
  * commits nothing from an older copy of it.
  */
 export function createDrag(host: DragHost) {
-  return { ...carryPanel(host), ...resizeSplit(host), ...dragDrawer(host) };
+  const { layout, box, commit } = host;
+  const split = resizeSplit({ layout, box, commit, fit: () => fitOf(host) });
+  return {
+    ...carryPanel(host),
+    /** Starts a drag of the sash `index` of the split `splitId`. */
+    resizeStart: split.start,
+    /** Drags the sash `delta` pixels from where the drag started. */
+    resizeMove: split.move,
+    /** Ends the drag of the sash. A cancelled one puts back the split's weights and folds. */
+    resizeEnd: split.end,
+    /** Moves a sash by `delta` pixels, as its keys do. */
+    resizeBy: split.by,
+    ...dragDrawer(host),
+  };
 }

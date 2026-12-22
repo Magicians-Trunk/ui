@@ -57,8 +57,10 @@ export function tooltipAt(at: EventTarget | null): Tooltip | undefined {
   return shown && { told: shown, anchor: control };
 }
 
-/** The gap between a tooltip and its control, in pixels. */
-export const TOOLTIP_GAP = 6;
+/** The gap between a tooltip and its control, in rem. */
+export const TOOLTIP_GAP_REM = 0.375;
+/** The gap between a tooltip and its control, in pixels, at `rem` pixels to the rem. */
+export const tooltipGap = (rem: number) => TOOLTIP_GAP_REM * rem;
 
 /** A side of what a tooltip sits beside. */
 export type Side = 'bottom' | 'top' | 'right' | 'left';
@@ -118,22 +120,22 @@ export function besideWhat(anchor: HTMLElement, pointer?: Point): Beside {
 }
 
 /** Where a tooltip of `size` starts on `side` of `control`, before it moves into the view. */
-function edgeOn(side: Side, control: Rect, size: Size) {
+function edgeOn(side: Side, control: Rect, size: Size, gap: number) {
   if (side === 'bottom') {
-    return control.y + control.h + TOOLTIP_GAP;
+    return control.y + control.h + gap;
   }
   if (side === 'top') {
-    return control.y - TOOLTIP_GAP - size.h;
+    return control.y - gap - size.h;
   }
   if (side === 'right') {
-    return control.x + control.w + TOOLTIP_GAP;
+    return control.x + control.w + gap;
   }
-  return control.x - TOOLTIP_GAP - size.w;
+  return control.x - gap - size.w;
 }
 
 /** Whether a tooltip of `size` fits in `room` on `side` of `control`. */
-function fits(side: Side, control: Rect, size: Size, room: Size) {
-  const at = edgeOn(side, control, size);
+function fits(side: Side, control: Rect, size: Size, room: Size, gap: number) {
+  const at = edgeOn(side, control, size, gap);
   if (side === 'bottom') {
     return at + size.h <= room.h;
   }
@@ -152,9 +154,9 @@ export const firstSide = (by: TooltipBy): Side => (by === 'list' ? 'right' : 'bo
  * else left. For an item in a list it tries beside first, right then left, and then below and
  * above, so that it covers no other item while there is room beside the list.
  */
-function sideFor(control: Rect, size: Size, room: Size, listed: boolean): Side {
+function sideFor(control: Rect, size: Size, room: Size, listed: boolean, gap: number): Side {
   const order: Side[] = listed ? ['right', 'left', 'bottom', 'top'] : ['bottom', 'top', 'right'];
-  return order.find((side) => fits(side, control, size, room)) ?? 'left';
+  return order.find((side) => fits(side, control, size, room, gap)) ?? 'left';
 }
 
 const within = (start: number, size: number, room: number) =>
@@ -166,11 +168,11 @@ const within = (start: number, size: number, room: number) =>
  * goes left of it. It always stays in the view, and never covers the hot spot while there is room
  * around it.
  */
-function atCursor(cursor: Rect, size: Size, room: Size): Rect {
-  const right = cursor.x + TOOLTIP_GAP;
-  const below = cursor.y + cursor.h + TOOLTIP_GAP;
-  const x = right + size.w <= room.w ? right : cursor.x - TOOLTIP_GAP - size.w;
-  const y = below + size.h <= room.h ? below : cursor.y - TOOLTIP_GAP - size.h;
+function atCursor(cursor: Rect, size: Size, room: Size, gap: number): Rect {
+  const right = cursor.x + gap;
+  const below = cursor.y + cursor.h + gap;
+  const x = right + size.w <= room.w ? right : cursor.x - gap - size.w;
+  const y = below + size.h <= room.h ? below : cursor.y - gap - size.h;
   return { x: within(x, size.w, room.w), y: within(y, size.h, room.h), ...size };
 }
 
@@ -178,14 +180,15 @@ function atCursor(cursor: Rect, size: Size, room: Size): Rect {
  * Where a tooltip of `size` goes beside what it sits `by`, at `rect`, in a view of `room`. It
  * stays in the view. For the pointer it goes at the cursor's box, and else on the side that
  * `sideFor` gives. Beside a control it never covers the control while there is room around it.
- * So the pointer that rests there stays on the control.
+ * So the pointer that rests there stays on the control. `gap` pixels stay between the two
+ * (`tooltipGap`).
  */
-export function placeTooltip(rect: Rect, size: Size, room: Size, by: TooltipBy): Rect {
+export function placeTooltip(rect: Rect, size: Size, room: Size, by: TooltipBy, gap: number): Rect {
   if (by === 'pointer') {
-    return atCursor(rect, size, room);
+    return atCursor(rect, size, room, gap);
   }
-  const side = sideFor(rect, size, room, by === 'list');
-  const at = edgeOn(side, rect, size);
+  const side = sideFor(rect, size, room, by === 'list', gap);
+  const at = edgeOn(side, rect, size, gap);
   if (side === 'bottom' || side === 'top') {
     return { x: within(rect.x + (rect.w - size.w) / 2, size.w, room.w), y: at, ...size };
   }

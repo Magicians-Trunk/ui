@@ -69,9 +69,22 @@ describe('MagiciansPaneEdge', () => {
     }
   });
 
-  it('says that a folded panel beside it keeps its size', async () => {
+  it('says that a drag opens a folded panel beside it', async () => {
     const folded = layoutOf(true);
     const edges = computeRects(folded, { x: 0, y: 0, w: 1200, h: 800 }).gutters;
+    const edge = await edgeOf(0, folded, edges);
+    expect(edge.find('[role=separator]').attributes('title')).toContain(
+      'Opens the folded panel beside it when dragged',
+    );
+  });
+
+  it('says that a folded panel beside it keeps its size, where nothing can give it room', async () => {
+    const folded = layoutOf(true);
+    const edges = computeRects(
+      folded,
+      { x: 0, y: 0, w: 300, h: 800 },
+      { room: { fold: false } },
+    ).gutters;
     const edge = await edgeOf(0, folded, edges);
     expect(edge.find('[role=separator]').attributes()).toMatchObject({
       'aria-label': 'Tree width',
@@ -80,18 +93,20 @@ describe('MagiciansPaneEdge', () => {
     });
   });
 
-  it('passes on the drag that resizes the panels', async () => {
+  it('passes on the drag and the keys that resize the panels', async () => {
     const side = await edgeOf(0);
     const gutter = side.findComponent({ name: 'MagiciansPanelGutter' });
     gutter.vm.$emit('start');
     gutter.vm.$emit('move', 16);
-    gutter.vm.$emit('end');
+    gutter.vm.$emit('end', true);
+    gutter.vm.$emit('by', -16);
     gutter.vm.$emit('fold');
     gutter.vm.$emit('even');
     expect(side.emitted()).toMatchObject({
       start: [[]],
       move: [[16]],
-      end: [[]],
+      end: [[true]],
+      by: [[-16]],
       fold: [['tree']],
       even: [[gutters[0]!.splitId]],
     });
