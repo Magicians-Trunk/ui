@@ -700,6 +700,26 @@ describe("MagiciansPanelStrip's clicks", () => {
   });
 });
 
+/** A press on an edge of the page, and what it reports. */
+function pressOn(pointerId: number) {
+  const edge = document.createElement('div');
+  edge.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+  document.body.append(edge);
+  const moved = vi.fn<(delta: number) => void>();
+  const done = vi.fn<(cancelled: boolean) => void>();
+  const down = new PointerEvent('pointerdown', { clientX: 50, pointerId });
+  Object.defineProperty(down, 'currentTarget', { value: edge });
+  pressEdge(down, (e) => e.clientX, moved, done);
+  return { edge, moved, done };
+}
+
+/** Presses a key on the page, and says whether something took it. */
+function typed(pressed: string) {
+  const event = new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 describe('the edge helpers', () => {
   it("place from the view's corner", () => {
     expect(placed({ x: 10, y: 20, w: 30, h: 40 }, { x: 5, y: 5 })).toEqual({
@@ -734,19 +754,6 @@ describe('the edge helpers', () => {
     expect(moved).toHaveBeenCalledOnce();
   });
 
-  /** A press on an edge of the page, and what it reports. */
-  function pressOn(pointerId: number) {
-    const edge = document.createElement('div');
-    edge.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
-    document.body.append(edge);
-    const moved = vi.fn<(delta: number) => void>();
-    const done = vi.fn<(cancelled: boolean) => void>();
-    const down = new PointerEvent('pointerdown', { clientX: 50, pointerId });
-    Object.defineProperty(down, 'currentTarget', { value: edge });
-    pressEdge(down, (e) => e.clientX, moved, done);
-    return { edge, moved, done };
-  }
-
   it.each([
     ['pointerup', false],
     ['pointercancel', true],
@@ -766,11 +773,6 @@ describe('the edge helpers', () => {
 
   it('cancel a press on Escape, which goes no further, and on no other key', () => {
     const { edge, done } = pressOn(7);
-    const typed = (key: string) => {
-      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-      document.body.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
     expect(typed('a')).toBe(false);
     expect(done).not.toHaveBeenCalled();
     expect(typed('Escape')).toBe(true);

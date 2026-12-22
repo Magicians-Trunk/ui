@@ -216,16 +216,19 @@ describe('resizeEdge() short of room', () => {
   });
 });
 
+/** The layout with some of its parts folded by the person. */
+function foldedIn(state: Layout, ...ids: string[]) {
+  const next = structuredClone(state);
+  for (const id of ids) {
+    must(find(next, id)).node.collapsed = true;
+  }
+  return next;
+}
+const opens = (state: Layout) => computeRects(state, box(1000)).gutters.map((each) => each.opens);
+
 describe('dragEdge()', () => {
   /** How far a drag goes for a folded group to have its least. */
   const opensAt = minPanel - strip;
-  const collapsed = (state: Layout, ...ids: string[]) => {
-    const next = structuredClone(state);
-    for (const id of ids) {
-      must(find(next, id)).node.collapsed = true;
-    }
-    return next;
-  };
   const abc = row(['a', 'b', 'c']);
   const at = box(1000);
 
@@ -237,7 +240,7 @@ describe('dragEdge()', () => {
   ])(
     'opens a folded group from %s once it has its least, and follows the pointer',
     (_, id, edge, way, giver) => {
-      const state = collapsed(abc, id);
+      const state = foldedIn(abc, id);
       const before = widthOf(computeRects(state, at), giver);
       expect(dragEdge(state, 's', edge, way * (opensAt - 1), at)).toBe(state);
       for (const far of [opensAt, opensAt + 80]) {
@@ -254,12 +257,12 @@ describe('dragEdge()', () => {
   );
 
   it('moves nothing toward the folded group, or with no open group to give the room', () => {
-    const state = collapsed(abc, 'b');
+    const state = foldedIn(abc, 'b');
     expect(dragEdge(state, 's', 0, 300, at)).toBe(state);
     expect(dragEdge(state, 's', 1, -300, at)).toBe(state);
-    const ends = collapsed(abc, 'a', 'b');
+    const ends = foldedIn(abc, 'a', 'b');
     expect(dragEdge(ends, 's', 0, -300, at)).toBe(ends);
-    const last = collapsed(abc, 'c');
+    const last = foldedIn(abc, 'c');
     expect(dragEdge(last, 's', 2, -300, at)).toBe(last);
     expect(dragEdge(state, 'nope', 0, -300, at)).toBe(state);
     // A group at its least gives none, while another has room to spare.
@@ -269,7 +272,7 @@ describe('dragEdge()', () => {
 
   it('moves nothing in a split that is itself folded', () => {
     const inner = split('n', 'column', [group('b'), group('c', true)]);
-    const state = collapsed(layout(split('s', 'row', [group('a'), inner])), 'n');
+    const state = foldedIn(layout(split('s', 'row', [group('a'), inner])), 'n');
     expect(dragEdge(state, 'n', 0, -300, at)).toBe(state);
   });
 
@@ -279,7 +282,7 @@ describe('dragEdge()', () => {
 
   it('opens a folded split down a column, and the last of a split drawn with all of it folded', () => {
     const inner = split('n', 'row', [group('b'), group('c')]);
-    const state = collapsed(layout(split('s', 'column', [group('a'), inner])), 'a', 'n');
+    const state = foldedIn(layout(split('s', 'column', [group('a'), inner])), 'a', 'n');
     // With both folded, the last is drawn open, and gives the room.
     const rects = computeRects(dragEdge(state, 's', 0, 200, at), at);
     expect(rects.strips).toEqual([]);
@@ -303,7 +306,7 @@ describe('dragEdge()', () => {
   });
 
   it('never folds the kept group or a split for it, nor any where none folds by itself', () => {
-    const state = collapsed(row(['a', 'b']), 'b');
+    const state = foldedIn(row(['a', 'b']), 'b');
     const small = box(300);
     expect(stripIds(computeRects(dragEdge(state, 's', 0, -opensAt, small), small))).toEqual(['a']);
     for (const room of [{ keep: 'a' }, { fold: false }]) {
@@ -326,10 +329,9 @@ describe('dragEdge()', () => {
   });
 
   it('says which edges a drag opens a folded group at', () => {
-    const opens = (state: Layout) => computeRects(state, at).gutters.map((each) => each.opens);
     expect(opens(abc)).toEqual([false, false]);
-    expect(opens(collapsed(abc, 'c'))).toEqual([false, true]);
-    expect(opens(collapsed(abc, 'b'))).toEqual([true, true]);
+    expect(opens(foldedIn(abc, 'c'))).toEqual([false, true]);
+    expect(opens(foldedIn(abc, 'b'))).toEqual([true, true]);
   });
 });
 

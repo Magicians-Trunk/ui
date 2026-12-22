@@ -1,3 +1,4 @@
+import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
 import { metrics } from './sizes.ts';
 
 /** A box on the screen, in pixels: its left, its top, its width and its height. */
@@ -113,13 +114,6 @@ export function must<T>(value: T | undefined, what = 'value'): T {
   return value;
 }
 
-/** What starts the id of a new group. */
-export const GROUP_ID = 'g';
-/** What starts the id of a new split. */
-export const SPLIT_ID = 's';
-
-/** A new id for the layout, with `prefix`, such as `g` for a group. It counts on in `state`. */
-export const take = (state: Layout, prefix: string) => `${prefix}${state.nextId++}`;
 const newGroup = (id: string, panels: string[]): Group => ({
   type: 'group',
   id,
@@ -168,13 +162,6 @@ export function find(state: Layout, id: string): Found | undefined {
     }
   });
   return hit;
-}
-
-/** The id of every group and split in a part of the tree. */
-export function idsOf(node: LayoutNode): string[] {
-  const ids: string[] = [];
-  walk(node, ({ node: n }) => ids.push(n.id));
-  return ids;
 }
 
 /** Every editor group in a part of the tree, in the order the tree holds them. */

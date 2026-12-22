@@ -3,7 +3,8 @@
  * and GrimSpec's kept panels read theirs with it, so neither trusts a shape the other would refuse.
  */
 import { z } from 'zod';
-import { allPanels, GROUP_ID, idsOf, SPLIT_ID } from './layout.ts';
+import { allPanels } from './layout.ts';
+import { GROUP_ID, idsOf, SPLIT_ID } from './layout-ids.ts';
 import { WINDOW_ID, windowOf } from './layout-popped.ts';
 import type { Layout, LayoutNode } from './layout.ts';
 
@@ -66,10 +67,10 @@ export function eachOnce(layout: Layout): boolean {
 const IN_TREE = [GROUP_ID, SPLIT_ID];
 
 /** Whether the layout's count would come to `id`, as `take` makes one from what `starts` it. */
-const comesTo = (layout: Layout, starts: string, id: string) => {
+function comesTo(layout: Layout, starts: string, id: string): boolean {
   const number = id.startsWith(starts) ? id.slice(starts.length) : '';
   return /^\d+$/.test(number) && Number(number) >= layout.nextId;
-};
+}
 
 /**
  * Whether each group and split has an id of its own, and the layout's count is past every id that it

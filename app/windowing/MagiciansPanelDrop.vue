@@ -36,10 +36,10 @@ const pointer = computed(() => {
 });
 
 /** Where the words start: right of the pointer and below it, by the text size of this window. */
-const wordsAt = computed(() => {
-  const from = (at: number) => `calc(${at}px + ${metrics.dropWords}rem)`;
-  return { left: from(pointer.value.x), top: from(pointer.value.y) };
-});
+const wordsAt = computed(() => ({
+  left: `calc(${pointer.value.x}px + ${metrics.dropWords}rem)`,
+  top: `calc(${pointer.value.y}px + ${metrics.dropWords}rem)`,
+}));
 </script>
 
 <template>

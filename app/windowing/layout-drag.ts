@@ -226,39 +226,40 @@ function weigh({ node, lengthOf }: HeldSplit, changed: ReadonlyMap<number, numbe
   });
 }
 
-/**
- * Moves the edge between a split's children `index` and `index + 1`. It gives room from the nearest
- * open child on one side to the nearest on the other, past any folded ones. `delta` is the whole
- * distance from where the move started, in pixels, against the state from then, so it cannot
- * drift. Neither side goes below the least that the layout draws it at (`leastOf`). The split's
- * weights become what it shows. A child that folded for want of room keeps its weight, to open at
- * it again.
- */
-export function resizeEdge(
+/** Moves an edge of the split `splitId` by `delta` pixels, in a window's box. */
+type MoveEdge = (
   state: Layout,
   splitId: string,
   index: number,
   delta: number,
   box: Rect,
-  fit: Fit = {},
-): Layout {
-  const held = hold(state, splitId, box, fit);
-  if (!held) {
-    return state;
-  }
+  fit?: Fit,
+) => Layout;
+/** Moves an edge as `how` says, or leaves the layout as it is where nothing moves. */
+const edgeMover =
+  (
+    how: (held: HeldSplit, index: number, delta: number, fit: Fit, box: Rect) => Layout | undefined,
+  ): MoveEdge =>
+  (state, splitId, index, delta, box, fit = {}) => {
+    const held = hold(state, splitId, box, fit);
+    return (held && how(held, index, delta, fit, box)) ?? state;
+  };
+
+/** What `resizeEdge` makes of a held split, or nothing where the edge does not move. */
+function resizeHeld(held: HeldSplit, index: number, delta: number, fit: Fit): Layout | undefined {
   const { next, node, lengthOf } = held;
   const open = node.children.flatMap((_, i) => (lengthOf(i) === undefined ? [] : [i]));
   const before = open.findLast((i) => i <= index);
   const after = open.find((i) => i > index);
   if (before === undefined || after === undefined) {
-    return state;
+    return undefined;
   }
   const [sizeA, sizeB] = [must(lengthOf(before)), must(lengthOf(after))];
   const sizing = sizingOf(fit);
   const least = (i: number) => leastOf(must(node.children[i]), node.dir, sizing);
   const [leastA, leastB] = [least(before), least(after)];
   if (sizeA + sizeB < leastA + leastB) {
-    return state;
+    return undefined;
   }
   const moved = Math.max(leastA - sizeA, Math.min(sizeB - leastB, delta));
   weigh(
@@ -272,31 +273,25 @@ export function resizeEdge(
 }
 
 /**
- * Drags the edge between a split's children `index` and `index + 1`. Between two open ones, it
- * resizes them (`resizeEdge`). Beside a folded one, a drag away from it opens it, once the drag gives
- * it its least, and it then follows the pointer (`openingAt`). Until then, nothing moves. `delta` is
- * against the state from the drag's start, so a drag back folds it again.
+ * Moves the edge between a split's children `index` and `index + 1`. It gives room from the nearest
+ * open child on one side to the nearest on the other, past any folded ones. `delta` is the whole
+ * distance from where the move started, in pixels, against the state from then, so it cannot
+ * drift. Neither side goes below the least that the layout draws it at (`leastOf`). The split's
+ * weights become what it shows. A child that folded for want of room keeps its weight, to open at
+ * it again.
  */
-export function dragEdge(
-  state: Layout,
-  splitId: string,
-  index: number,
-  delta: number,
-  box: Rect,
-  fit: Fit = {},
-): Layout {
-  const held = hold(state, splitId, box, fit);
-  if (!held) {
-    return state;
-  }
+export const resizeEdge = edgeMover(resizeHeld);
+
+/** What `dragEdge` makes of a held split, or nothing where nothing moves. */
+function dragHeld(held: HeldSplit, index: number, delta: number, fit: Fit, box: Rect) {
   const { next, node, lengthOf, squeezed } = held;
   const beside = [index, index + 1].filter((i) => i in node.children);
   if (beside.every((i) => lengthOf(i) !== undefined)) {
-    return resizeEdge(state, splitId, index, delta, box, fit);
+    return resizeHeld(held, index, delta, fit);
   }
   const opening = openingAt({ ...held, room: fit.room ?? {}, sizing: sizingOf(fit) }, index, delta);
   if (!opening) {
-    return state;
+    return undefined;
   }
   const { opens, gives, length, left } = opening;
   weigh(held, new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]));
@@ -313,6 +308,14 @@ export function dragEdge(
   }
   return next;
 }
+
+/**
+ * Drags the edge between a split's children `index` and `index + 1`. Between two open ones, it
+ * resizes them (`resizeEdge`). Beside a folded one, a drag away from it opens it, once the drag gives
+ * it its least, and it then follows the pointer (`openingAt`). Until then, nothing moves. `delta` is
+ * against the state from the drag's start, so a drag back folds it again.
+ */
+export const dragEdge = edgeMover(dragHeld);
 
 /**
  * Shows a panel as the person asks for it (`activate`). Where the window has too little room to

@@ -9,7 +9,7 @@ import { pixels } from './sizes.ts';
 import { resizeEdge } from './layout-drag.ts';
 import { checkLayout, eachOnce } from './layout-check.ts';
 import { WINDOW_ID } from './layout-popped.ts';
-import { group, split } from '../../test/split-app.ts';
+import { group as tabGroup, split } from '../../test/split-app.ts';
 
 const box: Rect = { x: 0, y: 0, w: 1600, h: 800 };
 
@@ -137,7 +137,7 @@ describe('the kept layout check', () => {
     const twin = (id: string): Layout => ({
       ...state,
       nextId: 10,
-      root: split('s1', 'row', [group('g1', ['a']), group(id, ['b'])]),
+      root: split('s1', 'row', [tabGroup('g1', ['a']), tabGroup(id, ['b'])]),
     });
     expect(checkLayout(twin('g2'))).toEqual(twin('g2'));
     expect(checkLayout(twin('g1'))).toBeUndefined();
@@ -145,8 +145,8 @@ describe('the kept layout check', () => {
   });
 
   it('refuses a layout whose next id would come to one in use', () => {
-    const root = split('s2', 'row', [group('g1', ['a']), group('page', ['b'])]);
-    const at = (nextId: number): Layout => ({ ...createLayout(), nextId, root });
+    const tree = split('s2', 'row', [tabGroup('g1', ['a']), tabGroup('page', ['b'])]);
+    const at = (nextId: number): Layout => ({ ...createLayout(), nextId, root: tree });
     expect(checkLayout(at(3))).toEqual(at(3));
     expect(checkLayout(at(2))).toBeUndefined();
     expect(checkLayout(at(1))).toBeUndefined();
