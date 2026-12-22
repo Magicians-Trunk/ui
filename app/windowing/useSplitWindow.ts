@@ -74,13 +74,21 @@ function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
     /** Starts a move of the sash at `index` in the split `splitId`. */
     start: (splitId: string, index: number) =>
       (moving = { from: toRaw(layout.value), splitId, index }),
-    /** Moves the sash `delta` pixels from where it started. */
-    move(delta: number) {
+    /**
+     * Moves the sash `delta` pixels from where it started. One that the pointer `dragged` also opens
+     * a folded group beside it.
+     */
+    move(delta: number, dragged = false) {
       const { from, splitId, index } = moving!;
-      layout.value = moveEdge(from, splitId, index, delta, fit());
+      layout.value = moveEdge(from, splitId, index, delta, fit(), dragged);
     },
-    /** Ends the move. */
-    end: () => (moving = undefined),
+    /** Ends the move. A cancelled one puts back the layout from its start. */
+    end(cancelled = false) {
+      if (cancelled) {
+        layout.value = moving!.from;
+      }
+      moving = undefined;
+    },
     /** Folds the node `node` to its strip, or brings it back. */
     fold(node: string) {
       const raw = toRaw(layout.value);

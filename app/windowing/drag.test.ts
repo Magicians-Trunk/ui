@@ -4,6 +4,7 @@ import { createDrag, describeDrop } from './drag.ts';
 import type { DragHost, DropPicture } from './drag.ts';
 import { addPanel, allPanels, createLayout, movePanel, removePanel } from './layout.ts';
 import type { Layout } from './layout.ts';
+import { collapse } from './layout-fold.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Room } from './layout-rects.ts';
 import { BASE_REM, metrics } from './sizes.ts';
@@ -127,6 +128,38 @@ describe('createDrag()', () => {
     drag.resizeEnd();
     drag.resizeMove(200);
     expect(width()).toBe(before + 50);
+  });
+
+  it('opens a folded panel by a drag of its edge, and puts back a cancelled one', () => {
+    const start = movePanel(createLayout(['a', 'b']), 'b', {
+      kind: 'split',
+      groupId: 'g1',
+      side: 'right',
+    });
+    const { drag, layout } = host(collapse(start, 'g1'));
+    const folded = layout();
+    const strips = () => computeRects(layout(), box).strips.length;
+    drag.resizeStart(start.root.id, 0);
+    drag.resizeMove(300);
+    expect(strips()).toBe(1);
+    drag.resizeMove(300, true);
+    expect(strips()).toBe(0);
+    drag.resizeEnd(true);
+    expect(layout()).toBe(folded);
+    // With nothing in hand, there is nothing to put back.
+    drag.resizeEnd(true);
+    expect(layout()).toBe(folded);
+  });
+
+  it('puts back the size of a drawer whose resize is cancelled', () => {
+    const start = movePanel(createLayout(['a', 'b']), 'b', { kind: 'drawer', edge: 'right' });
+    const { drag, layout } = host(start);
+    drag.drawerStart('right');
+    drag.drawerMove(40);
+    drag.drawerEnd(true);
+    expect(layout()).toEqual(start);
+    drag.drawerEnd(true);
+    expect(layout()).toEqual(start);
   });
 
   it('resizes a drawer from the size shown at the start', () => {

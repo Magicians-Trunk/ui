@@ -1,7 +1,7 @@
 import { activate, edges, find, must, unfoldAround } from './layout.ts';
 import { collapse } from './layout-fold.ts';
-import type { DropTarget, Edge, Layout, LayoutNode, Rect, Side } from './layout.ts';
-import { leastOf, weightOf } from './layout-lengths.ts';
+import type { DropTarget, Edge, Layout, Rect, Side, Split } from './layout.ts';
+import { leastOf, openingAt, weightOf } from './layout-lengths.ts';
 import { computeRects, drawerRect, sizingOf } from './layout-rects.ts';
 import type { Fit, GroupRects, Rects } from './layout-rects.ts';
 import type { Metrics } from './sizes.ts';
@@ -175,10 +175,61 @@ function hitAt(
   return alone ? undefined : bodyHit(group, x, y, rects.sizes.sideZone);
 }
 
+/** A split with one of its edges in the person's hand: a copy to change, and how it is drawn now. */
+interface HeldSplit {
+  next: Layout;
+  node: Split;
+  /** The length of a child along the split, in pixels, or nothing for one drawn as its strip. */
+  lengthOf: (i: number) => number | undefined;
+  /** The split's own length, in pixels. */
+  total: number;
+  /** The ids of the parts folded for want of room, not by the person. */
+  squeezed: Set<string>;
+}
+
+function hold(state: Layout, splitId: string, box: Rect, fit: Fit): HeldSplit | undefined {
+  const next = structuredClone(state);
+  const node = find(next, splitId)?.node;
+  const { nodes, strips } = computeRects(next, box, fit);
+  const drawn = nodes[splitId];
+  if (node?.type !== 'split' || !drawn) {
+    return undefined;
+  }
+  const folded = new Set(strips.map(({ id }) => id));
+  const along = (rect: Rect) => (node.dir === 'row' ? rect.w : rect.h);
+  return {
+    next,
+    node,
+    lengthOf: (i) => {
+      const { id } = must(node.children[i]);
+      const rect = nodes[id];
+      return rect && !folded.has(id) ? along(rect) : undefined;
+    },
+    total: along(drawn),
+    squeezed: new Set(strips.filter((each) => each.squeezed).map(({ id }) => id)),
+  };
+}
+
+/**
+ * Gives a split the weights of what it shows, with `changed` lengths, in pixels, in place of some.
+ * A child that shows no length keeps its weight, to open at it again.
+ */
+function weigh({ node, lengthOf }: HeldSplit, changed: ReadonlyMap<number, number>): void {
+  const now = node.children.map((_, i) => lengthOf(i));
+  const weights = node.children.map((_, i) => weightOf(node, i));
+  const sum = (of: (i: number) => number) =>
+    now.reduce<number>((all, length, i) => all + (length === undefined ? 0 : of(i)), 0);
+  const unit = sum((i) => must(weights[i])) / sum((i) => must(now[i]));
+  node.sizes = weights.map((weight, i) => {
+    const length = changed.get(i) ?? now[i];
+    return length === undefined ? weight : length * unit;
+  });
+}
+
 /**
  * Moves the edge between a split's children `index` and `index + 1`. It gives room from the nearest
  * open child on one side to the nearest on the other, past any folded ones. `delta` is the whole
- * distance from where the drag started, in pixels, against the state from then, so it cannot
+ * distance from where the move started, in pixels, against the state from then, so it cannot
  * drift. Neither side goes below the least that the layout draws it at (`leastOf`). The split's
  * weights become what it shows. A child that folded for want of room keeps its weight, to open at
  * it again.
@@ -191,41 +242,75 @@ export function resizeEdge(
   box: Rect,
   fit: Fit = {},
 ): Layout {
-  const next = structuredClone(state);
-  const node = find(next, splitId)?.node;
-  if (node?.type !== 'split') {
+  const held = hold(state, splitId, box, fit);
+  if (!held) {
     return state;
   }
-  const { nodes, strips } = computeRects(next, box, fit);
-  const folded = new Set(strips.map(({ id }) => id));
-  const drawn = (child: LayoutNode) => !folded.has(child.id) && nodes[child.id] !== undefined;
-  const open = node.children.flatMap((child, i) => (drawn(child) ? [i] : []));
+  const { next, node, lengthOf } = held;
+  const open = node.children.flatMap((_, i) => (lengthOf(i) === undefined ? [] : [i]));
   const before = open.findLast((i) => i <= index);
   const after = open.find((i) => i > index);
   if (before === undefined || after === undefined) {
     return state;
   }
-  const [a, b] = [must(node.children[before]), must(node.children[after])];
-  const length = (child: LayoutNode) => {
-    const rect = must(nodes[child.id]);
-    return node.dir === 'row' ? rect.w : rect.h;
-  };
-  const sizeA = length(a);
-  const sizeB = length(b);
+  const [sizeA, sizeB] = [must(lengthOf(before)), must(lengthOf(after))];
   const sizing = sizingOf(fit);
-  const [leastA, leastB] = [leastOf(a, node.dir, sizing), leastOf(b, node.dir, sizing)];
+  const least = (i: number) => leastOf(must(node.children[i]), node.dir, sizing);
+  const [leastA, leastB] = [least(before), least(after)];
   if (sizeA + sizeB < leastA + leastB) {
     return state;
   }
   const moved = Math.max(leastA - sizeA, Math.min(sizeB - leastB, delta));
-  const shown = open.reduce((sum, i) => sum + length(must(node.children[i])), 0);
-  const unit = open.reduce((sum, i) => sum + weightOf(node, i), 0) / shown;
-  node.sizes = node.children.map((_, i) => weightOf(node, i));
-  for (const i of open) {
-    node.sizes[i] = length(must(node.children[i])) * unit;
+  weigh(
+    held,
+    new Map([
+      [before, sizeA + moved],
+      [after, sizeB - moved],
+    ]),
+  );
+  return next;
+}
+
+/**
+ * Drags the edge between a split's children `index` and `index + 1`. Between two open ones, it
+ * resizes them (`resizeEdge`). Beside a folded one, a drag away from it opens it, once the drag gives
+ * it its least, and it then follows the pointer (`openingAt`). Until then, nothing moves. `delta` is
+ * against the state from the drag's start, so a drag back folds it again.
+ */
+export function dragEdge(
+  state: Layout,
+  splitId: string,
+  index: number,
+  delta: number,
+  box: Rect,
+  fit: Fit = {},
+): Layout {
+  const held = hold(state, splitId, box, fit);
+  if (!held) {
+    return state;
   }
-  node.sizes[before] = (sizeA + moved) * unit;
-  node.sizes[after] = (sizeB - moved) * unit;
+  const { next, node, lengthOf, squeezed } = held;
+  const beside = [index, index + 1].filter((i) => i in node.children);
+  if (beside.every((i) => lengthOf(i) !== undefined)) {
+    return resizeEdge(state, splitId, index, delta, box, fit);
+  }
+  const opening = openingAt({ ...held, room: fit.room ?? {}, sizing: sizingOf(fit) }, index, delta);
+  if (!opening) {
+    return state;
+  }
+  const { opens, gives, length, left } = opening;
+  weigh(held, new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]));
+  const { id } = must(node.children[opens]);
+  unfoldAround(next, id);
+  must(node.children[gives]).collapsed = left === undefined;
+  // The others that folded for want of room would take this one's: they fold for good, until it shows.
+  const others = node.children.filter((child) => squeezed.has(child.id) && child.id !== id);
+  for (const other of others) {
+    if (!computeRects(next, box, fit).strips.some((strip) => strip.id === id)) {
+      break;
+    }
+    other.collapsed = true;
+  }
   return next;
 }
 

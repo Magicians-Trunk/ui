@@ -152,12 +152,15 @@ A tab also moves with no drag, from its right-click menu and the Window menu:
 * Strip - each tab on a strip is a button of its own, which brings the group back on that tab, at its old size. Each group of a folded split shows on its share of the split's strip, in the split's order. A group that comes back brings back each folded split round it.
 * Sizes - every size is in rem, so each follows the text size. No group is drawn narrower than 10rem. A group is drawn no shorter than 10rem, or than its tab bar and its fixed rows where those need more. So an editor's footer always shows. Each group grows until the groups beside it reach their least.
 * Sashes - a drag moves a sash. With the focus on it, an arrow key moves it 1rem, and Home and End move it as far as it goes. Enter folds the group that it names, and Enter again brings it back. A double-click, or the = key, shares the room evenly among the parts of its split.
+* Cancel a drag of a sash - Escape, or a loss of the pointer, puts the layout back as it was before the drag.
+* Open a folded group with a drag - drag the sash beside a folded group away from it. The group opens once the drag gives it room for its least size, and then follows the pointer. Until then, nothing moves. A drag back in the same press folds it again. The arrow keys never open a folded group. They resize the open groups on each side of it.
+* Too little room for a drag - in a window with no room for both groups, the group that gives the room folds to its strip, and the other opens in its place. The active editor group never folds for a drag, so there nothing moves.
 * Sash names - each sash takes its name from what it resizes. Beside the active editor group, it takes the name of the other side, such as Secondary Side Bar width. Between two other groups, it names both, such as Sash between History and Proposed Changes.
 * Fold to fit - a window too small for every group at its least folds groups to strips by themselves, the active editor group last. They open again as the window grows. An app can turn this off, as GrimSpec's Settings do.
 * Maximize - Toggle Maximize Group gives the active editor group the whole window, and every other group folds to its strip. The same command puts them back as they were.
 * Even Group Widths - shares the room evenly among the groups an app names, such as GrimSpec's groups of documents, in each split. Every other group, and a folded one, keeps its size.
 
-> **Note:** Coming from VS Code - a fold leaves a strip with a button for each tab, as JetBrains' tool window bars do, where VS Code hides the part. So a folded group stays one click away, and the person sees what it holds.
+> **Note:** Coming from VS Code - a fold leaves a strip with a button for each tab, as JetBrains' tool window bars do, where VS Code hides the part. So a folded group stays one click away, and the person sees what it holds. VS Code opens a hidden part once a drag passes half of its least size. Here a group opens at its least size, since no group is drawn smaller.
 
 ### Focus
 

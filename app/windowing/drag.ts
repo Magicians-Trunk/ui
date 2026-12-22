@@ -2,7 +2,7 @@ import { locate, movePanel } from './layout.ts';
 import type { DropTarget, Edge, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects } from './layout-rects.ts';
-import { dropTargetAt, resizeDrawer, resizeEdge } from './layout-drag.ts';
+import { dropTargetAt, dragEdge, resizeDrawer, resizeEdge } from './layout-drag.ts';
 import { poppedOf } from './layout-popped.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
 
@@ -163,8 +163,11 @@ function resizeSplit(host: DragHost) {
       const from = host.layout();
       resizing = { splitId, index, from, shown: from, base: 0, last: 0 };
     },
-    /** Moves the sash `delta` pixels from where the resize started. */
-    resizeMove(delta: number): void {
+    /**
+     * Moves the sash `delta` pixels from where the resize started. One that the pointer `dragged`
+     * also opens a folded panel beside it.
+     */
+    resizeMove(delta: number, dragged = false): void {
       if (!resizing) {
         return;
       }
@@ -175,11 +178,15 @@ function resizeSplit(host: DragHost) {
       }
       const { from, splitId, index, base } = resizing;
       resizing.last = delta;
-      resizing.shown = resizeEdge(from, splitId, index, delta - base, host.box(), fitOf(host));
+      const moveEdge = dragged ? dragEdge : resizeEdge;
+      resizing.shown = moveEdge(from, splitId, index, delta - base, host.box(), fitOf(host));
       host.commit(resizing.shown);
     },
-    /** Ends the resize. */
-    resizeEnd(): void {
+    /** Ends the resize. A cancelled one puts back the layout from its start. */
+    resizeEnd(cancelled = false): void {
+      if (cancelled && resizing) {
+        host.commit(resizing.from);
+      }
       resizing = undefined;
     },
   };
@@ -187,17 +194,23 @@ function resizeSplit(host: DragHost) {
 
 /** Resizes a drawer from its edge, and keeps its size in rem. */
 function dragDrawer(host: DragHost) {
-  let drawer: { edge: Edge; size: number; rem: number } | undefined;
+  let drawer: { edge: Edge; size: number; rem: number; kept: number } | undefined;
 
   return {
     /** Starts a resize of the drawer at `edge`, from the size it shows. */
     drawerStart(edge: Edge): void {
-      const rects = computeRects(host.layout(), host.box(), fitOf(host));
+      const state = host.layout();
+      const rects = computeRects(state, host.box(), fitOf(host));
       const shown = rects.drawers[edge]?.rect;
       if (!shown) {
         return;
       }
-      drawer = { edge, size: edge === 'bottom' ? shown.h : shown.w, rem: rects.rem };
+      drawer = {
+        edge,
+        size: edge === 'bottom' ? shown.h : shown.w,
+        rem: rects.rem,
+        kept: state.drawers[edge].size,
+      };
     },
     /** Moves the drawer's edge `delta` pixels, and keeps its size in rem. */
     drawerMove(delta: number): void {
@@ -207,8 +220,11 @@ function dragDrawer(host: DragHost) {
       const size = (drawer.size + delta) / drawer.rem;
       host.commit(resizeDrawer(host.layout(), drawer.edge, size));
     },
-    /** Ends the resize of the drawer. */
-    drawerEnd(): void {
+    /** Ends the resize of the drawer. A cancelled one puts back the size from its start. */
+    drawerEnd(cancelled = false): void {
+      if (cancelled && drawer) {
+        host.commit(resizeDrawer(host.layout(), drawer.edge, drawer.kept));
+      }
       drawer = undefined;
     },
   };

@@ -275,6 +275,24 @@ describe('the Windowing example', () => {
     expect(width()).toBe(start);
   });
 
+  it('opens a folded group by a drag of its edge, and Escape folds it again', async () => {
+    const page = await shown(WorkbenchExample);
+    const bar = () => page.get('#pane-secondary').attributes('data-collapsed');
+    await page.get('#pane-secondary button[aria-label="Collapse to a strip"]').trigger('click');
+    const sash = page.get('[role=separator][aria-label="Secondary Side Bar width"]');
+    await sash.trigger('pointerdown', { clientX: 900 });
+    await sash.trigger('pointermove', { clientX: 890 });
+    expect(bar()).toBe('true');
+    await sash.trigger('pointermove', { clientX: 700 });
+    expect(bar()).toBe('false');
+    await sash.trigger('keydown', { key: 'Escape' });
+    expect(bar()).toBe('true');
+    await sash.trigger('pointerdown', { clientX: 900 });
+    await sash.trigger('pointermove', { clientX: 700 });
+    await sash.trigger('pointerup');
+    expect(bar()).toBe('false');
+  });
+
   it('takes a tab into another group, and splits a group with one', async () => {
     await shown(WorkbenchExample);
     expect(tabs()).toHaveLength(4);

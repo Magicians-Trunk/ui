@@ -180,6 +180,32 @@ describe('useSplitWindow', () => {
     page.unmount();
   });
 
+  it('opens a folded group by a drag of its edge, folds it again, and puts all back when cancelled', async () => {
+    const { layout, placed, page } = await windowOf();
+    resize(1280, 800);
+    placed.edge.fold('left');
+    const folded = toRaw(layout.value);
+    const edge = placed.edges.value[0]!;
+    const far = pixels().least;
+    placed.edge.start(edge.splitId, edge.index);
+    // The keys pass over the folded group, so with one open side they move nothing.
+    placed.edge.move(far);
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    placed.edge.move(far, true);
+    expect(collapsedOf(layout.value, 'left')).toBe(false);
+    expect(placed.groups.value[0]!.rect.w).toBe(row + far);
+    placed.edge.move(10, true);
+    expect(collapsedOf(layout.value, 'left')).toBe(true);
+    placed.edge.move(far, true);
+    placed.edge.end(true);
+    expect(toRaw(layout.value)).toEqual(folded);
+    placed.edge.start(edge.splitId, edge.index);
+    placed.edge.move(far, true);
+    placed.edge.end();
+    expect(collapsedOf(layout.value, 'left')).toBe(false);
+    page.unmount();
+  });
+
   it("folds each group of a folded split, with its share of the split's strip, upright as it stands", async () => {
     const start = {
       ...first(),

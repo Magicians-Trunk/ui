@@ -428,7 +428,7 @@ describe('MagiciansPanelGutter', () => {
     const wrapper = await mountGutter();
     keyOn(wrapper, 'ArrowRight');
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(wrapper.emitted('move')).toEqual([[rem]]);
+    expect(wrapper.emitted('move')).toEqual([[rem, false]]);
   });
 
   it('moves by a step in rem for each arrow across it, and all the way for Home and End', async () => {
@@ -438,9 +438,11 @@ describe('MagiciansPanelGutter', () => {
       expect(keyOn(wrapper, pressed).defaultPrevented).toBe(true);
     }
     expect(keyOn(wrapper, 'ArrowUp').defaultPrevented).toBe(false);
-    expect(wrapper.emitted('move')).toEqual([[10], [-10], [-100_000], [100_000]]);
+    expect(wrapper.emitted('move')).toEqual(
+      [10, -10, -100_000, 100_000].map((delta) => [delta, false]),
+    );
     expect(wrapper.emitted('start')).toHaveLength(4);
-    expect(wrapper.emitted('end')).toHaveLength(4);
+    expect(wrapper.emitted('end')).toEqual([[false], [false], [false], [false]]);
   });
 
   it('follows a drag from where it started', async () => {
@@ -449,13 +451,49 @@ describe('MagiciansPanelGutter', () => {
     await wrapper.trigger('pointerdown', { clientX: 100 });
     await wrapper.trigger('pointermove', { clientX: 130 });
     await wrapper.trigger('pointerup');
-    expect(wrapper.emitted('move')).toEqual([[30]]);
-    expect(wrapper.emitted('end')).toHaveLength(1);
+    expect(wrapper.emitted('move')).toEqual([[30, true]]);
+    expect(wrapper.emitted('end')).toEqual([[false]]);
     const down = await mountGutter({ dir: 'column' });
     down.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
     await down.trigger('pointerdown', { clientY: 100 });
     await down.trigger('pointermove', { clientY: 90 });
-    expect(down.emitted('move')).toEqual([[-10]]);
+    expect(down.emitted('move')).toEqual([[-10, true]]);
+    down.unmount();
+  });
+
+  it('says that a cancelled drag is cancelled', async () => {
+    const wrapper = await mountGutter();
+    wrapper.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+    await wrapper.trigger('pointerdown', { clientX: 100 });
+    await wrapper.trigger('pointercancel');
+    expect(wrapper.emitted('end')).toEqual([[true]]);
+  });
+
+  it('opens a folded group by a drag alone, where it has no two open ones to resize', async () => {
+    const wrapper = await mountGutter({ enabled: false, opens: true });
+    wrapper.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+    expect(wrapper.attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-keyshortcuts': 'Enter',
+      title:
+        'Opens the folded panel beside it when dragged. The arrow keys move it once the panel is open',
+    });
+    expect(wrapper.classes()).toContain('cursor-col-resize');
+    keyOn(wrapper, 'ArrowRight');
+    keyOn(wrapper, '=');
+    expect(wrapper.emitted('start')).toBeUndefined();
+    await wrapper.trigger('pointerdown', { clientX: 100 });
+    await wrapper.trigger('pointermove', { clientX: 300 });
+    await wrapper.trigger('pointerup');
+    expect(wrapper.emitted('move')).toEqual([[200, true]]);
+  });
+
+  it('says that a drag opens the folded group, and that the keys resize the open ones', async () => {
+    const wrapper = await mountGutter({ opens: true });
+    expect(wrapper.attributes('title')).toBe(
+      'Opens the folded panel beside it when dragged. Resizes the panels with the arrow keys. Shares the room evenly on a double-click or the = key',
+    );
+    expect(wrapper.attributes('aria-disabled')).toBeUndefined();
   });
 
   it('stays put beside a collapsed group, saying why, and Enter still brings the group back', async () => {
@@ -702,28 +740,45 @@ describe('the edge helpers', () => {
     edge.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
     document.body.append(edge);
     const moved = vi.fn<(delta: number) => void>();
-    const done = vi.fn<() => void>();
+    const done = vi.fn<(cancelled: boolean) => void>();
     const down = new PointerEvent('pointerdown', { clientX: 50, pointerId });
     Object.defineProperty(down, 'currentTarget', { value: edge });
     pressEdge(down, (e) => e.clientX, moved, done);
     return { edge, moved, done };
   }
 
-  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
-    'end a press on %s, once, and follow no later move',
-    (ending) => {
-      const { edge, moved, done } = pressOn(7);
-      edge.dispatchEvent(new PointerEvent(ending, { pointerId: 7, bubbles: true }));
-      expect(done).toHaveBeenCalledOnce();
-      edge.dispatchEvent(new PointerEvent('pointermove', { clientX: 90, pointerId: 7 }));
-      for (const after of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        edge.dispatchEvent(new PointerEvent(after, { pointerId: 7, bubbles: true }));
-      }
-      expect(moved).not.toHaveBeenCalled();
-      expect(done).toHaveBeenCalledOnce();
-      edge.remove();
-    },
-  );
+  it.each([
+    ['pointerup', false],
+    ['pointercancel', true],
+    ['lostpointercapture', true],
+  ])('end a press on %s, once, and follow no later move: cancelled %s', (ending, cancelled) => {
+    const { edge, moved, done } = pressOn(7);
+    edge.dispatchEvent(new PointerEvent(ending, { pointerId: 7, bubbles: true }));
+    expect(done.mock.calls).toEqual([[cancelled]]);
+    edge.dispatchEvent(new PointerEvent('pointermove', { clientX: 90, pointerId: 7 }));
+    for (const after of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      edge.dispatchEvent(new PointerEvent(after, { pointerId: 7, bubbles: true }));
+    }
+    expect(moved).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledOnce();
+    edge.remove();
+  });
+
+  it('cancel a press on Escape, which goes no further, and on no other key', () => {
+    const { edge, done } = pressOn(7);
+    const typed = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(typed('a')).toBe(false);
+    expect(done).not.toHaveBeenCalled();
+    expect(typed('Escape')).toBe(true);
+    expect(done.mock.calls).toEqual([[true]]);
+    // The next Escape is the page's again.
+    expect(typed('Escape')).toBe(false);
+    edge.remove();
+  });
 
   it('end a press whose edge leaves the page, and none for the capture of another', () => {
     const { edge, done } = pressOn(7);

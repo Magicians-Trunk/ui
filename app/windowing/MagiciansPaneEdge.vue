@@ -25,8 +25,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   start: [];
-  move: [delta: number];
-  end: [];
+  /** How far it moved, and whether the pointer dragged it. */
+  move: [delta: number, dragged: boolean];
+  /** The move ended, and whether it was cancelled. */
+  end: [cancelled: boolean];
   /** Folds the node the sash names, or brings it back. */
   fold: [node: string];
   /** Shares its split's room evenly. */
@@ -43,14 +45,15 @@ const named = computed(() => edgeName(props.layout, props.edge, props.keep, prop
     :style="placed(edge.rect)"
     :dir="edge.dir"
     :enabled="edge.enabled"
+    :opens="edge.opens"
     :share="edge.share"
     :label="named.label"
     :resizes="named.resizes"
     held="A folded panel beside it keeps its size"
     :controls="named.controls"
     @start="emit('start')"
-    @move="emit('move', $event)"
-    @end="emit('end')"
+    @move="(delta, dragged) => emit('move', delta, dragged)"
+    @end="emit('end', $event)"
     @fold="emit('fold', named.folds)"
     @even="emit('even', edge.splitId)"
   />

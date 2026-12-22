@@ -18,13 +18,14 @@ export const placed = (rect: Rect, origin: { x: number; y: number } = { x: 0, y:
 
 /**
  * Follows a press on a resize edge, and reports the whole distance from where it started. A release,
- * a cancelled pointer and a lost capture each end it, once: `done` runs, and no later move counts.
+ * a cancelled pointer, a lost capture and Escape each end it, once: `done` runs, and no later move
+ * counts. All but a release cancel the press, which `done` hears.
  */
 export function pressEdge(
   event: PointerEvent,
   read: (e: PointerEvent) => number,
   moved: (delta: number) => void,
-  done: () => void,
+  done: (cancelled: boolean) => void,
 ) {
   const target = event.currentTarget;
   if (!(target instanceof HTMLElement)) {
@@ -32,26 +33,39 @@ export function pressEdge(
   }
   const edge = target;
   const page = edge.ownerDocument;
+  const view = page.defaultView!;
   edge.setPointerCapture(event.pointerId);
   const from = read(event);
   const move = (m: PointerEvent) => moved(read(m) - from);
-  function end() {
+  function end(cancelled: boolean) {
     edge.removeEventListener('pointermove', move);
-    edge.removeEventListener('pointerup', end);
-    edge.removeEventListener('pointercancel', end);
+    edge.removeEventListener('pointerup', up);
+    edge.removeEventListener('pointercancel', cancel);
     page.removeEventListener('lostpointercapture', lost, true);
-    done();
+    view.removeEventListener('keydown', key, true);
+    done(cancelled);
   }
+  const up = () => end(false);
+  const cancel = () => end(true);
   // An edge that leaves the page loses the capture at the document, not at itself.
   function lost(e: PointerEvent) {
     if (e.pointerId === event.pointerId && (e.target === edge || e.target === page)) {
-      end();
+      cancel();
     }
   }
+  function key(e: KeyboardEvent) {
+    if (e.key !== 'Escape') {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  }
   edge.addEventListener('pointermove', move);
-  edge.addEventListener('pointerup', end);
-  edge.addEventListener('pointercancel', end);
+  edge.addEventListener('pointerup', up);
+  edge.addEventListener('pointercancel', cancel);
   page.addEventListener('lostpointercapture', lost, true);
+  view.addEventListener('keydown', key, true);
 }
 
 /** Further than any window is wide: Home and End take an edge as far as it goes. */
