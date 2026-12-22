@@ -573,6 +573,20 @@ describe('MagiciansLevelBar', () => {
     expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
   });
 
+  it('works for the visit, and keeps no choice, when the browser blocks storage', async () => {
+    const blocked = vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError');
+    });
+    const bar = await mounted();
+    expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+    await bar.findAll('button[role="radio"]')[2]?.trigger('click');
+    expect(bar.findAll('button')[2]?.attributes('aria-checked')).toBe('true');
+    expect(shown()).toBe('professional');
+    blocked.mockRestore();
+    const again = await mounted();
+    expect(again.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+  });
+
   it('follows what the page declares, and reads it again when the page changes', async () => {
     const meta = declare('learning tinkering professional');
     const bar = await mounted();
