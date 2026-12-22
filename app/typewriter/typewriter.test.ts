@@ -29,6 +29,33 @@ describe('MagiciansTypewriter', () => {
     typewriter.unmount();
   });
 
+  it('shows a text that changes after the typing ends in full, and is done once', async () => {
+    reducedMotion(false);
+    vi.useFakeTimers();
+    const typewriter = mount(MagiciansTypewriter, { props: { text: 'Hello', speed: 10 } });
+    await vi.advanceTimersByTimeAsync(50);
+    await typewriter.setProps({ text: 'Hello, and welcome' });
+    expect(typewriter.findAll('span').map((part) => part.text())).toEqual([
+      'Hello, and welcome',
+      '',
+    ]);
+    expect(typewriter.emitted('done')).toHaveLength(1);
+    typewriter.unmount();
+  });
+
+  it('types on to the end of a text that changes while it types', async () => {
+    reducedMotion(false);
+    vi.useFakeTimers();
+    const typewriter = mount(MagiciansTypewriter, { props: { text: 'Hello', speed: 10 } });
+    await vi.advanceTimersByTimeAsync(20);
+    await typewriter.setProps({ text: 'Hello you' });
+    expect(typewriter.findAll('span')[0]?.text()).toBe('He');
+    await vi.advanceTimersByTimeAsync(70);
+    expect(typewriter.findAll('span')[0]?.text()).toBe('Hello you');
+    expect(typewriter.emitted('done')).toHaveLength(1);
+    typewriter.unmount();
+  });
+
   it('shows the rest at once when made instant, and only once', async () => {
     reducedMotion(false);
     vi.useFakeTimers();
