@@ -3,6 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { assert, describe, expect, it } from 'vitest';
 import MagiciansJsonForms from './MagiciansJsonForms.vue';
 import { LOCKED } from './locked.ts';
+import { DECIMAL_STEP } from './number-step.ts';
 
 const NONE_ON = 'None is on: turn it off to give a value';
 
@@ -64,12 +65,12 @@ describe("MagiciansJsonForms, the tooltips of Nuxt UI's controls", () => {
     const form = await mountForm({ stars: 3, price: 2 }, {});
     expect(titles(form, '[data-slot=increment] button')).toEqual([
       'Raises the number by 1',
-      'Raises the number by 0.01',
+      `Raises the number by ${DECIMAL_STEP}`,
       'Raises the number by 1',
     ]);
     expect(titles(form, '[data-slot=decrement] button')).toEqual([
       'Lowers the number by 1',
-      'Lowers the number by 0.01',
+      `Lowers the number by ${DECIMAL_STEP}`,
       'Lowers the number by 1',
     ]);
     form.unmount();

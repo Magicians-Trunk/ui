@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage } from '../shell/error-message.ts';
 import type { LabelElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsLabel } from '@jsonforms/vue';
 import FactLine from './FactLine.vue';
@@ -32,7 +33,7 @@ async function find(input: Record<string, unknown>) {
     const fact = factOf(await ask(rule.query, input), rule);
     return fact === undefined ? { missing: NO_FACT } : { fact };
   } catch (error: unknown) {
-    return { missing: error instanceof Error ? error.message : String(error) };
+    return { missing: errorMessage(error) };
   }
 }
 

@@ -2,24 +2,27 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt';
 import MagiciansFolderPicker from './MagiciansFolderPicker.vue';
 import type { BrowseFolders } from './folders.ts';
 
+/** The made-up home folder, which is the shared folder. */
+const home = '/Users/ann';
+
 /** A shared folder with a projects folder, one PROJECT in it, and an empty folder. */
 const tree: Record<string, { name: string; project?: boolean; empty?: boolean }[]> = {
-  '/Users/ann': [{ name: 'projects' }, { name: 'Pictures' }],
-  '/Users/ann/projects': [
+  [home]: [{ name: 'projects' }, { name: 'Pictures' }],
+  [`${home}/projects`]: [
     { name: 'garden', project: true },
     { name: 'new-home', empty: true },
   ],
-  '/Users/ann/Pictures': [],
+  [`${home}/Pictures`]: [],
 };
-const browse: BrowseFolders = async (path = '/Users/ann') => {
+const browse: BrowseFolders = async (path = home) => {
   const entries = tree[path];
   if (!entries) {
     throw new Error(`There is no folder ${path}`);
   }
   return {
-    root: '/Users/ann',
+    root: home,
     path,
-    ...(path !== '/Users/ann' && { parent: path.slice(0, path.lastIndexOf('/')) }),
+    ...(path !== home && { parent: path.slice(0, path.lastIndexOf('/')) }),
     folders: entries.map(({ name, project = false, empty = false }) => ({
       name,
       path: `${path}/${name}`,

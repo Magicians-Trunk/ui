@@ -6,14 +6,12 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { useLocale } from '@nuxt/ui/composables';
 import { useLockedReason } from './locked.ts';
+import { DECIMAL_STEP } from './number-step.ts';
 import { describedBy, useNativeControls } from './native.ts';
 import MagiciansNativeNumber from '../native-controls/MagiciansNativeNumber.vue';
 import { UInputNumber, UButton } from '#components';
 import { computed } from 'vue';
 import { useAppConfig } from '#imports';
-
-/** The step of a number field that is not an integer: a hundredth. */
-const decimalStep = 0.01;
 
 /**
  * A number field. Its tooltip is the field's `description`, or why it is disabled. Its buttons
@@ -24,7 +22,7 @@ const decimalStep = 0.01;
 const props = defineProps(rendererProps<ControlElement>());
 const { control, handleChange } = useJsonFormsControl(props);
 const readOnly = useFact(control);
-const step = computed(() => (control.value.schema.type === 'integer' ? 1 : decimalStep));
+const step = computed(() => (control.value.schema.type === 'integer' ? 1 : DECIMAL_STEP));
 const native = useNativeControls();
 const locked = useLockedReason(() => control.value.enabled);
 const { icons } = useAppConfig().ui;

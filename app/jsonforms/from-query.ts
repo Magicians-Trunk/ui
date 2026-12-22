@@ -33,7 +33,9 @@ export interface Choice {
   label: string;
 }
 
-const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
+/** A part of an option or an answer as text, or nothing when it is empty or no text. */
+export const text = (value: unknown) =>
+  typeof value === 'string' && value !== '' ? value : undefined;
 const field = (option: object, name: string) => text(Reflect.get(option, name));
 
 /** The `from` part as written: field names, at least one, or nothing. */

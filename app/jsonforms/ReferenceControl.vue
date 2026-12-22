@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage } from '../shell/error-message.ts';
 import type { ControlElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import ControlField from './ControlField.vue';
@@ -35,7 +36,7 @@ async function find(id: string) {
     const label = labelOf(await ask(rule.query, { [rule.input]: id }), rule);
     return label === undefined ? { why: 'The SERVICE did not name it' } : { label };
   } catch (error: unknown) {
-    return { why: error instanceof Error ? error.message : String(error) };
+    return { why: errorMessage(error) };
   }
 }
 
