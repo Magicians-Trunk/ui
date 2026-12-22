@@ -206,6 +206,17 @@ function holdTitle(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
   return watcher;
 }
 
+/** Calls `gone` once a control is no longer on the page. */
+function whenGone(control: HTMLElement, gone: () => void) {
+  const watcher = new MutationObserver(() => {
+    if (!control.isConnected) {
+      gone();
+    }
+  });
+  watcher.observe(document, { childList: true, subtree: true });
+  return watcher;
+}
+
 /** Gives a held control its `title` back, as the page last set it. */
 function giveTitle(told: HTMLElement, emptied: boolean) {
   if (emptied && told.getAttribute('title') === '') {
@@ -231,10 +242,13 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
   /** Whether the held `title` is empty, as it is under the pointer. */
   let emptied = false;
   let watcher: MutationObserver | undefined;
+  /** Hears what leaves the page while the tooltip shows. */
+  let leaving: MutationObserver | undefined;
 
   /** Lets the control go: its `title` back as the page last set it, and its description its own. */
   function release() {
     watcher?.disconnect();
+    leaving?.disconnect();
     if (held) {
       giveTitle(held, emptied);
     }
@@ -281,6 +295,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
       describe(anchor, id, true);
       pointer.value = underPointer ? { ...lastPointer } : undefined;
       open.value = true;
+      leaving = whenGone(anchor, close);
     };
     if (!tooltipShows({ told, anchor }, toValue(groups))) {
       return;

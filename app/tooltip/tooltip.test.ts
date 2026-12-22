@@ -303,6 +303,19 @@ describe('the tooltip, for every way in and out', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('goes once its control leaves the page, and not as something else does', async () => {
+    await mounted();
+    const holder = placed('<button title="Closes it">x</button><p>Other</p>');
+    pointerOver(holder.querySelector('button'));
+    await pass(TOOLTIP_DELAY_MS);
+    holder.querySelector('p')!.remove();
+    await pass();
+    expect(tooltip()!.textContent).toBe('Closes it');
+    holder.remove();
+    await pass();
+    expect(tooltip()).toBeNull();
+  });
+
   it('goes when the page empties the title, and when the keyboard leaves', async () => {
     await mounted();
     const [first, second] = placed(
