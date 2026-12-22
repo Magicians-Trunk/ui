@@ -5,15 +5,19 @@ import type {
   UISchemaElement,
   ValidationMode,
 } from '@jsonforms/core';
+import { Generate, isVisible } from '@jsonforms/core';
 import { JsonForms } from '@jsonforms/vue';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
 import { checksKey, noWizardQuery, wizardQueryKey } from './ask-when.ts';
 import type { WizardQuery } from './ask-when.ts';
 import { folderBrowserKey, noFolderBrowser } from './folder-browser.ts';
 import type { FolderBrowser } from './folder-browser.ts';
+import { controlsIn } from './form-controls.ts';
+import { keptRowsKey, rowProblems } from './key-value-rows.ts';
+import type { Row } from './key-value-rows.ts';
 import { lastStepKey } from './last-step.ts';
 import { nativeControlsKey } from './native.ts';
-import { problemKeyword, problemsKey } from './problems.ts';
+import { problemKeyword } from './problems.ts';
 import { magiciansRenderers } from './renderers.ts';
 import { sendReason } from './send-reason.ts';
 import { ajvWithTextLengths } from './text-length.ts';
@@ -85,28 +89,52 @@ const emit = defineEmits<{ 'update:data': [data: unknown] }>();
 const errors = defineModel<JsonFormsChangeEvent['errors']>('errors', { default: () => [] });
 const reason = defineModel<string | undefined>('reason');
 
-/** What the controls found wrong that the schema cannot see. */
-const problems = reactive(new Map<string, string>());
-provide(problemsKey, problems);
-/** What JSON Forms' own check found at the last change. */
-const checked = shallowRef<JsonFormsChangeEvent['errors']>([]);
-/** Gives the form's errors and its reason: the schema's errors, then the controls' own. */
+/** The rows that the person changed in the form's key and value fields. */
+const kept = reactive(new Map<string, Row[]>());
+provide(keptRowsKey, kept);
+/** The form's data and what JSON Forms' own check found, at the last change. */
+const now = shallowRef<JsonFormsChangeEvent>({ data: props.data, errors: [] });
+/** The form's controls, in the layout given or the one JSON Forms makes from the schema. */
+const controls = () =>
+  controlsIn(
+    props.uischema ?? Generate.uiSchema(props.schema, undefined, undefined, props.schema),
+    (element) => isVisible(element, now.value.data, '', ajv, undefined),
+  );
+/** The first error of each field whose rows the form shows, and the data can't hold them all. */
+function rowErrors() {
+  if (kept.size === 0) {
+    return [];
+  }
+  return controls().flatMap(({ path, shown }) => {
+    const [message] = rowProblems((shown && kept.get(path)) || []).values();
+    const instancePath = `/${path.replaceAll('.', '/')}`;
+    return message === undefined
+      ? []
+      : [{ instancePath, keyword: problemKeyword, message, params: {}, schemaPath: '' }];
+  });
+}
+/** Gives the form's errors and its reason: the schema's errors, then those of the rows. */
 function report() {
-  const own = [...problems].map(([path, message]) => ({
-    instancePath: `/${path.replaceAll('.', '/')}`,
-    keyword: problemKeyword,
-    message,
-    params: {},
-    schemaPath: '',
-  }));
-  errors.value = [checked.value, own].flat().filter((error) => error !== undefined);
+  const { errors: checked } = now.value;
+  errors.value = [checked, rowErrors()].flat().filter((error) => error !== undefined);
   reason.value = sendReason(errors.value);
 }
-watch(problems, report);
+watch(kept, report);
+watch(
+  () => props.uischema,
+  () => {
+    const paths = new Set(controls().map(({ path }) => path));
+    for (const path of kept.keys()) {
+      if (!paths.has(path)) {
+        kept.delete(path);
+      }
+    }
+  },
+);
 
 function onChange(event: JsonFormsChangeEvent) {
   emit('update:data', event.data);
-  checked.value = event.errors;
+  now.value = event;
   report();
 }
 </script>

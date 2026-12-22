@@ -7,11 +7,13 @@ export function joinPath(folder: string, name: string) {
   return folder.endsWith(separator) ? `${folder}${name}` : `${folder}${separator}${name}`;
 }
 
-/** The folder that holds `path`. The folder at the top of a disk keeps its separator (`C:\`). */
+/** The top of a path: `/`, a disk (`C:\`) or a folder that a server shares (`\\nas\garden`). */
+const top = /^(?:\/|[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/i;
+
+/** The folder that holds `path`. A top is in no other folder, so it holds itself. */
 export function parentOf(path: string) {
-  const separator = separatorOf(path);
-  const parent = path.slice(0, path.lastIndexOf(separator));
-  return /^(?:[a-z]:)?$/i.test(parent) ? `${parent}${separator}` : parent;
+  const topLength = path.length - path.replace(top, '').length;
+  return path.slice(0, Math.max(topLength, path.lastIndexOf(separatorOf(path))));
 }
 
 /** The names of the folders from `root` down to `path`. */

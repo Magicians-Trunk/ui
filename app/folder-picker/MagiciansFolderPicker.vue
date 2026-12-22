@@ -173,8 +173,9 @@ const icon = (entry: FolderEntry) => (entry.project ? 'i-lucide-folder-git-2' : 
       <code v-if="chosen" class="min-w-0 text-sm break-all">{{ chosen }}</code>
       <span v-else class="text-sm text-muted">No folder chosen yet</span>
     </div>
-    <p v-if="dialogError || problem || target?.problem" class="text-sm text-error" role="alert">
-      {{ dialogError ?? problem ?? target?.problem }}
+    <p v-if="dialogError" class="text-sm text-error" role="alert">{{ dialogError }}</p>
+    <p v-if="problem || target?.problem" class="text-sm text-error" role="alert">
+      {{ problem ?? target?.problem }}
     </p>
     <p v-else-if="pick === 'new' && target?.path" class="text-sm text-muted">
       It will make <code class="break-all">{{ target.path }}</code>
