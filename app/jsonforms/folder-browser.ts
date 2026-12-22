@@ -46,12 +46,16 @@ export function nativeFolderDialog(): NativeFolderDialog | undefined {
 }
 
 /** The longest short name: a Helm release name holds 53 characters at most. */
-const longestShortName = 53;
+export const LONGEST_SHORT_NAME = 53;
 
-/** A name as a short name: lower case, a-z, 0-9 and single dashes (`My Home!` is `my-home`). */
+/**
+ * A name as a short name: lower case, a-z, 0-9 and single dashes (`My Home!` is `my-home`). It
+ * never starts or ends with a dash.
+ */
 export const slug = (text: string) =>
   text
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '')
-    .slice(0, longestShortName);
+    .replace(/^-/, '')
+    .slice(0, LONGEST_SHORT_NAME)
+    .replace(/-$/, '');

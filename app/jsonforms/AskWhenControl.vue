@@ -5,6 +5,8 @@ import { askReasonKey, checksKey, noWizardQuery, wizardQueryKey } from './ask-wh
 import { askWhenInput, askWhenInvalid, askWhenOf, askingOf } from './ask-when-option.ts';
 import type { AskWhen, Asking } from './ask-when-option.ts';
 import { useRootData } from './folder-browser.ts';
+import { keptRowsKey } from './key-value-rows.ts';
+import { errorMessage } from '../shell/error-message.ts';
 import { USkeleton } from '#components';
 import { computed, inject, onUnmounted, provide, reactive, ref, watch, watchEffect } from 'vue';
 
@@ -19,6 +21,7 @@ const { control, handleChange } = useJsonFormsControl(props);
 const ask = inject(wizardQueryKey, noWizardQuery);
 const checks = inject(checksKey, reactive(new Map<string, string>()));
 const root = useRootData();
+const kept = inject(keptRowsKey, new Map());
 const { askWhen, ...options } = { ...props.uischema.options };
 const rule = askWhenOf(askWhen);
 /** The field itself, in whichever control renders it without `askWhen`. */
@@ -39,13 +42,10 @@ async function check({ query }: AskWhen, now: Record<string, unknown> | undefine
     return;
   }
   asking.value = { state: 'checking' };
-  const answer = await ask(query, now).then(
-    (body) => askingOf(body, query),
-    (error: unknown): Asking => ({
-      state: 'asked',
-      reason: error instanceof Error ? error.message : String(error),
-    }),
-  );
+  const answer = await ask(query, now).then(askingOf, (error: unknown): Asking => ({
+    state: 'asked',
+    reason: errorMessage(error),
+  }));
   if (mine === latest) {
     asking.value = answer;
   }
@@ -66,7 +66,11 @@ if (rule) {
   onUnmounted(() => checks.delete(control.value.path));
 }
 watchEffect(() => {
-  if (asking.value.state === 'not-asked' && control.value.data !== undefined) {
+  if (asking.value.state !== 'not-asked') {
+    return;
+  }
+  kept.delete(control.value.path);
+  if (control.value.data !== undefined) {
     handleChange(control.value.path, undefined);
   }
 });

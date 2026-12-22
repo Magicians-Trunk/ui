@@ -6,6 +6,8 @@ import type {
   FolderPick,
   NativeFolderDialog,
 } from './folders.ts';
+import { errorMessage } from '../shell/error-message.ts';
+import { joinPath, namesBelow, parentOf } from './paths.ts';
 import { UButton, UModal, UIcon, UBadge } from '#components';
 import { computed, ref, watch } from 'vue';
 
@@ -38,15 +40,13 @@ const chosen = ref<string>();
 /** What is in the chosen folder, for `new`: whether the new name is taken. */
 const chosenListing = ref<FolderListing>();
 const problem = ref<string>();
+/** Why the system's folder dialog failed. The folder chosen before stays. */
+const dialogError = ref<string>();
 
 const open = ref(false);
 const listing = ref<FolderListing>();
 const loading = ref(false);
 const browseError = ref<string>();
-
-const join = (folder: string, name: string) => `${folder.replace(/\/$/, '')}/${name}`;
-const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 1));
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The new folder's path, and why the person can't use it, if they can't. */
 const target = computed(() => {
@@ -59,7 +59,7 @@ const target = computed(() => {
   if (!props.newName) {
     return { path: undefined };
   }
-  const path = join(chosen.value, props.newName);
+  const path = joinPath(chosen.value, props.newName);
   const taken = chosenListing.value?.folders.find((entry) => entry.name === props.newName);
   return taken && !taken.empty
     ? {
@@ -83,7 +83,7 @@ async function load(path?: string) {
   try {
     listing.value = await props.browse(path);
   } catch (error) {
-    browseError.value = reason(error);
+    browseError.value = errorMessage(error);
   } finally {
     loading.value = false;
   }
@@ -109,7 +109,11 @@ async function openBrowser() {
 
 /** The desktop app's dialog, then the same checks the browser's picker makes. */
 async function openNative(native: NativeFolderDialog) {
-  const path = await native.pickFolder();
+  dialogError.value = undefined;
+  const path = await native.pickFolder().catch((error: unknown) => {
+    dialogError.value = errorMessage(error);
+    return undefined;
+  });
   if (path === undefined) {
     return;
   }
@@ -126,7 +130,7 @@ async function openNative(native: NativeFolderDialog) {
     }
   } catch (error) {
     chosen.value = path;
-    problem.value = reason(error);
+    problem.value = errorMessage(error);
   }
 }
 
@@ -138,11 +142,10 @@ const trail = computed(() => {
   if (!shown) {
     return [];
   }
-  const below = shown.path.slice(shown.root.length).split('/').filter(Boolean);
   const steps = [{ name: shown.root, path: shown.root }];
   let path = shown.root;
-  for (const name of below) {
-    path = join(path, name);
+  for (const name of namesBelow(shown.root, shown.path)) {
+    path = joinPath(path, name);
     steps.push({ name, path });
   }
   return steps;
@@ -170,6 +173,7 @@ const icon = (entry: FolderEntry) => (entry.project ? 'i-lucide-folder-git-2' : 
       <code v-if="chosen" class="min-w-0 text-sm break-all">{{ chosen }}</code>
       <span v-else class="text-sm text-muted">No folder chosen yet</span>
     </div>
+    <p v-if="dialogError" class="text-sm text-error" role="alert">{{ dialogError }}</p>
     <p v-if="problem || target?.problem" class="text-sm text-error" role="alert">
       {{ problem ?? target?.problem }}
     </p>

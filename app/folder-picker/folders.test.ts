@@ -94,6 +94,19 @@ describe('MagiciansFolderPicker in a browser', () => {
     expect(document.body.textContent).toContain('No folders in here.');
   });
 
+  it.each([
+    ['C:\\Users', 'C:\\Users\\ann\\garden', 'ann', 'C:\\Users\\ann'],
+    ['C:\\', 'C:\\Users\\ann', 'Users', 'C:\\Users'],
+  ])('leads back up to %s, one folder at a time', async (root, start, name, step) => {
+    const listed = vi.fn<BrowseFolders>(async (path = start) => ({ root, path, folders: [] }));
+    await mount(MagiciansFolderPicker, { props: { browse: listed }, attachTo: document.body });
+    await click('Choose a folder');
+    await click(name);
+    expect(listed).toHaveBeenLastCalledWith(step);
+    await click(root);
+    expect(listed).toHaveBeenLastCalledWith(root);
+  });
+
   it('picks any folder, and says why a folder cannot be listed', async () => {
     const picker = await mount(MagiciansFolderPicker, {
       props: { browse },
@@ -174,6 +187,102 @@ describe('MagiciansFolderPicker in the desktop app', () => {
     pickFolder.mockResolvedValueOnce('/nope');
     await click('Choose another folder');
     expect(picker.text()).toContain('/nope is not inside /s');
+  });
+
+  it.each([
+    ['C:\\Users\\ann', 'C:\\Users\\ann\\garden'],
+    ['C:\\', 'C:\\garden'],
+    ['C:/', 'C:/garden'],
+    ['\\\\nas\\share', '\\\\nas\\share\\garden'],
+    ['/', '/garden'],
+  ])('finds in %s that %s is a PROJECT folder', async (around, path) => {
+    const entry = { name: 'garden', path, project: true, empty: false };
+    const listed = vi.fn<BrowseFolders>(async () => ({
+      root: around,
+      path: around,
+      folders: [entry],
+    }));
+    const picker = await mount(MagiciansFolderPicker, {
+      props: { browse: listed, pick: 'project', native: { pickFolder: async () => path } },
+      attachTo: document.body,
+    });
+    await click('Choose a PROJECT folder');
+    expect(listed).toHaveBeenLastCalledWith(around);
+    expect(lastValue(picker)).toBe(path);
+  });
+
+  it.each([
+    ['C:\\Users\\ann', 'C:\\Users\\ann\\home'],
+    ['C:\\', 'C:\\home'],
+    ['/', '/home'],
+  ])('names a new folder in %s as %s', async (path, made) => {
+    const listed: BrowseFolders = async () => ({ root: path, path, folders: [] });
+    const picker = await mount(MagiciansFolderPicker, {
+      props: {
+        browse: listed,
+        pick: 'new',
+        newName: 'home',
+        native: { pickFolder: async () => path },
+      },
+      attachTo: document.body,
+    });
+    await click('Choose where the new folder goes');
+    expect(lastValue(picker)).toBe(made);
+  });
+
+  it('looks for a shared folder of a server in no folder above it', async () => {
+    const path = '\\\\nas\\garden';
+    const listed = vi.fn<BrowseFolders>(async () => ({ root: path, path, folders: [] }));
+    await mount(MagiciansFolderPicker, {
+      props: { browse: listed, pick: 'project', native: { pickFolder: async () => path } },
+      attachTo: document.body,
+    });
+    await click('Choose a PROJECT folder');
+    expect(listed.mock.calls).toEqual([[path]]);
+  });
+
+  it('shows why the dialog failed beside what the new folder will be', async () => {
+    const pickFolder = vi.fn<() => Promise<string | undefined>>();
+    const picker = await mount(MagiciansFolderPicker, {
+      props: { browse, pick: 'new', newName: 'home', native: { pickFolder } },
+      attachTo: document.body,
+    });
+    pickFolder.mockResolvedValueOnce('/s/projects');
+    await click('Choose where the new folder goes');
+    pickFolder.mockRejectedValueOnce(new Error('The dialog did not open'));
+    await click('Choose another folder');
+    expect(picker.text()).toContain('The dialog did not open');
+    expect(picker.text()).toContain('It will make /s/projects/home');
+    await picker.setProps({ newName: 'full' });
+    await settle();
+    expect(picker.findAll('[role="alert"]').map((alert) => alert.text())).toEqual([
+      'The dialog did not open',
+      '/s/projects/full is already there, with things in it. Choose another place or name.',
+    ]);
+  });
+
+  it('says why the system dialog failed, and keeps the folder chosen before', async () => {
+    const pickFolder = vi.fn<() => Promise<string | undefined>>();
+    const picker = await mount(MagiciansFolderPicker, {
+      props: { browse, native: { pickFolder } },
+      attachTo: document.body,
+    });
+    pickFolder.mockRejectedValueOnce(new Error('The dialog did not open'));
+    await click('Choose a folder');
+    expect(picker.find('[role="alert"]').text()).toBe('The dialog did not open');
+    expect(picker.text()).toContain('No folder chosen yet');
+    pickFolder.mockResolvedValueOnce('/s/projects');
+    await click('Choose a folder');
+    expect(picker.find('[role="alert"]').exists()).toBe(false);
+    pickFolder.mockRejectedValueOnce(new Error('The dialog did not open'));
+    await click('Choose another folder');
+    expect(picker.find('[role="alert"]').text()).toBe('The dialog did not open');
+    expect(lastValue(picker)).toBe('/s/projects');
+    // The next try takes the error away, whether or not the person picks a folder.
+    pickFolder.mockResolvedValueOnce(undefined);
+    await click('Choose another folder');
+    expect(picker.find('[role="alert"]').exists()).toBe(false);
+    expect(lastValue(picker)).toBe('/s/projects');
   });
 });
 

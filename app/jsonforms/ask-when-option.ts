@@ -1,4 +1,4 @@
-import { inputFrom } from './from-query.ts';
+import { inputFrom, text } from './from-query.ts';
 
 /**
  * A field's `askWhen` option, without Vue: the wizard screens and the `trunk-<name>` CLI both read
@@ -19,11 +19,12 @@ export type Asking =
   | { state: 'not-asked' | 'checking'; reason?: undefined }
   | { state: 'asked'; reason: string };
 
-/** Why the form asks for a field anyway when its `askWhen` option lacks a part. */
+/**
+ * Why the form asks for a field anyway, when its `askWhen` option lacks a part or its query's answer
+ * gives no reason.
+ */
 export const askWhenInvalid =
   'The Trunk asks for this, because it could not tell whether it is needed.';
-
-const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
 
 /** The `askWhen` option as written, or nothing when it lacks a query, fields or checking words. */
 export function askWhenOf(option: unknown): AskWhen | undefined {
@@ -51,7 +52,7 @@ export function askWhenInput({ from }: AskWhen, values: Record<string, unknown>)
  * What the field's query answered, as whether the form asks for the field. An answer it cannot
  * read asks for it.
  */
-export function askingOf(answer: unknown, _query: string): Asking {
+export function askingOf(answer: unknown): Asking {
   const needed: unknown =
     typeof answer === 'object' && answer !== null ? Reflect.get(answer, 'needed') : undefined;
   if (needed === false) {
@@ -60,6 +61,6 @@ export function askingOf(answer: unknown, _query: string): Asking {
   const reason = needed === true ? text(Reflect.get(Object(answer), 'reason')) : undefined;
   return {
     state: 'asked',
-    reason: reason ?? 'The Trunk asks for this, because it could not tell whether it is needed.',
+    reason: reason ?? askWhenInvalid,
   };
 }

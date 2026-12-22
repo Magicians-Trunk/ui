@@ -19,6 +19,8 @@ const props = defineProps<{
   description?: string;
   required: boolean;
   errors: string;
+  /** The field holds a FieldGroup, which its label names, and no one input. */
+  group?: boolean;
 }>();
 const reason = inject(askReasonKey, undefined);
 const explanation = computed(() => reason?.value ?? props.description);
@@ -34,7 +36,7 @@ if (around !== undefined) {
 <template>
   <slot v-if="around !== undefined" />
   <div v-else-if="native" class="flex flex-col gap-1 text-sm">
-    <label :for="id" class="font-medium text-default">
+    <label :id="`${id}-label`" :for="group ? undefined : id" class="font-medium text-default">
       {{ label }}<span v-if="required" aria-hidden="true" class="text-error"> *</span>
     </label>
     <p v-if="explanation" :id="`${id}-description`" class="text-muted">{{ explanation }}</p>
