@@ -43,7 +43,7 @@ const tick = (index: number) => labels.value[index] ?? '';
       </VisXYContainer>
     </ClientOnly>
     <ul class="mt-2 flex flex-wrap gap-3 text-xs text-muted">
-      <li v-for="series in data.series" :key="series.name">{{ series.name }}</li>
+      <li v-for="(series, at) in data.series" :key="at">{{ series.name }}</li>
     </ul>
   </div>
 </template>

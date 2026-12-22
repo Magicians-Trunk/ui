@@ -152,6 +152,23 @@ describe('MagiciansWidgetChart', () => {
     expect(tick(9)).toBe('');
   });
 
+  it('keeps two series with one name apart, in the chart and under it', async () => {
+    const twins = ['Memory', 'Disk', 'Disk'].map((name, y) => ({
+      name,
+      points: [{ x: 'Mon', y }],
+    }));
+    const chart = await mountSuspended(MagiciansWidgetChart, {
+      props: { data: { type: 'line', series: twins } },
+    });
+    mounted.push(chart);
+    await nextTick();
+    await nextTick();
+    await chart.setProps({ data: { type: 'line', series: twins.toReversed() } });
+    expect(chart.findAll('li').map((each) => each.text())).toEqual(['Disk', 'Disk', 'Memory']);
+    const { data }: Record<string, unknown> = chart.findComponent(VisXYContainer).props();
+    expect(data).toEqual([{ index: 0, values: [2, 1, 0] }]);
+  });
+
   it.each(['index', '__proto__'])('places the points of a series named %s', async (name) => {
     const points = [
       { x: 'Mon', y: 40 },
