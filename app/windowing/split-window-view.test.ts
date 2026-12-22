@@ -95,6 +95,30 @@ describe('useSplitWindow', () => {
     page.unmount();
   });
 
+  it.each([
+    [true, false],
+    [true, true],
+    [false, false],
+    [false, true],
+  ])(
+    'shows the kept group in a narrow window, whether groups fold to fit (%s) or it was folded (%s)',
+    async (fold, folded) => {
+      wideNow = false;
+      const start = {
+        ...first(),
+        root: split('all', 'row', [
+          split('side', 'column', [group('top', ['t']), group('low', ['l'])]),
+          group('page', ['page'], folded),
+        ]),
+      };
+      const { placed, page } = await windowOf(fold, start);
+      resize(300, 600);
+      const kept = placed.groups.value.find(({ keep }) => keep);
+      expect(kept).toMatchObject({ folded: false, rect: { x: 72, y: 0, w: 228, h: 600 } });
+      page.unmount();
+    },
+  );
+
   it('moves an edge from where the drag started, folds and shows a group, and slides one over a narrow window', async () => {
     const { layout, placed, page } = await windowOf();
     resize(1280, 800);

@@ -134,6 +134,33 @@ describe('MagiciansPanelPlace', () => {
     place.unmount();
   });
 
+  it.each([
+    ['left', 'max-w', 'max-h'],
+    ['right', 'max-w', 'max-h'],
+    ['top', 'max-h', 'max-w'],
+    ['bottom', 'max-h', 'max-w'],
+  ])(
+    'leaves a strip of the window beside a drawer from the %s, by its %s, and limits no %s',
+    async (side, limited, free) => {
+      const place = await placeOf({ side, open: true });
+      await flushPromises();
+      const classes = classesOf(document.body.querySelector('[role=dialog]')!);
+      const limits = classes.filter((each) => each.startsWith(`${limited}-`));
+      expect(limits).toHaveLength(1);
+      expect(limits[0]).toContain('calc(100%-var(--windowing-row))');
+      expect(classes.filter((each) => each.includes(`${free}-`))).toEqual([]);
+      place.unmount();
+    },
+  );
+
+  it('limits its drawer by the edge that its menu gives, where it gives one', async () => {
+    const place = await placeOf({ side: 'left', menu: { side: 'top' }, open: true });
+    await flushPromises();
+    const drawer = document.body.querySelector('[role=dialog]')!;
+    expect(classesOf(drawer)).toContain('max-h-[calc(100%-var(--windowing-row))]');
+    place.unmount();
+  });
+
   it('slides over a narrow window as a drawer, leaving a strip of the window beside it', async () => {
     const place = await placeOf({ open: true, tooltipGroup: 'tree' });
     await flushPromises();

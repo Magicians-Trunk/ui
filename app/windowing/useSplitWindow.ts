@@ -34,7 +34,10 @@ export interface PlacedGroup {
   group: Group;
   /** Whether it is the kept group, which holds the document. */
   keep: boolean;
-  /** Whether it shows as its strip, which the person folded or which folded for want of room. */
+  /**
+   * Whether it shows as its strip, which the person folded or which folded for want of room. The
+   * kept group never does in a narrow window, which it fills.
+   */
   folded: boolean;
   /**
    * Where the window draws it, in pixels: where the layout puts it beside a wide window, and in a
@@ -155,11 +158,12 @@ function placedGroups(
     const inRow = find(now, group.id)?.parent?.dir !== 'column';
     const upright = beside ? (strip?.upright ?? inRow) : side === 'left' || side === 'right';
     const placed = strip ? stripPlace(now, strip, group.id) : drawnAt(now, drawn, group.id);
-    const rect = beside ? placed : group.id === kept ? narrow.keep : must(narrow.strips[group.id]);
+    const keep = group.id === kept;
+    const rect = beside ? placed : keep ? narrow.keep : must(narrow.strips[group.id]);
     return {
       group,
-      keep: group.id === kept,
-      folded: strip !== undefined,
+      keep,
+      folded: strip !== undefined && (beside || !keep),
       rect,
       side,
       upright,

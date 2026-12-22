@@ -182,6 +182,8 @@ A tab also moves with no drag, from its right-click menu and the Window menu:
 ### Narrow windows
 
 * In GrimSpec, a window less than 64rem wide gives the whole window to the active editor group. Every other group leaves a strip on the window's edge nearest it, and slides over as a drawer, one at a time.
+* The active editor group - it shows in a narrow window even where it was folded, or where the window has less room than its least size.
+* Drawers - a drawer from the left or the right keeps its own width. A drawer from the top or the bottom fills the width of the window. Each leaves the thickness of one strip of the window beside it, and a click there sends the drawer away.
 * Drags - a tab or a group drags only while the main window is at least 64rem wide, since the main window takes the drop. A tab in a window of its own drags at any width of that window.
 
 ### The window's own bar
