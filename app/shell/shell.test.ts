@@ -623,4 +623,11 @@ describe('serviceTab()', () => {
     expect(serviceTab('https://localhost/')).toBe('trunk-localhost');
     expect(serviceTab('openbao')).toBe('trunk-openbao');
   });
+
+  it('gives each IP address a tab of its own', () => {
+    expect(serviceTab('http://192.0.2.5')).toBe('trunk-192.0.2.5');
+    expect(serviceTab('http://192.0.2.6/files')).toBe('trunk-192.0.2.6');
+    expect(serviceTab('http://[2001:db8::5]')).toBe('trunk-[2001:db8::5]');
+    expect(serviceTab('http://[2001:db8::6]')).toBe('trunk-[2001:db8::6]');
+  });
 });
