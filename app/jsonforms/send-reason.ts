@@ -1,10 +1,10 @@
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
 import { problemKeyword } from './problems.ts';
-import { textLengthKeyword } from './text-length.ts';
+import { atLeast, textLengthKeyword, upTo } from './text-length.ts';
 
 const words: Partial<Record<string, (limit: number) => string>> = {
-  maxLength: (limit) => `Up to ${limit} characters`,
-  minLength: (limit) => `At least ${limit} characters`,
+  maxLength: upTo,
+  minLength: atLeast,
 };
 
 /** The keywords whose errors come with words of their own. */

@@ -6,6 +6,7 @@ import type {
   FolderPick,
   NativeFolderDialog,
 } from './folders.ts';
+import { errorMessage } from '../shell/error-message.ts';
 import { joinPath, namesBelow, parentOf } from './paths.ts';
 import { UButton, UModal, UIcon, UBadge } from '#components';
 import { computed, ref, watch } from 'vue';
@@ -47,8 +48,6 @@ const listing = ref<FolderListing>();
 const loading = ref(false);
 const browseError = ref<string>();
 
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** The new folder's path, and why the person can't use it, if they can't. */
 const target = computed(() => {
   if (chosen.value === undefined) {
@@ -84,7 +83,7 @@ async function load(path?: string) {
   try {
     listing.value = await props.browse(path);
   } catch (error) {
-    browseError.value = reason(error);
+    browseError.value = errorMessage(error);
   } finally {
     loading.value = false;
   }
@@ -112,7 +111,7 @@ async function openBrowser() {
 async function openNative(native: NativeFolderDialog) {
   dialogError.value = undefined;
   const path = await native.pickFolder().catch((error: unknown) => {
-    dialogError.value = reason(error);
+    dialogError.value = errorMessage(error);
     return undefined;
   });
   if (path === undefined) {
@@ -131,7 +130,7 @@ async function openNative(native: NativeFolderDialog) {
     }
   } catch (error) {
     chosen.value = path;
-    problem.value = reason(error);
+    problem.value = errorMessage(error);
   }
 }
 

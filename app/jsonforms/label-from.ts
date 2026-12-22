@@ -1,3 +1,5 @@
+import { text } from './from-query.ts';
+
 /**
  * A field's `labelFrom` option, without Vue. `query` names a read-only query that finds what the
  * field's value refers to. The field's value goes to the query as its `input` field, and the
@@ -8,8 +10,6 @@ export interface LabelFrom {
   input: string;
   label: string;
 }
-
-const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
 
 /** The `labelFrom` option as written, or nothing when it lacks a part. */
 export function labelFromOf(option: unknown): LabelFrom | undefined {

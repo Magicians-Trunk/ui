@@ -635,4 +635,15 @@ describe('sendReason()', () => {
   it('gives none when there are no errors', () => {
     expect(sendReason(undefined)).toBeUndefined();
   });
+
+  it.each([
+    ['minLength', 1, 'At least 1 character'],
+    ['minLength', 2, 'At least 2 characters'],
+    ['maxLength', 1, 'Up to 1 character'],
+    ['maxLength', 2, 'Up to 2 characters'],
+  ])('says a %s of %i in words', (keyword, limit, said) => {
+    expect(sendReason([{ instancePath: '', keyword, params: { limit }, schemaPath: '' }])).toBe(
+      said,
+    );
+  });
 });

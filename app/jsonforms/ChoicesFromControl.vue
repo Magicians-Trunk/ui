@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage } from '../shell/error-message.ts';
 import type { ControlElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import EnumSelect from './EnumSelect.vue';
@@ -46,7 +47,7 @@ async function offered(input: Record<string, unknown>): Promise<Offer> {
       ? { state: 'chosen', choices }
       : { state: 'typed', why: noChoices(control.value.label) };
   } catch (error: unknown) {
-    return { state: 'typed', why: error instanceof Error ? error.message : String(error) };
+    return { state: 'typed', why: errorMessage(error) };
   }
 }
 

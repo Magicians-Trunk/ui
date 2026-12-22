@@ -8,6 +8,7 @@
  * MagiciansDashboardShell the page's guard drops such a press. The early returns cover uses
  * outside it.
  */
+import { errorMessage } from '../shell/error-message.ts';
 import { UButton, UModal, USkeleton } from '#components';
 import { computed, ref } from 'vue';
 
@@ -56,7 +57,7 @@ function failure(error: unknown) {
   if (typeof message === 'string') {
     return message;
   }
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 async function start() {

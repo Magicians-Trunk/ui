@@ -5,6 +5,7 @@ import { askReasonKey, checksKey, noWizardQuery, wizardQueryKey } from './ask-wh
 import { askWhenInput, askWhenInvalid, askWhenOf, askingOf } from './ask-when-option.ts';
 import type { AskWhen, Asking } from './ask-when-option.ts';
 import { useRootData } from './folder-browser.ts';
+import { errorMessage } from '../shell/error-message.ts';
 import { USkeleton } from '#components';
 import { computed, inject, onUnmounted, provide, reactive, ref, watch, watchEffect } from 'vue';
 
@@ -39,13 +40,10 @@ async function check({ query }: AskWhen, now: Record<string, unknown> | undefine
     return;
   }
   asking.value = { state: 'checking' };
-  const answer = await ask(query, now).then(
-    (body) => askingOf(body, query),
-    (error: unknown): Asking => ({
-      state: 'asked',
-      reason: error instanceof Error ? error.message : String(error),
-    }),
-  );
+  const answer = await ask(query, now).then(askingOf, (error: unknown): Asking => ({
+    state: 'asked',
+    reason: errorMessage(error),
+  }));
   if (mine === latest) {
     asking.value = answer;
   }
