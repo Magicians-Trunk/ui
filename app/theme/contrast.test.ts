@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import colors from 'tailwindcss/colors';
 import { compileStyle } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
+import { DISABLED_LOOK } from './disabled-look.ts';
 import { useAppConfig } from '#imports';
 
 type Rgb = readonly [red: number, green: number, blue: number];
@@ -97,7 +98,7 @@ function contrast(one: Rgb, other: Rgb) {
 /** What WCAG AA asks of text. */
 const AA = 4.5;
 /** How strong the theme draws dimmed text: a disabled control's, and a link's under the pointer. */
-const DIMMED = 0.75;
+const DIMMED = Number(/opacity-(\d+)/u.exec(DISABLED_LOOK)![1]) / 100;
 /** How strong the tint is that an error button takes under the pointer. */
 const TINT = 0.1;
 
