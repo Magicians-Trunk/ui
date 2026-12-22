@@ -573,6 +573,20 @@ describe('MagiciansLevelBar', () => {
     expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
   });
 
+  it('works for the visit, and keeps no choice, when the browser blocks storage', async () => {
+    const blocked = vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError');
+    });
+    const bar = await mounted();
+    expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+    await bar.findAll('button[role="radio"]')[2]?.trigger('click');
+    expect(bar.findAll('button')[2]?.attributes('aria-checked')).toBe('true');
+    expect(shown()).toBe('professional');
+    blocked.mockRestore();
+    const again = await mounted();
+    expect(again.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+  });
+
   it('follows what the page declares, and reads it again when the page changes', async () => {
     const meta = declare('learning tinkering professional');
     const bar = await mounted();
@@ -608,5 +622,12 @@ describe('serviceTab()', () => {
     expect(serviceTab('https://openbao.example.test/ui/')).toBe('trunk-openbao');
     expect(serviceTab('https://localhost/')).toBe('trunk-localhost');
     expect(serviceTab('openbao')).toBe('trunk-openbao');
+  });
+
+  it('gives each IP address a tab of its own', () => {
+    expect(serviceTab('http://192.0.2.5')).toBe('trunk-192.0.2.5');
+    expect(serviceTab('http://192.0.2.6/files')).toBe('trunk-192.0.2.6');
+    expect(serviceTab('http://[2001:db8::5]')).toBe('trunk-[2001:db8::5]');
+    expect(serviceTab('http://[2001:db8::6]')).toBe('trunk-[2001:db8::6]');
   });
 });

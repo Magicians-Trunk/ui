@@ -59,6 +59,12 @@ function save() {
   name.value = '';
 }
 
+function remove(chosen: string) {
+  if (!isBuiltIn(chosen)) {
+    emit('delete', chosen);
+  }
+}
+
 function restore(chosen: string) {
   emit('restore', chosen);
   open.value = false;
@@ -105,7 +111,7 @@ function restore(chosen: string) {
               size="xs"
               :title="isBuiltIn(each) ? kept(each) : `Deletes the ${each} layout`"
               variant="ghost"
-              @click="emit('delete', each)"
+              @click="remove(each)"
             />
           </li>
         </ul>

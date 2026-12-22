@@ -7,16 +7,18 @@
  * belongs to the page. It says where it went, for a view that sizes itself to the tooltip.
  * Its box has the shared theme's tooltip frame, and its text wraps to the width of its room. A
  * tooltip that `holds` the pointer takes it on its text, and on the gap between it and what it
- * sits beside. So the pointer can cross onto it and rest there. One that draws in a window of its
+ * sits beside. So the pointer can cross onto it and rest there, and a turn of the wheel there goes
+ * to what is under it (`wheel-under.ts`). It says when what is there used the turn for itself. One that draws in a window of its
  * own, which the pointer never reaches, does not.
  * A `lead` shows before the text, and assistive technology does not get it. So a control that the
  * tooltip describes has its text alone as its description.
  */
-import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './frame.ts';
 import { placeTooltip, TOOLTIP_GAP } from './place.ts';
 import type { Side } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
+import { wheelUnder } from './wheel-under.ts';
 import { LAYERS } from '../theme/layers.ts';
 import type { Rect } from '../windowing/layout.ts';
 
@@ -34,7 +36,7 @@ const props = withDefaults(
   }>(),
   { textSize: '1rem', holds: false },
 );
-const emit = defineEmits<{ placed: [box: Rect] }>();
+const emit = defineEmits<{ placed: [box: Rect]; wheeled: [] }>();
 
 const drawn = useTemplateRef<HTMLElement>('drawn');
 const box = shallowRef<Rect>();
@@ -47,6 +49,19 @@ function place() {
 }
 onMounted(place);
 watch(() => [props.text, props.rect, props.room, props.by], place, { flush: 'post' });
+
+/** Gives a turn of the wheel on the tooltip to what is under it. */
+function turned(event: WheelEvent) {
+  if (wheelUnder(event, drawn.value!)) {
+    emit('wheeled');
+  }
+}
+onMounted(() => {
+  if (props.holds) {
+    window.addEventListener('wheel', turned, { capture: true, passive: false });
+  }
+});
+onBeforeUnmount(() => window.removeEventListener('wheel', turned, true));
 
 /** The side of what it sits beside that the tooltip went to. */
 const side = computed((): Side | undefined => {
