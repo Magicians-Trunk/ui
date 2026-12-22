@@ -108,6 +108,58 @@ describe('MagiciansJsonForms', () => {
     expect(lastData(form)).toEqual({});
   });
 
+  it('refuses a name that an earlier row has, and loses neither value', async () => {
+    const form = await mountForm(control('values'), { title: 'x', values: { A: '1' } });
+    const inputs = () => form.findAll('input');
+    const reason = () => form.emitted<[string | undefined]>('update:reason')?.at(-1)?.[0];
+    const errors = () => form.emitted<[unknown[]]>('update:errors')?.at(-1)?.[0];
+    const taken = 'Value 2 needs another name: value 1 has the name A';
+    await form.findAll('button').at(-1)?.trigger('click');
+    await inputs()[2]?.setValue('A');
+    await inputs()[3]?.setValue('2');
+    await nextTick();
+    expect(lastData(form)).toEqual({ title: 'x', values: { A: '1' } });
+    expect(form.text()).toContain(taken);
+    expect(inputs().map((input) => input.attributes('aria-invalid'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(errors()).toMatchObject([{ instancePath: '/values', message: taken }]);
+    expect(reason()).toBe(taken);
+    // A name of its own frees the form, and the row's value joins the data.
+    await inputs()[2]?.setValue('B');
+    await nextTick();
+    expect(lastData(form)).toEqual({ title: 'x', values: { A: '1', B: '2' } });
+    expect(form.text()).not.toContain('needs another name');
+    expect(errors()).toEqual([]);
+    expect(reason()).toBeUndefined();
+  });
+
+  it('takes the later value once the earlier row with its name goes', async () => {
+    const form = await mountForm(control('values'), { values: { A: '1' } });
+    await form.findAll('button').at(-1)?.trigger('click');
+    await form.findAll('input')[2]?.setValue('A');
+    await form.findAll('input')[3]?.setValue('2');
+    await form.find('button[aria-label="Remove value 1"]').trigger('click');
+    await nextTick();
+    expect(lastData(form)).toEqual({ values: { A: '2' } });
+    expect(form.text()).not.toContain('needs another name');
+  });
+
+  it('forgets a taken name once its field leaves the form', async () => {
+    const form = await mountForm(control('values'), { values: { A: '1' } });
+    await form.findAll('button').at(-1)?.trigger('click');
+    await form.findAll('input')[2]?.setValue('A');
+    await nextTick();
+    const reason = () => form.emitted<[string | undefined]>('update:reason')?.at(-1)?.[0];
+    expect(reason()).toContain('needs another name');
+    await form.setProps({ uischema: control('body') });
+    await nextTick();
+    expect(reason()).toBeUndefined();
+  });
+
   it('says what its buttons do, and why they cannot while the form is read-only', async () => {
     const props = { schema, uischema: control('values'), data: {} };
     const open = await mountSuspended(MagiciansJsonForms, { props });

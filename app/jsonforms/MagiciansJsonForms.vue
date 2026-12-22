@@ -13,11 +13,12 @@ import { folderBrowserKey, noFolderBrowser } from './folder-browser.ts';
 import type { FolderBrowser } from './folder-browser.ts';
 import { lastStepKey } from './last-step.ts';
 import { nativeControlsKey } from './native.ts';
+import { problemKeyword, problemsKey } from './problems.ts';
 import { magiciansRenderers } from './renderers.ts';
 import { sendReason } from './send-reason.ts';
 import { ajvWithTextLengths } from './text-length.ts';
 import { textCountsKey } from './text-counts.ts';
-import { computed, inject, provide, reactive, watch } from 'vue';
+import { computed, inject, provide, reactive, shallowRef, watch } from 'vue';
 
 /**
  * A JSON Forms form on Nuxt UI: a wizard's request schema with its `x-trunk-wizard` UI schema.
@@ -84,10 +85,29 @@ const emit = defineEmits<{ 'update:data': [data: unknown] }>();
 const errors = defineModel<JsonFormsChangeEvent['errors']>('errors', { default: () => [] });
 const reason = defineModel<string | undefined>('reason');
 
+/** What the controls found wrong that the schema cannot see. */
+const problems = reactive(new Map<string, string>());
+provide(problemsKey, problems);
+/** What JSON Forms' own check found at the last change. */
+const checked = shallowRef<JsonFormsChangeEvent['errors']>([]);
+/** Gives the form's errors and its reason: the schema's errors, then the controls' own. */
+function report() {
+  const own = [...problems].map(([path, message]) => ({
+    instancePath: `/${path.replaceAll('.', '/')}`,
+    keyword: problemKeyword,
+    message,
+    params: {},
+    schemaPath: '',
+  }));
+  errors.value = [checked.value, own].flat().filter((error) => error !== undefined);
+  reason.value = sendReason(errors.value);
+}
+watch(problems, report);
+
 function onChange(event: JsonFormsChangeEvent) {
   emit('update:data', event.data);
-  errors.value = event.errors;
-  reason.value = sendReason(event.errors);
+  checked.value = event.errors;
+  report();
 }
 </script>
 
