@@ -98,6 +98,16 @@ describe('the rows of a key and value field', () => {
     expect(form.data()).toEqual({ values: { A: '1', B: '2', C: '' } });
   });
 
+  it('stay with their error when the form takes a new layout that still has the field', async () => {
+    const form = await mountForm(control('values'));
+    await takeName(form);
+    const elements = [control('kind'), control('values')];
+    await form.form.setProps({ uischema: { type: 'VerticalLayout', elements } });
+    expect(form.form.find('input[id*="/kind"]').exists()).toBe(true);
+    expect(form.held()).toEqual(['A', '1', 'A', '2']);
+    expect(form.reason()).toBe(TAKEN);
+  });
+
   it('start again from the data when the page changed it on another step', async () => {
     const form = await mountForm(steps(control('values'), control('kind')));
     await takeName(form);
