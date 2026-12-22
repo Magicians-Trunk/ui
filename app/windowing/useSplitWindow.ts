@@ -69,9 +69,13 @@ function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
     commit: (next) => (layout.value = next),
   });
   return {
+    /** Starts a drag of the sash at `index` in the split `splitId`. */
     start,
+    /** Drags the sash `delta` pixels from where the drag started. */
     move,
+    /** Ends the drag. A cancelled one puts back the split's weights and folds. */
     end,
+    /** Moves a sash by `delta` pixels, as its keys do. */
     by,
     /** Folds the node `node` to its strip, or brings it back. */
     fold(node: string) {
