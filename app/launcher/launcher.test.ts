@@ -129,16 +129,19 @@ describe('MagiciansWidgetChart', () => {
     await nextTick();
     // Unovis's components are generic, so their props type as none: each is read as unknown.
     const container: Record<string, unknown> = chart.findComponent(VisXYContainer).props();
-    expect(container.data).toEqual([
-      { index: 0, a: 1 },
-      { index: 1, a: 2, b: 5 },
-    ]);
+    if (!Array.isArray(container.data)) {
+      throw new Error('the chart has no rows');
+    }
+    const rows = container.data;
     const { x, y }: Record<string, unknown> = chart.findComponent(VisLine).props();
     if (typeof x !== 'function' || !Array.isArray(y)) {
       throw new Error('the line has no accessors');
     }
-    expect(x({ index: 1 })).toBe(1);
-    expect(y.map((accessor) => accessor({ index: 1, a: 2, b: 5 }))).toEqual([2, 5]);
+    expect(rows.map((row) => x(row))).toEqual([0, 1]);
+    expect(rows.map((row) => y.map((accessor) => accessor(row)))).toEqual([
+      [1, undefined],
+      [2, 5],
+    ]);
     const { tickFormat: tick }: Record<string, unknown> = chart
       .findAllComponents(VisAxis)[0]!
       .props();
@@ -147,6 +150,28 @@ describe('MagiciansWidgetChart', () => {
     }
     expect(tick(1)).toBe('Tue');
     expect(tick(9)).toBe('');
+  });
+
+  it.each(['index', '__proto__'])('places the points of a series named %s', async (name) => {
+    const points = [
+      { x: 'Mon', y: 40 },
+      { x: 'Tue', y: 50 },
+    ];
+    const chart = await mountSuspended(MagiciansWidgetChart, {
+      props: { data: { type: 'line', series: [{ name, points }] } },
+    });
+    mounted.push(chart);
+    await nextTick();
+    await nextTick();
+    const { data }: Record<string, unknown> = chart.findComponent(VisXYContainer).props();
+    const { x, y }: Record<string, unknown> = chart.findComponent(VisLine).props();
+    if (!Array.isArray(data) || typeof x !== 'function' || !Array.isArray(y)) {
+      throw new Error('the line has no rows or accessors');
+    }
+    expect(data.map((row) => [x(row), y[0](row)])).toEqual([
+      [0, 40],
+      [1, 50],
+    ]);
   });
 });
 
