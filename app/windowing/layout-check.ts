@@ -3,7 +3,8 @@
  * and GrimSpec's kept panels read theirs with it, so neither trusts a shape the other would refuse.
  */
 import { z } from 'zod';
-import { allPanels } from './layout.ts';
+import { allPanels, GROUP_ID, idsOf, SPLIT_ID } from './layout.ts';
+import { WINDOW_ID, windowOf } from './layout-popped.ts';
 import type { Layout, LayoutNode } from './layout.ts';
 
 const common = { id: z.string(), collapsed: z.boolean() };
@@ -61,8 +62,33 @@ export function eachOnce(layout: Layout): boolean {
   return new Set(placed).size === placed.length;
 }
 
-/** A kept layout, when it has a layout's shape and holds each panel once. Otherwise nothing. */
+/** What starts each id that the layout's count makes in its tree. */
+const IN_TREE = [GROUP_ID, SPLIT_ID];
+
+/** Whether the layout's count would come to `id`, as `take` makes one from what `starts` it. */
+const comesTo = (layout: Layout, starts: string, id: string) => {
+  const number = id.startsWith(starts) ? id.slice(starts.length) : '';
+  return /^\d+$/.test(number) && Number(number) >= layout.nextId;
+};
+
+/**
+ * Whether each group and split has an id of its own, and the layout's count is past every id that it
+ * could make again, of a group, a split or a window.
+ */
+function idsApart(layout: Layout): boolean {
+  const ids = idsOf(layout.root);
+  return (
+    new Set(ids).size === ids.length &&
+    !ids.some((id) => IN_TREE.some((starts) => comesTo(layout, starts, id))) &&
+    !layout.popped.some((each) => comesTo(layout, WINDOW_ID, windowOf(each)))
+  );
+}
+
+/**
+ * A kept layout, when it has a layout's shape, holds each panel once, and has no id twice, now or
+ * with its next new part. Otherwise nothing.
+ */
 export function checkLayout(kept: unknown): Layout | undefined {
   const read = LayoutShape.safeParse(kept);
-  return read.success && eachOnce(read.data) ? read.data : undefined;
+  return read.success && eachOnce(read.data) && idsApart(read.data) ? read.data : undefined;
 }
