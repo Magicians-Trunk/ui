@@ -280,6 +280,13 @@ describe('dragEdge()', () => {
     expect(dragEdge(abc, 's', 0, 50, at)).toEqual(resizeEdge(abc, 's', 0, 50, at));
   });
 
+  it('moves nothing between two open groups short of their least, where none folds by itself', () => {
+    const state = row(['a', 'b', 'c', 'd']);
+    const fit = { room: { fold: false } };
+    expect(computeRects(state, box(500), fit).strips).toEqual([]);
+    expect(dragEdge(state, 's', 1, 20, box(500), fit)).toBe(state);
+  });
+
   it('opens a folded split down a column, and the last of a split drawn with all of it folded', () => {
     const inner = split('n', 'row', [group('b'), group('c')]);
     const state = foldedIn(layout(split('s', 'column', [group('a'), inner])), 'a', 'n');
