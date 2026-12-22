@@ -45,12 +45,16 @@ async function mounted(textSize?: string, groups?: MaybeRefOrGetter<TooltipGroup
 
 /** A turn of the wheel as browsers have it, which is a mouse event. The test page's is none. */
 class TurnedWheel extends MouseEvent {
+  static readonly DOM_DELTA_LINE = 1;
+  static readonly DOM_DELTA_PAGE = 2;
   readonly deltaX: number;
   readonly deltaY: number;
+  readonly deltaMode: number;
   constructor(type: string, by: WheelEventInit) {
     super(type, by);
     this.deltaX = by.deltaX ?? 0;
     this.deltaY = by.deltaY ?? 0;
+    this.deltaMode = by.deltaMode ?? 0;
   }
 }
 
@@ -358,6 +362,8 @@ describe('the tooltip, for every way in and out', () => {
       Reflect.deleteProperty(document.documentElement, 'scrollBy');
       document.documentElement.scrollTop = 0;
       document.documentElement.scrollLeft = 0;
+      document.documentElement.style.overflowX = '';
+      document.body.style.overflowX = '';
     });
 
     it('scrolls the list that it covers, and then what holds the list', async () => {
@@ -381,6 +387,89 @@ describe('the tooltip, for every way in and out', () => {
       row.addEventListener('wheel', heard);
       expect(wheel({ deltaY: 50, clientX: 7 })).toBe(false);
       expect(heard.mock.lastCall![0]).toMatchObject({ deltaY: 50, clientX: 7 });
+      expect(list.scrollTop).toBe(0);
+      // What it covers has moved by its own means, with no scroll for the page to hear.
+      await pass();
+      expect(tooltip()).toBeNull();
+    });
+
+    it.each([
+      ['html', 'hidden'],
+      ['html', 'clip'],
+      ['body', 'hidden'],
+      ['body', 'clip'],
+    ] as const)('leaves the page where it is while its %s is %s', async (locked, overflow) => {
+      const { wheel } = await covered();
+      const box = locked === 'html' ? document.documentElement : document.body;
+      box.style.overflowX = overflow;
+      wheel({ deltaX: 20 });
+      expect(document.documentElement.scrollLeft).toBe(0);
+    });
+
+    it.each(['contain', 'none'])(
+      'goes no further than a box whose overscroll is %s',
+      async (is) => {
+        const { list, outer, wheel } = await covered();
+        list.style.setProperty('overscroll-behavior-y', is);
+        wheel({ deltaY: 50 });
+        wheel({ deltaY: 30 });
+        expect([list.scrollTop, outer.scrollTop]).toEqual([50, 0]);
+      },
+    );
+
+    it('goes past a box that asks for the same and scrolls nothing', async () => {
+      const { row, outer, list, wheel } = await covered();
+      list.style.overflowY = 'visible';
+      list.style.setProperty('overscroll-behavior-y', 'contain');
+      row.style.overflowY = 'visible';
+      wheel({ deltaY: 30 });
+      expect(outer.scrollTop).toBe(30);
+    });
+
+    it('scrolls by lines and by pages where the wheel turns in them', async () => {
+      const { list, outer, wheel } = await covered();
+      list.style.lineHeight = '18px';
+      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
+      expect(list.scrollTop).toBe(36);
+      list.scrollTop = 0;
+      list.style.lineHeight = 'normal';
+      list.style.fontSize = '10px';
+      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
+      expect(list.scrollTop).toBe(24);
+      list.style.overflowY = 'visible';
+      Object.defineProperty(outer, 'clientHeight', { value: 200 });
+      Object.defineProperty(outer, 'clientWidth', { value: 90 });
+      wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+      expect(outer.scrollTop).toBe(200);
+      outer.style.overflowX = 'auto';
+      wheel({ deltaX: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+      expect(outer.scrollLeft).toBe(90);
+    });
+
+    it('lets what holds the page hear each turn once', async () => {
+      const { wheel } = await covered();
+      const heard = vi.fn<(event: Event) => void>();
+      const stops = [document.body, document, window].flatMap((at) =>
+        [true, false].map((capture) => {
+          at.addEventListener('wheel', heard, capture);
+          return () => at.removeEventListener('wheel', heard, capture);
+        }),
+      );
+      wheel({ deltaY: 10 });
+      expect(heard).toHaveBeenCalledTimes(stops.length);
+      for (const stop of stops) {
+        stop();
+      }
+    });
+
+    it('leaves a turn elsewhere on the page alone, and every turn once the tooltip is gone', async () => {
+      const { list, outer, wheel } = await covered();
+      const turn = { bubbles: true, cancelable: true, deltaY: 10 };
+      expect(outer.dispatchEvent(new WheelEvent('wheel', turn))).toBe(true);
+      expect(outer.scrollTop).toBe(0);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await pass();
+      expect(wheel(turn)).toBe(true);
       expect(list.scrollTop).toBe(0);
     });
 
@@ -409,6 +498,19 @@ describe('the tooltip, for every way in and out', () => {
     await pass();
     expect(tooltip()!.textContent).toBe('Closes it');
     holder.remove();
+    await pass();
+    expect(tooltip()).toBeNull();
+  });
+
+  it('goes once the label that says it leaves the page, though its control stays', async () => {
+    await mounted();
+    const holder = placed(
+      '<input id="one" type="radio" /><label for="one" title="Said">One</label>',
+    );
+    pointerOver(holder.querySelector('input'));
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()!.textContent).toBe('Said');
+    holder.querySelector('label')!.remove();
     await pass();
     expect(tooltip()).toBeNull();
   });
@@ -790,6 +892,11 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
         ['page', 'page'],
         ['page', 'page. Opens it'],
         ['Done?', 'Done? Asks first'],
+        ['page', 'page.'],
+        ['page', 'page\nOpens it'],
+        ['page', 'page.\nOpens it'],
+        ['Done?', 'Done?'],
+        ['page', 'page.html opens'],
       ]
         .map(
           ([name, says]) =>
@@ -808,6 +915,11 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
       'page',
       'page. Opens it',
       'Done? Asks first',
+      'page.',
+      'page\nOpens it',
+      'page.\nOpens it',
+      'Done?',
+      'page. page.html opens',
     ]);
   });
 

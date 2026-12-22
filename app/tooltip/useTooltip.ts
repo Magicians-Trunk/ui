@@ -137,16 +137,22 @@ function cutIn({ told, anchor }: Tooltip) {
 const ENDED = /[.?!…]$/u;
 
 /** A name as the sentence that starts a tooltip. */
-const sentenceOf = (name: string) => `${ENDED.test(name) ? name : `${name}.`} `;
+const sentenceOf = (name: string) => (ENDED.test(name) ? name : `${name}.`);
+
+/** Whether what a control says starts with a name, as a line or a sentence of its own. */
+const startsWith = (said: string, name: string) =>
+  [`${name}\n`, `${sentenceOf(name)}\n`, `${sentenceOf(name)} `].some((start) =>
+    `${said}\n`.startsWith(start),
+  );
 
 /**
- * What a control's tooltip shows before its `title`: the whole of each name cut off to fit. A
- * `title` that is the name, or starts with it as a sentence, shows it already.
+ * What a control's tooltip shows before its `title`: the whole of each name cut off to fit, unless
+ * the `title` starts with it.
  */
 const leadOf = (found: Tooltip, said: string) =>
   cutIn(found)
-    .filter((name) => said !== name && !said.startsWith(sentenceOf(name)))
-    .map(sentenceOf)
+    .filter((name) => !startsWith(said, name))
+    .map((name) => `${sentenceOf(name)} `)
     .join('');
 
 /** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */
@@ -200,7 +206,8 @@ function retitled(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
 
 /**
  * Holds a control's `title` for its tooltip, empty while it is under the pointer, and hears the page
- * change it, to show the new text and keep it held. Hears the control leave the page too. Gives back
+ * change it, to show the new text and keep it held. Hears the control, or what says its
+ * tooltip, leave the page too. Gives back
  * what stops hearing.
  */
 function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHeard) {
@@ -211,7 +218,7 @@ function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHear
   const titles = new MutationObserver(() => retitled(told, emptied, heard));
   titles.observe(told, { attributes: true, attributeFilter: ['title'] });
   const page = new MutationObserver(() => {
-    if (!anchor.isConnected) {
+    if (!told.isConnected || !anchor.isConnected) {
       heard.gone();
     }
   });
@@ -317,7 +324,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     left: (into) => emptied && !within(into, heldIn(target.value!), document.getElementById(id)),
     heldByKeys: () => !emptied,
   });
-  return { id, open, target, said, pointer };
+  return { id, open, target, said, pointer, close };
 }
 
 /** Hears the page while the tooltip is mounted, and closes the tooltip as it goes. */
