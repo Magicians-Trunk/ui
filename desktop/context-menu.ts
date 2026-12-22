@@ -183,9 +183,11 @@ export function offerNativeMenus(own?: OwnMenu): void {
         show(params);
         return;
       }
-      void contents.session
-        .listWordsInSpellCheckerDictionary()
-        .then((learned) => show(params, learned.includes(word) ? word : undefined));
+      void contents.session.listWordsInSpellCheckerDictionary().then(
+        (learned) => show(params, learned.includes(word) ? word : undefined),
+        // A dictionary that can't be read has no word to unlearn, and the menu shows without one.
+        () => show(params),
+      );
     });
   });
 }

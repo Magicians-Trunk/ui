@@ -13,6 +13,24 @@ import { useRoute } from '#imports';
 /** Where a dashboard keeps its level. Storage is per origin, so each SERVICE has its own. */
 const savedLevel = 'magicians-level';
 
+/** The level kept from the last visit, or none where the browser blocks storage. */
+function kept() {
+  try {
+    return localStorage.getItem(savedLevel) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Keeps a level for the next visit. Where the browser blocks storage, it holds for this one. */
+function keep(level: Level) {
+  try {
+    localStorage.setItem(savedLevel, level);
+  } catch {
+    // The level is set on the page, and nothing can keep it.
+  }
+}
+
 /** Whether the desktop app holds this page: its preload script gives its pages `window.trunk`. */
 export const inTheApp = () => Reflect.get(globalThis, 'trunk') !== undefined;
 
@@ -38,7 +56,7 @@ export function useScreenLevel() {
 
   function pick(picked: Level) {
     level.value = picked;
-    localStorage.setItem(savedLevel, picked);
+    keep(picked);
   }
 
   onMounted(() => {
@@ -46,7 +64,7 @@ export function useScreenLevel() {
       place.value = 'app';
       return;
     }
-    const saved = localStorage.getItem(savedLevel) ?? '';
+    const saved = kept();
     if (isLevel(saved)) {
       level.value = saved;
     }
@@ -65,7 +83,7 @@ export function useScreenLevel() {
     level,
     presentation,
     pageFollows,
-    /** Sets the dashboard's level, and keeps it for the next visit. */
+    /** Sets the dashboard's level, and keeps it for the next visit where the browser can. */
     pick,
   };
 }
