@@ -16,7 +16,10 @@ export const placed = (rect: Rect, origin: { x: number; y: number } = { x: 0, y:
   height: `${rect.h}px`,
 });
 
-/** Follows a press on a resize edge, and reports the whole distance from where it started. */
+/**
+ * Follows a press on a resize edge, and reports the whole distance from where it started. A release,
+ * a cancelled pointer and a lost capture each end it, once: `done` runs, and no later move counts.
+ */
 export function pressEdge(
   event: PointerEvent,
   read: (e: PointerEvent) => number,
@@ -28,16 +31,27 @@ export function pressEdge(
     return;
   }
   const edge = target;
+  const page = edge.ownerDocument;
   edge.setPointerCapture(event.pointerId);
   const from = read(event);
   const move = (m: PointerEvent) => moved(read(m) - from);
-  function up() {
+  function end() {
     edge.removeEventListener('pointermove', move);
-    edge.removeEventListener('pointerup', up);
+    edge.removeEventListener('pointerup', end);
+    edge.removeEventListener('pointercancel', end);
+    page.removeEventListener('lostpointercapture', lost, true);
     done();
   }
+  // An edge that leaves the page loses the capture at the document, not at itself.
+  function lost(e: PointerEvent) {
+    if (e.pointerId === event.pointerId && (e.target === edge || e.target === page)) {
+      end();
+    }
+  }
   edge.addEventListener('pointermove', move);
-  edge.addEventListener('pointerup', up);
+  edge.addEventListener('pointerup', end);
+  edge.addEventListener('pointercancel', end);
+  page.addEventListener('lostpointercapture', lost, true);
 }
 
 /** Further than any window is wide: Home and End take an edge as far as it goes. */

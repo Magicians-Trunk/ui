@@ -680,4 +680,47 @@ describe('the edge helpers', () => {
     pressEdge(new PointerEvent('pointerdown'), (e) => e.clientX, moved, done);
     expect(moved).toHaveBeenCalledOnce();
   });
+
+  /** A press on an edge of the page, and what it reports. */
+  function pressOn(pointerId: number) {
+    const edge = document.createElement('div');
+    edge.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+    document.body.append(edge);
+    const moved = vi.fn<(delta: number) => void>();
+    const done = vi.fn<() => void>();
+    const down = new PointerEvent('pointerdown', { clientX: 50, pointerId });
+    Object.defineProperty(down, 'currentTarget', { value: edge });
+    pressEdge(down, (e) => e.clientX, moved, done);
+    return { edge, moved, done };
+  }
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    'end a press on %s, once, and follow no later move',
+    (ending) => {
+      const { edge, moved, done } = pressOn(7);
+      edge.dispatchEvent(new PointerEvent(ending, { pointerId: 7, bubbles: true }));
+      expect(done).toHaveBeenCalledOnce();
+      edge.dispatchEvent(new PointerEvent('pointermove', { clientX: 90, pointerId: 7 }));
+      for (const after of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        edge.dispatchEvent(new PointerEvent(after, { pointerId: 7, bubbles: true }));
+      }
+      expect(moved).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledOnce();
+      edge.remove();
+    },
+  );
+
+  it('end a press whose edge leaves the page, and none for the capture of another', () => {
+    const { edge, done } = pressOn(7);
+    const other = document.createElement('div');
+    edge.after(other);
+    other.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 7, bubbles: true }));
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 8 }));
+    expect(done).not.toHaveBeenCalled();
+    edge.remove();
+    // The browser reports the capture of an element that has gone at the document.
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 7 }));
+    expect(done).toHaveBeenCalledOnce();
+    other.remove();
+  });
 });
