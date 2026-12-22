@@ -6,16 +6,10 @@ import { evenSizes } from './layout-commands.ts';
 import type { Group, Layout, Rect, Side } from './layout.ts';
 import type { Rects } from './layout-rects.ts';
 import { drawnAt, groupOf, narrowPlaces, sideOf } from './split-window.ts';
-import { remIn } from './press.ts';
+import { resizeSplit } from './resize-split.ts';
 import { BASE_REM, WIDE } from './sizes.ts';
-import {
-  foldedIn,
-  moveEdge,
-  showIn,
-  stripHolding,
-  stripPlace,
-  windowRects,
-} from './window-rects.ts';
+import { remIn } from '../theme/rem.ts';
+import { fitOf, foldedIn, showIn, stripHolding, stripPlace, windowRects } from './window-rects.ts';
 import type { WindowFit } from './window-rects.ts';
 
 /** The window's box under its title bar, `top` pixels high, which the panels share. */
@@ -34,7 +28,10 @@ export interface PlacedGroup {
   group: Group;
   /** Whether it is the kept group, which holds the document. */
   keep: boolean;
-  /** Whether it shows as its strip, which the person folded or which folded for want of room. */
+  /**
+   * Whether it shows as its strip, which the person folded or which folded for want of room. The
+   * kept group never does in a narrow window, which it fills.
+   */
   folded: boolean;
   /**
    * Where the window draws it, in pixels: where the layout puts it beside a wide window, and in a
@@ -61,23 +58,25 @@ export interface SplitWindowOptions {
 }
 
 /**
- * Moves the sash between two groups: a move goes from the layout of the sash's start. Enter on it
- * folds the node it names, or brings it back, and a double-click evens its split.
+ * Moves the sash between two groups, by a drag or by its keys (`resizeSplit`). Enter on it folds
+ * the node it names, or brings it back, and a double-click evens its split.
  */
 function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
-  /** The layout an edge started from, while the person moves it. */
-  let moving: { from: Layout; splitId: string; index: number } | undefined;
+  const { start, move, end, by } = resizeSplit({
+    layout: () => toRaw(layout.value),
+    box: () => fit().box,
+    fit: () => fitOf(fit()),
+    commit: (next) => (layout.value = next),
+  });
   return {
-    /** Starts a move of the sash at `index` in the split `splitId`. */
-    start: (splitId: string, index: number) =>
-      (moving = { from: toRaw(layout.value), splitId, index }),
-    /** Moves the sash `delta` pixels from where it started. */
-    move(delta: number) {
-      const { from, splitId, index } = moving!;
-      layout.value = moveEdge(from, splitId, index, delta, fit());
-    },
-    /** Ends the move. */
-    end: () => (moving = undefined),
+    /** Starts a drag of the sash at `index` in the split `splitId`. */
+    start,
+    /** Drags the sash `delta` pixels from where the drag started. */
+    move,
+    /** Ends the drag. A cancelled one puts back the split's weights and folds. */
+    end,
+    /** Moves a sash by `delta` pixels, as its keys do. */
+    by,
     /** Folds the node `node` to its strip, or brings it back. */
     fold(node: string) {
       const raw = toRaw(layout.value);
@@ -155,11 +154,12 @@ function placedGroups(
     const inRow = find(now, group.id)?.parent?.dir !== 'column';
     const upright = beside ? (strip?.upright ?? inRow) : side === 'left' || side === 'right';
     const placed = strip ? stripPlace(now, strip, group.id) : drawnAt(now, drawn, group.id);
-    const rect = beside ? placed : group.id === kept ? narrow.keep : must(narrow.strips[group.id]);
+    const keep = group.id === kept;
+    const rect = beside ? placed : keep ? narrow.keep : must(narrow.strips[group.id]);
     return {
       group,
-      keep: group.id === kept,
-      folded: strip !== undefined,
+      keep,
+      folded: strip !== undefined && (beside || !keep),
       rect,
       side,
       upright,

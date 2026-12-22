@@ -8,6 +8,8 @@ import type { Fit } from './layout-rects.ts';
 import { pixels } from './sizes.ts';
 import { resizeEdge } from './layout-drag.ts';
 import { checkLayout, eachOnce } from './layout-check.ts';
+import { WINDOW_ID } from './layout-ids.ts';
+import { group as tabGroup, split } from '../../test/split-app.ts';
 
 const box: Rect = { x: 0, y: 0, w: 1600, h: 800 };
 
@@ -128,5 +130,29 @@ describe('the kept layout check', () => {
     expect(checkLayout(twice)).toBeUndefined();
     expect(checkLayout({ ...state, nextId: 'two' })).toBeUndefined();
     expect(checkLayout(undefined)).toBeUndefined();
+  });
+
+  it('refuses a layout in which two parts have one id', () => {
+    const state = createLayout(['a']);
+    const twin = (id: string): Layout => ({
+      ...state,
+      nextId: 10,
+      root: split('s1', 'row', [tabGroup('g1', ['a']), tabGroup(id, ['b'])]),
+    });
+    expect(checkLayout(twin('g2'))).toEqual(twin('g2'));
+    expect(checkLayout(twin('g1'))).toBeUndefined();
+    expect(checkLayout(twin('s1'))).toBeUndefined();
+  });
+
+  it('refuses a layout whose next id would come to one in use', () => {
+    const tree = split('s2', 'row', [tabGroup('g1', ['a']), tabGroup('page', ['b'])]);
+    const at = (nextId: number): Layout => ({ ...createLayout(), nextId, root: tree });
+    expect(checkLayout(at(3))).toEqual(at(3));
+    expect(checkLayout(at(2))).toBeUndefined();
+    expect(checkLayout(at(1))).toBeUndefined();
+    // A window of its own can take an id from the same count.
+    const popped = [{ panel: 'c', from: 'g1', window: `${WINDOW_ID}5` }];
+    expect(checkLayout({ ...at(5), popped })).toBeUndefined();
+    expect(checkLayout({ ...at(6), popped })).toEqual({ ...at(6), popped });
   });
 });

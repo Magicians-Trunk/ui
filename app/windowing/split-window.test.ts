@@ -57,6 +57,7 @@ describe('sideOf()', () => {
 
 describe('narrowPlaces()', () => {
   it('gives the kept group what the strips on every edge leave', () => {
+    const { row } = pixels();
     const places = narrowPlaces(
       [
         { id: 'tree', side: 'left' },
@@ -66,19 +67,19 @@ describe('narrowPlaces()', () => {
         { id: 'under', side: 'bottom' },
       ],
       { x: 0, y: 0, w: 800, h: 600 },
-      pixels().row,
+      row,
     );
     expect(places).toEqual({
-      keep: { x: 72, y: 36, w: 692, h: 528 },
+      keep: { x: 2 * row, y: row, w: 800 - 3 * row, h: 600 - 2 * row },
       strips: {
-        tree: { x: 0, y: 0, w: 36, h: 600 },
-        outline: { x: 36, y: 0, w: 36, h: 600 },
-        tabs: { x: 764, y: 0, w: 36, h: 600 },
-        over: { x: 72, y: 0, w: 692, h: 36 },
-        under: { x: 72, y: 564, w: 692, h: 36 },
+        tree: { x: 0, y: 0, w: row, h: 600 },
+        outline: { x: row, y: 0, w: row, h: 600 },
+        tabs: { x: 800 - row, y: 0, w: row, h: 600 },
+        over: { x: 2 * row, y: 0, w: 800 - 3 * row, h: row },
+        under: { x: 2 * row, y: 600 - row, w: 800 - 3 * row, h: row },
       },
     });
-    expect(narrowPlaces([], { x: 0, y: 0, w: 30, h: 20 }, 36).keep).toEqual({
+    expect(narrowPlaces([], { x: 0, y: 0, w: 30, h: 20 }, row).keep).toEqual({
       x: 0,
       y: 0,
       w: 30,

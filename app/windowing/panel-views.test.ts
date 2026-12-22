@@ -4,6 +4,11 @@ import MagiciansPanelControls from './MagiciansPanelControls.vue';
 import MagiciansPanelDrop from './MagiciansPanelDrop.vue';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
+import { metrics, pixels } from './sizes.ts';
+
+/** How far from the pointer the words of a drop sit, as a style adds it. */
+const GAP = `${metrics.dropWords}rem`;
+const MARKER = pixels().markerWidth;
 
 describe('MagiciansPanelDrop', () => {
   it('draws where a carried panel lands, the mark among the tabs, and says what letting go does', async () => {
@@ -11,7 +16,7 @@ describe('MagiciansPanelDrop', () => {
       props: {
         picture: {
           rect: { x: 10, y: 20, w: 300, h: 400 },
-          marker: { x: 50, y: 24, w: 4, h: 26 },
+          marker: { x: 50, y: 24, w: MARKER, h: 26 },
           says: 'Joins Side panel as a tab',
           pointer: { x: 100, y: 200 },
           title: 'History',
@@ -20,10 +25,10 @@ describe('MagiciansPanelDrop', () => {
     });
     const [place, mark] = drop.findAll('[data-testid=panel-drop] > div');
     expect(place!.attributes('style')).toContain('width: 300px');
-    expect(mark!.attributes('style')).toContain('width: 4px');
+    expect(mark!.attributes('style')).toContain(`width: ${MARKER}px`);
     const says = drop.find('[role=status]');
     expect(says.text()).toBe('History: Joins Side panel as a tab');
-    expect(says.attributes('style')).toContain('left: 112px');
+    expect(says.attributes('style')).toContain(`left: calc(100px + ${GAP})`);
     expect(drop.find('[data-testid=panel-drop]').classes()).toContain('pointer-events-none');
     await drop.setProps({
       picture: {
@@ -59,7 +64,9 @@ describe('MagiciansPanelDrop', () => {
     const says = away.find('[role=status]');
     expect(says.text()).toBe('Compile: Moves into the window of History');
     const bar = globalThis.outerHeight - globalThis.innerHeight;
-    expect(says.attributes('style')).toContain(`left: ${200 + 12}px; top: ${300 - bar + 12}px`);
+    expect(says.attributes('style')).toContain(
+      `left: calc(200px + ${GAP}); top: calc(${300 - bar}px + ${GAP})`,
+    );
     const other = await mountSuspended(MagiciansPanelDrop, {
       props: { picture, window: 'styles' },
     });

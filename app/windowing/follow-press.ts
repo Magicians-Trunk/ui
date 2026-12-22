@@ -10,7 +10,7 @@
  * under the pointer, and the press selects no text. The mark stays until the pointer next moves, so
  * the control under a release shows no tooltip until the person moves on.
  */
-import { remIn } from './press.ts';
+import { remIn } from '../theme/rem.ts';
 import { metrics } from './sizes.ts';
 
 /** A point in the page, in the pointer's pixels, and where it is on the screen. */

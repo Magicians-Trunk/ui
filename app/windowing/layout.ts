@@ -1,3 +1,4 @@
+import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
 import { metrics } from './sizes.ts';
 
 /** A box on the screen, in pixels: its left, its top, its width and its height. */
@@ -113,8 +114,6 @@ export function must<T>(value: T | undefined, what = 'value'): T {
   return value;
 }
 
-/** A new id for the layout, with `prefix`, such as `g` for a group. It counts on in `state`. */
-export const take = (state: Layout, prefix: string) => `${prefix}${state.nextId++}`;
 const newGroup = (id: string, panels: string[]): Group => ({
   type: 'group',
   id,
@@ -266,7 +265,7 @@ export function unmaximize(state: Layout): void {
  */
 export function normalize(state: Layout): Layout {
   const root = normalizeNode(state.root);
-  state.root = root ?? newGroup(take(state, 'g'), []);
+  state.root = root ?? newGroup(take(state, GROUP_ID), []);
   if (state.maximized && !find(state, state.maximized.group)) {
     unmaximize(state);
   }
@@ -297,7 +296,7 @@ export function splitAround(state: Layout, found: Found, side: Side, fresh: Layo
   }
   const wrap: Split = {
     type: 'split',
-    id: take(state, 's'),
+    id: take(state, SPLIT_ID),
     dir,
     children: after ? [node, fresh] : [fresh, node],
     sizes: [1, 1],
@@ -325,13 +324,13 @@ function insert(state: Layout, panel: string, target: DropTarget): void {
     return;
   }
   if (target.kind === 'edge') {
-    const fresh = newGroup(take(state, 'g'), [panel]);
+    const fresh = newGroup(take(state, GROUP_ID), [panel]);
     splitAround(state, { node: state.root, parent: undefined, index: -1 }, target.side, fresh);
     return;
   }
   const found = must(find(state, target.groupId), `group ${target.groupId}`);
   if (target.kind === 'split') {
-    splitAround(state, found, target.side, newGroup(take(state, 'g'), [panel]));
+    splitAround(state, found, target.side, newGroup(take(state, GROUP_ID), [panel]));
     return;
   }
   if (found.node.type === 'split') {

@@ -20,6 +20,7 @@ import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
 import { computed, nextTick, useTemplateRef } from 'vue';
 import type { PanelTab, TabSide } from './panel-tabs.ts';
+import { metrics } from './sizes.ts';
 import { useNamesFit } from './useNamesFit.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
@@ -69,8 +70,12 @@ const emit = defineEmits<{
 }>();
 
 /** How many tabs share the strip, when the frame leaves it to the strip: each between the
- * layout's `minTab` and `maxTab`, 2.75rem and 11.25rem, as `tabsIn` shares it. */
-const shared = computed(() => ({ '--tabs': String(Math.max(1, props.tabs.length)) }));
+ * layout's `minTab` and `maxTab`, as `tabsIn` shares it. */
+const shared = computed(() => ({
+  '--tabs': String(Math.max(1, props.tabs.length)),
+  '--tab-least': `${metrics.minTab}rem`,
+  '--tab-most': `${metrics.maxTab}rem`,
+}));
 
 /** Whether a tab can show now: one that the list refuses stays in its place, and says why. */
 const showable = (panel: string) =>
@@ -218,7 +223,7 @@ function describedAs(tab: PanelTab) {
         :class="[
           tab.place
             ? 'absolute'
-            : 'relative w-[clamp(2.75rem,calc(100%/var(--tabs)),11.25rem)] shrink-0',
+            : 'relative w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))] shrink-0',
           tab.id === active
             ? 'bg-default text-highlighted'
             : 'bg-muted text-muted hover:text-default',

@@ -7,12 +7,15 @@ import MagiciansPanelTabs from '../windowing/MagiciansPanelTabs.vue';
 import MagiciansSelect from '../select/MagiciansSelect.vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
 import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagiciansUnavailable.ts';
-import { CURSOR_HEIGHT, TOOLTIP_GAP, tooltipAt } from './place.ts';
+import { CURSOR_HEIGHT, tooltipAt, tooltipGap } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
 import type { TooltipGroups } from './useTooltip.ts';
 import { pass } from '../../test/clock.ts';
 import { cutOff } from '../../test/cut-off.ts';
 import { mountInApp } from '../../test/in-app.ts';
+import { BASE_REM } from '../windowing/sizes.ts';
+
+const TOOLTIP_GAP = tooltipGap(BASE_REM);
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 

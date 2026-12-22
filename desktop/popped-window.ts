@@ -9,8 +9,6 @@
  */
 import type { Bounds } from '../app/windowing/layout.ts';
 
-export type { Bounds } from '../app/windowing/layout.ts';
-
 /** What a watch on a popped panel's window asks of it. */
 export interface PoppedWindow {
   /** Calls `listener` each time the window closes, moves or resizes. */
