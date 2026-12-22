@@ -31,6 +31,7 @@ export const metrics = {
   gutter: 0.375,
   /** Room at the end of a tab row for its buttons. */
   rowControls: 4.5,
+  /** The least and the most width of a tab, which share their row alike between the two. */
   minTab: 2.75,
   maxTab: 11.25,
   /** The least that the layout draws any group at, across and along. */
@@ -47,6 +48,12 @@ export const metrics = {
   step: 1,
   /** How far a press moves before it carries what it pressed, rather than click it. */
   carryAfter: 0.25,
+  /** The width of the marker between tabs, where a drop joins them. */
+  markerWidth: 0.25,
+  /** How far the marker stays in from the top and the bottom of its tab row. */
+  markerInset: 0.25,
+  /** How far right of the pointer, and below it, the words of a drop show. */
+  dropWords: 0.75,
 };
 
 /** The windowing's sizes, each in the unit that its use says: rem in `metrics`, pixels from `pixels`. */
@@ -73,5 +80,8 @@ export function pixels(rem: number = BASE_REM): Metrics {
     defaultDrawer: px(metrics.defaultDrawer),
     step: px(metrics.step),
     carryAfter: px(metrics.carryAfter),
+    markerWidth: px(metrics.markerWidth),
+    markerInset: px(metrics.markerInset),
+    dropWords: px(metrics.dropWords),
   };
 }

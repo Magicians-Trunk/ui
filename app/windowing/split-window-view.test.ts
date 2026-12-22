@@ -6,6 +6,7 @@ import { useSplitWindow } from './useSplitWindow.ts';
 import { find } from './layout.ts';
 import { groupOf } from './split-window.ts';
 import type { Layout } from './layout.ts';
+import { pixels } from './sizes.ts';
 import { first, group, split } from '../../test/split-app.ts';
 
 let wideNow = true;
@@ -34,6 +35,7 @@ function resize(width: number, height: number) {
   vi.stubGlobal('innerHeight', height);
   globalThis.dispatchEvent(new Event('resize'));
 }
+const { row } = pixels();
 const collapsedOf = (layout: Layout, id: string) => find(layout, id)!.node.collapsed;
 
 afterEach(() => {
@@ -84,13 +86,17 @@ describe('useSplitWindow', () => {
     resize(800, 600);
     expect(placed.wide.value).toBe(false);
     const byId = Object.fromEntries(placed.groups.value.map((each) => [each.group.id, each]));
-    expect(byId.page!.rect).toEqual({ x: 36, y: 0, w: 728, h: 564 });
-    expect(byId.left).toMatchObject({ side: 'left', upright: true, rect: { x: 0, w: 36, h: 600 } });
-    expect(byId.right).toMatchObject({ side: 'right', rect: { x: 764, w: 36 } });
+    expect(byId.page!.rect).toEqual({ x: row, y: 0, w: 800 - 2 * row, h: 600 - row });
+    expect(byId.left).toMatchObject({
+      side: 'left',
+      upright: true,
+      rect: { x: 0, w: row, h: 600 },
+    });
+    expect(byId.right).toMatchObject({ side: 'right', rect: { x: 800 - row, w: row } });
     expect(byId.under).toMatchObject({
       side: 'bottom',
       upright: false,
-      rect: { x: 36, y: 564, w: 728, h: 36 },
+      rect: { x: row, y: 600 - row, w: 800 - 2 * row, h: row },
     });
     page.unmount();
   });
@@ -114,7 +120,10 @@ describe('useSplitWindow', () => {
       const { placed, page } = await windowOf(fold, start);
       resize(300, 600);
       const kept = placed.groups.value.find(({ keep }) => keep);
-      expect(kept).toMatchObject({ folded: false, rect: { x: 72, y: 0, w: 228, h: 600 } });
+      expect(kept).toMatchObject({
+        folded: false,
+        rect: { x: 2 * row, y: 0, w: 300 - 2 * row, h: 600 },
+      });
       page.unmount();
     },
   );

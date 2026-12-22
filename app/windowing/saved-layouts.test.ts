@@ -4,6 +4,7 @@ import { createLayout } from './layout.ts';
 import {
   builtInNamed,
   DEFAULT_LAYOUT,
+  layoutName,
   layoutNamed,
   withLayout,
   withoutLayout,
@@ -33,6 +34,11 @@ describe('layouts saved under a name', () => {
       { name: 'WRITING', layout: two },
       { name: 'Reading', layout: one },
     ]);
-    expect(withoutLayout(replaced, 'writing')).toEqual([{ name: 'Reading', layout: one }]);
+    expect(withoutLayout(replaced, ' writing ')).toEqual([{ name: 'Reading', layout: one }]);
+  });
+
+  it('take one rule for a name: shown with no space round it, and one name in any case', () => {
+    expect(layoutName(' Writing ')).toEqual({ shown: 'Writing', key: 'writing' });
+    expect(layoutName('  ')).toEqual({ shown: '', key: '' });
   });
 });

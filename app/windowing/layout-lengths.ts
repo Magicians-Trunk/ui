@@ -19,7 +19,7 @@ export function openIn(node: Split): boolean[] {
 }
 
 /** A split's weight for a child: its size, or an even share where it has none worth reading. */
-function weightOf(node: Split, i: number): number {
+export function weightOf(node: Split, i: number): number {
   const size = node.sizes[i];
   return size !== undefined && Number.isFinite(size) && size > 0 ? size : 1;
 }

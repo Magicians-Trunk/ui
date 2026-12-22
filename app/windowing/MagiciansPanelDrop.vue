@@ -10,6 +10,7 @@
 import { computed, useTemplateRef } from 'vue';
 import type { DropPicture } from './drag.ts';
 import { placed } from './press.ts';
+import { metrics } from './sizes.ts';
 
 const props = defineProps<{
   picture: DropPicture;
@@ -33,6 +34,12 @@ const pointer = computed(() => {
   const bar = view.outerHeight - view.innerHeight;
   return { x: screenX - view.screenX, y: screenY - view.screenY - bar };
 });
+
+/** Where the words start: right of the pointer and below it, by the text size of this window. */
+const wordsAt = computed(() => {
+  const from = (at: number) => `calc(${at}px + ${metrics.dropWords}rem)`;
+  return { left: from(pointer.value.x), top: from(pointer.value.y) };
+});
 </script>
 
 <template>
@@ -53,7 +60,7 @@ const pointer = computed(() => {
       v-if="here"
       class="absolute rounded bg-inverted px-2 py-1 text-xs text-inverted shadow"
       role="status"
-      :style="{ left: `${pointer.x + 12}px`, top: `${pointer.y + 12}px` }"
+      :style="wordsAt"
     >
       {{ picture.title }}: {{ picture.says }}
     </p>

@@ -1,9 +1,10 @@
 import { activate, edges, find, must, unfoldAround } from './layout.ts';
 import { collapse } from './layout-fold.ts';
 import type { DropTarget, Edge, Layout, LayoutNode, Rect, Side } from './layout.ts';
-import { leastOf } from './layout-lengths.ts';
+import { leastOf, weightOf } from './layout-lengths.ts';
 import { computeRects, drawerRect, sizingOf } from './layout-rects.ts';
 import type { Fit, GroupRects, Rects } from './layout-rects.ts';
+import type { Metrics } from './sizes.ts';
 
 const inside = (r: Rect, x: number, y: number) =>
   x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -17,12 +18,7 @@ export interface DropHit {
   marker?: Rect;
 }
 
-/** The width of the marker between tabs. */
-const markerWidth = 4;
-/** How far the marker stays in from the top and the bottom of its strip. */
-const markerInset = 4;
-
-function tabHit(group: GroupRects, x: number): DropHit {
+function tabHit(group: GroupRects, x: number, { markerWidth, markerInset }: Metrics): DropHit {
   const index = group.tabs.filter((tab) => x >= tab.rect.x + tab.rect.w / 2).length;
   const before = group.tabs[index]?.rect.x;
   const last = group.tabs.at(-1)?.rect;
@@ -164,7 +160,7 @@ function hitAt(
   }
   const tabs = rects.groups.find((g) => inside(g.strip, x, y));
   if (tabs) {
-    return tabHit(tabs, x);
+    return tabHit(tabs, x, rects.sizes);
   }
   const zone =
     drawers || splits ? drawerZoneAt(rects.area, x, y, rects.sizes.drawerZone) : undefined;
@@ -222,13 +218,9 @@ export function resizeEdge(
     return state;
   }
   const moved = Math.max(leastA - sizeA, Math.min(sizeB - leastB, delta));
-  const weightOf = (i: number) => {
-    const size = node.sizes[i];
-    return size !== undefined && Number.isFinite(size) && size > 0 ? size : 1;
-  };
   const shown = open.reduce((sum, i) => sum + length(must(node.children[i])), 0);
-  const unit = open.reduce((sum, i) => sum + weightOf(i), 0) / shown;
-  node.sizes = node.children.map((_, i) => weightOf(i));
+  const unit = open.reduce((sum, i) => sum + weightOf(node, i), 0) / shown;
+  node.sizes = node.children.map((_, i) => weightOf(node, i));
   for (const i of open) {
     node.sizes[i] = length(must(node.children[i])) * unit;
   }

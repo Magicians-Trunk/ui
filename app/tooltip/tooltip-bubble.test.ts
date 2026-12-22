@@ -8,16 +8,21 @@ import {
   cursorAt,
   firstSide,
   placeTooltip,
-  TOOLTIP_GAP,
+  tooltipGap,
 } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
+import { BASE_REM } from '../windowing/sizes.ts';
+
+const TOOLTIP_GAP = tooltipGap(BASE_REM);
 
 const room = { w: 800, h: 600 };
 const size = { w: 100, h: 20 };
 
 describe('where a tooltip goes', () => {
   it('sits centred below its control', () => {
-    expect(placeTooltip({ x: 300, y: 100, w: 40, h: 30 }, size, room, 'control')).toStrictEqual({
+    expect(
+      placeTooltip({ x: 300, y: 100, w: 40, h: 30 }, size, room, 'control', TOOLTIP_GAP),
+    ).toStrictEqual({
       x: 270,
       y: 130 + TOOLTIP_GAP,
       ...size,
@@ -25,24 +30,28 @@ describe('where a tooltip goes', () => {
   });
 
   it('keeps inside the side edges', () => {
-    expect(placeTooltip({ x: 0, y: 100, w: 40, h: 30 }, size, room, 'control').x).toBe(0);
-    expect(placeTooltip({ x: 780, y: 100, w: 20, h: 30 }, size, room, 'control').x).toBe(700);
+    expect(placeTooltip({ x: 0, y: 100, w: 40, h: 30 }, size, room, 'control', TOOLTIP_GAP).x).toBe(
+      0,
+    );
+    expect(
+      placeTooltip({ x: 780, y: 100, w: 20, h: 30 }, size, room, 'control', TOOLTIP_GAP).x,
+    ).toBe(700);
   });
 
   it('goes above a control near the bottom edge', () => {
-    expect(placeTooltip({ x: 300, y: 560, w: 40, h: 30 }, size, room, 'control').y).toBe(
-      560 - TOOLTIP_GAP - 20,
-    );
+    expect(
+      placeTooltip({ x: 300, y: 560, w: 40, h: 30 }, size, room, 'control', TOOLTIP_GAP).y,
+    ).toBe(560 - TOOLTIP_GAP - 20);
   });
 
   it('goes beside a control with no room above or below, and never over it', () => {
     const tall = { x: 300, y: 10, w: 40, h: 580 };
-    expect(placeTooltip(tall, size, room, 'control')).toStrictEqual({
+    expect(placeTooltip(tall, size, room, 'control', TOOLTIP_GAP)).toStrictEqual({
       x: 340 + TOOLTIP_GAP,
       y: 290,
       ...size,
     });
-    expect(placeTooltip({ ...tall, x: 720 }, size, room, 'control').x).toBe(
+    expect(placeTooltip({ ...tall, x: 720 }, size, room, 'control', TOOLTIP_GAP).x).toBe(
       720 - TOOLTIP_GAP - 100,
     );
   });
@@ -55,7 +64,8 @@ const by = (control: HTMLElement): TooltipBy => besideWhat(control).by;
 const row = (x: number, y = 200) => ({ x, y, w: 200, h: 24 });
 
 /** Where a tooltip the pointer brought at `x`, `y` goes. */
-const at = (x: number, y: number) => placeTooltip(cursorAt({ x, y }), size, room, 'pointer');
+const at = (x: number, y: number) =>
+  placeTooltip(cursorAt({ x, y }), size, room, 'pointer', TOOLTIP_GAP);
 
 describe('where a tooltip the pointer brought goes', () => {
   it('sits below the cursor and right of its hot spot, clear of the arrow', () => {
@@ -122,7 +132,7 @@ describe("where a list item's tooltip goes", () => {
   });
 
   it('sits right of the list, level with the item, covering no item', () => {
-    expect(placeTooltip(row(100), size, room, 'list')).toStrictEqual({
+    expect(placeTooltip(row(100), size, room, 'list', TOOLTIP_GAP)).toStrictEqual({
       x: 300 + TOOLTIP_GAP,
       y: 202,
       ...size,
@@ -130,22 +140,26 @@ describe("where a list item's tooltip goes", () => {
   });
 
   it('sits left of a list at the right edge', () => {
-    expect(placeTooltip(row(600), size, room, 'list').x).toBe(600 - TOOLTIP_GAP - 100);
+    expect(placeTooltip(row(600), size, room, 'list', TOOLTIP_GAP).x).toBe(600 - TOOLTIP_GAP - 100);
   });
 
   it('goes below the row, or above it at the bottom, at a zoom too high for either side', () => {
     const zoomed = { w: 300, h: 300 };
-    expect(placeTooltip(row(50, 100), size, zoomed, 'list')).toStrictEqual({
+    expect(placeTooltip(row(50, 100), size, zoomed, 'list', TOOLTIP_GAP)).toStrictEqual({
       x: 100,
       y: 124 + TOOLTIP_GAP,
       ...size,
     });
-    expect(placeTooltip(row(50, 270), size, zoomed, 'list').y).toBe(270 - TOOLTIP_GAP - 20);
+    expect(placeTooltip(row(50, 270), size, zoomed, 'list', TOOLTIP_GAP).y).toBe(
+      270 - TOOLTIP_GAP - 20,
+    );
   });
 
   it('stays in the view when no side has room', () => {
     const wide = { w: 290, h: 280 };
-    expect(placeTooltip({ x: 0, y: 0, w: 300, h: 300 }, wide, { w: 300, h: 300 }, 'list')).toEqual({
+    expect(
+      placeTooltip({ x: 0, y: 0, w: 300, h: 300 }, wide, { w: 300, h: 300 }, 'list', TOOLTIP_GAP),
+    ).toEqual({
       x: 0,
       y: 10,
       ...wide,
@@ -229,7 +243,9 @@ describe('the tooltip bubble', () => {
       expect(text.classes()).toEqual(
         expect.arrayContaining(['pointer-events-auto', 'relative', 'before:absolute', bridge]),
       );
-      expect(text.element.style.getPropertyValue('--tooltip-gap')).toBe(`${TOOLTIP_GAP}px`);
+      expect(text.element.style.getPropertyValue('--tooltip-gap')).toBe(
+        `${TOOLTIP_GAP / BASE_REM}rem`,
+      );
     },
   );
 
@@ -239,10 +255,22 @@ describe('the tooltip bubble', () => {
     });
     await flushPromises();
     const text = () => bubble.get<HTMLElement>('[data-testid=tooltip]').element;
-    const page = window.innerWidth - 2 * TOOLTIP_GAP;
-    expect(text().style.maxWidth).toBe(`min(24em, ${page}px)`);
+    const page = `calc(${window.innerWidth}px - 2 * var(--tooltip-gap))`;
+    expect(text().style.maxWidth).toBe(`min(24em, ${page})`);
     await bubble.setProps({ room: { w: 200, h: 600 } });
-    expect(text().style.maxWidth).toBe(`min(24em, ${200 - 2 * TOOLTIP_GAP}px)`);
+    expect(text().style.maxWidth).toBe('min(24em, calc(200px - 2 * var(--tooltip-gap)))');
+  });
+
+  it("keeps its gap by the page's text size", async () => {
+    document.documentElement.style.fontSize = '24px';
+    const bubble = await mountSuspended(MagiciansTooltipBubble, {
+      props: { text: 'One', rect: { x: 300, y: 100, w: 40, h: 30 }, by: 'control', room },
+    });
+    await flushPromises();
+    document.documentElement.style.fontSize = '';
+    expect(bubble.emitted('placed')).toStrictEqual([
+      [{ x: 270, y: 130 + tooltipGap(24), ...size }],
+    ]);
   });
 
   it('places itself again for new text, in the page when given no room', async () => {

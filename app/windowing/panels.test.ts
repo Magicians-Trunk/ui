@@ -7,6 +7,7 @@ import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { keyedEdge, placed, pressEdge } from './press.ts';
+import { metrics } from './sizes.ts';
 import type { PanelTab } from './panel-tabs.ts';
 
 // Each strip listens on the page, so nothing a test mounts outlives it, even when it fails.
@@ -31,6 +32,20 @@ function key(wrapper: Awaited<ReturnType<typeof mountTabs>>, name: string, press
   tabOf(wrapper, name).element.dispatchEvent(event);
   return event;
 }
+
+describe("MagiciansPanelTabs' widths", () => {
+  it('come from the windowing sizes, for tabs that the frame gives no place', async () => {
+    const wrapper = await mountTabs();
+    const tab = wrapper.get<HTMLElement>('[data-panel-tab]');
+    const set = (name: string) => tab.element.style.getPropertyValue(name);
+    expect(set('--tab-least')).toBe(`${metrics.minTab}rem`);
+    expect(set('--tab-most')).toBe(`${metrics.maxTab}rem`);
+    expect(tab.classes()).toContain(
+      'w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))]',
+    );
+    wrapper.unmount();
+  });
+});
 
 const rightClick = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 

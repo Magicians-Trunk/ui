@@ -7,7 +7,7 @@
  * name already saved replaces that layout, and the button says so. Restore closes the dialog, so
  * the panels show. The app keeps the layouts, and does what the person asks.
  */
-import { builtInNamed, layoutNamed } from './saved-layouts.ts';
+import { builtInNamed, layoutName, layoutNamed } from './saved-layouts.ts';
 import type { SavedLayout } from './saved-layouts.ts';
 import { UModal, UButton, UFormField, UInput } from '#components';
 import { computed, ref, watch } from 'vue';
@@ -41,7 +41,7 @@ const isBuiltIn = (each: string) => props.builtIn.includes(each);
 const kept = (each: string) => `${each} comes with ${props.app}, so you can't delete it.`;
 /** Why the person can't save under the name they typed, if they can't. */
 const unsaved = computed(() => {
-  if (name.value.trim() === '') {
+  if (layoutName(name.value).key === '') {
     return 'Type a name for the layout first.';
   }
   const builtIn = builtInNamed(props.builtIn, name.value);

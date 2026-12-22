@@ -14,10 +14,11 @@
  */
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './frame.ts';
-import { placeTooltip, TOOLTIP_GAP } from './place.ts';
+import { placeTooltip, TOOLTIP_GAP_REM, tooltipGap } from './place.ts';
 import type { Side } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
 import { LAYERS } from '../theme/layers.ts';
+import { remIn } from '../windowing/press.ts';
 import type { Rect } from '../windowing/layout.ts';
 
 /** `textSize` is the size of the text the tooltip sits beside, as a CSS length. */
@@ -41,8 +42,10 @@ const box = shallowRef<Rect>();
 
 /** Measures the tooltip as its text sets it, then puts it where it sits, before it paints. */
 function place() {
-  const { width, height } = drawn.value!.getBoundingClientRect();
-  box.value = placeTooltip(props.rect, { w: width, h: height }, roomOf(), props.by);
+  const tooltip = drawn.value!;
+  const { width, height } = tooltip.getBoundingClientRect();
+  const gap = tooltipGap(remIn(tooltip.ownerDocument));
+  box.value = placeTooltip(props.rect, { w: width, h: height }, roomOf(), props.by, gap);
   emit('placed', box.value);
 }
 onMounted(place);
@@ -93,8 +96,8 @@ const roomOf = () => props.room ?? { w: window.innerWidth, h: window.innerHeight
  */
 const look = computed(() => ({
   fontSize: `calc(${props.textSize} * 0.8125)`,
-  maxWidth: `min(24em, ${roomOf().w - 2 * TOOLTIP_GAP}px)`,
-  '--tooltip-gap': `${TOOLTIP_GAP}px`,
+  maxWidth: `min(24em, calc(${roomOf().w}px - 2 * var(--tooltip-gap)))`,
+  '--tooltip-gap': `${TOOLTIP_GAP_REM}rem`,
 }));
 const where = computed(() => ({
   zIndex: LAYERS.tooltip,
