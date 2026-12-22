@@ -1,7 +1,8 @@
-import { activate, edges, find, must, unfoldAround } from './layout.ts';
+import { activate, edges, find, locate, must, unfoldAround } from './layout.ts';
 import { collapse } from './layout-fold.ts';
-import type { DropTarget, Edge, Layout, Rect, Side, Split } from './layout.ts';
+import type { DropTarget, Edge, Layout, Rect, Side } from './layout.ts';
 import { leastOf, openingAt, weightOf } from './layout-lengths.ts';
+import type { DrawnSplit } from './layout-lengths.ts';
 import { computeRects, drawerRect, sizingOf } from './layout-rects.ts';
 import type { Fit, GroupRects, Rects } from './layout-rects.ts';
 import type { Metrics } from './sizes.ts';
@@ -175,46 +176,36 @@ function hitAt(
   return alone ? undefined : bodyHit(group, x, y, rects.sizes.sideZone);
 }
 
-/** A split with one of its edges in the person's hand: a copy to change, and how it is drawn now. */
-interface HeldSplit {
-  next: Layout;
-  node: Split;
-  /** The length of a child along the split, in pixels, or nothing for one drawn as its strip. */
-  lengthOf: (i: number) => number | undefined;
-  /** The split's own length, in pixels. */
-  total: number;
-  /** The ids of the parts folded for want of room, not by the person. */
-  squeezed: Set<string>;
-}
-
-function hold(state: Layout, splitId: string, box: Rect, fit: Fit): HeldSplit | undefined {
+/** A copy of a layout to change, and how it draws the split `splitId` now, if it does. */
+function hold(state: Layout, splitId: string, box: Rect, fit: Fit) {
   const next = structuredClone(state);
   const node = find(next, splitId)?.node;
   const { nodes, strips } = computeRects(next, box, fit);
-  const drawn = nodes[splitId];
-  if (node?.type !== 'split' || !drawn) {
+  const rect = nodes[splitId];
+  if (node?.type !== 'split' || !rect) {
     return undefined;
   }
   const folded = new Set(strips.map(({ id }) => id));
-  const along = (rect: Rect) => (node.dir === 'row' ? rect.w : rect.h);
-  return {
-    next,
+  const along = (each: Rect) => (node.dir === 'row' ? each.w : each.h);
+  const drawn: DrawnSplit = {
     node,
     lengthOf: (i) => {
       const { id } = must(node.children[i]);
-      const rect = nodes[id];
-      return rect && !folded.has(id) ? along(rect) : undefined;
+      const child = nodes[id];
+      return child && !folded.has(id) ? along(child) : undefined;
     },
-    total: along(drawn),
-    squeezed: new Set(strips.filter((each) => each.squeezed).map(({ id }) => id)),
+    total: along(rect),
+    room: fit.room ?? {},
+    sizing: sizingOf(fit),
   };
+  return { next, drawn };
 }
 
 /**
  * Gives a split the weights of what it shows, with `changed` lengths, in pixels, in place of some.
  * A child that shows no length keeps its weight, to open at it again.
  */
-function weigh({ node, lengthOf }: HeldSplit, changed: ReadonlyMap<number, number>): void {
+function weigh({ node, lengthOf }: DrawnSplit, changed: ReadonlyMap<number, number>): void {
   const now = node.children.map((_, i) => lengthOf(i));
   const weights = node.children.map((_, i) => weightOf(node, i));
   const sum = (of: (i: number) => number) =>
@@ -226,50 +217,30 @@ function weigh({ node, lengthOf }: HeldSplit, changed: ReadonlyMap<number, numbe
   });
 }
 
-/** Moves an edge of the split `splitId` by `delta` pixels, in a window's box. */
-type MoveEdge = (
-  state: Layout,
-  splitId: string,
-  index: number,
-  delta: number,
-  box: Rect,
-  fit?: Fit,
-) => Layout;
-/** Moves an edge as `how` says, or leaves the layout as it is where nothing moves. */
-const edgeMover =
-  (
-    how: (held: HeldSplit, index: number, delta: number, fit: Fit, box: Rect) => Layout | undefined,
-  ): MoveEdge =>
-  (state, splitId, index, delta, box, fit = {}) => {
-    const held = hold(state, splitId, box, fit);
-    return (held && how(held, index, delta, fit, box)) ?? state;
-  };
-
-/** What `resizeEdge` makes of a held split, or nothing where the edge does not move. */
-function resizeHeld(held: HeldSplit, index: number, delta: number, fit: Fit): Layout | undefined {
-  const { next, node, lengthOf } = held;
+/** Moves an edge of a drawn split between its open children, and says whether it moved. */
+function resizeDrawn(drawn: DrawnSplit, index: number, delta: number): boolean {
+  const { node, lengthOf, sizing } = drawn;
   const open = node.children.flatMap((_, i) => (lengthOf(i) === undefined ? [] : [i]));
   const before = open.findLast((i) => i <= index);
   const after = open.find((i) => i > index);
   if (before === undefined || after === undefined) {
-    return undefined;
+    return false;
   }
   const [sizeA, sizeB] = [must(lengthOf(before)), must(lengthOf(after))];
-  const sizing = sizingOf(fit);
   const least = (i: number) => leastOf(must(node.children[i]), node.dir, sizing);
   const [leastA, leastB] = [least(before), least(after)];
   if (sizeA + sizeB < leastA + leastB) {
-    return undefined;
+    return false;
   }
   const moved = Math.max(leastA - sizeA, Math.min(sizeB - leastB, delta));
   weigh(
-    held,
+    drawn,
     new Map([
       [before, sizeA + moved],
       [after, sizeB - moved],
     ]),
   );
-  return next;
+  return true;
 }
 
 /**
@@ -280,42 +251,90 @@ function resizeHeld(held: HeldSplit, index: number, delta: number, fit: Fit): La
  * weights become what it shows. A child that folded for want of room keeps its weight, to open at
  * it again.
  */
-export const resizeEdge = edgeMover(resizeHeld);
-
-/** What `dragEdge` makes of a held split, or nothing where nothing moves. */
-function dragHeld(held: HeldSplit, index: number, delta: number, fit: Fit, box: Rect) {
-  const { next, node, lengthOf, squeezed } = held;
-  const beside = [index, index + 1].filter((i) => i in node.children);
-  if (beside.every((i) => lengthOf(i) !== undefined)) {
-    return resizeHeld(held, index, delta, fit);
-  }
-  const opening = openingAt({ ...held, room: fit.room ?? {}, sizing: sizingOf(fit) }, index, delta);
-  if (!opening) {
-    return undefined;
-  }
-  const { opens, gives, length, left } = opening;
-  weigh(held, new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]));
-  const { id } = must(node.children[opens]);
-  unfoldAround(next, id);
-  must(node.children[gives]).collapsed = left === undefined;
-  // The others that folded for want of room would take this one's: they fold for good, until it shows.
-  const others = node.children.filter((child) => squeezed.has(child.id) && child.id !== id);
-  for (const other of others) {
-    if (!computeRects(next, box, fit).strips.some((strip) => strip.id === id)) {
-      break;
-    }
-    other.collapsed = true;
-  }
-  return next;
+export function resizeEdge(
+  state: Layout,
+  splitId: string,
+  index: number,
+  delta: number,
+  box: Rect,
+  fit: Fit = {},
+): Layout {
+  const held = hold(state, splitId, box, fit);
+  return held && resizeDrawn(held.drawn, index, delta) ? held.next : state;
 }
 
 /**
  * Drags the edge between a split's children `index` and `index + 1`. Between two open ones, it
- * resizes them (`resizeEdge`). Beside a folded one, a drag away from it opens it, once the drag gives
- * it its least, and it then follows the pointer (`openingAt`). Until then, nothing moves. `delta` is
- * against the state from the drag's start, so a drag back folds it again.
+ * resizes them as `resizeEdge` does. Beside a folded one, a drag away from it opens it, once the drag
+ * gives it its least, and it then follows the pointer (`openingAt`). Until then, nothing moves.
+ * `delta` is against the state from the drag's start, so a drag back folds it again.
  */
-export const dragEdge = edgeMover(dragHeld);
+export function dragEdge(
+  state: Layout,
+  splitId: string,
+  index: number,
+  delta: number,
+  box: Rect,
+  fit: Fit = {},
+): Layout {
+  const held = hold(state, splitId, box, fit);
+  if (!held) {
+    return state;
+  }
+  const { next, drawn } = held;
+  const { node, lengthOf } = drawn;
+  const beside = [index, index + 1].filter((i) => i in node.children);
+  if (beside.every((i) => lengthOf(i) !== undefined)) {
+    return resizeDrawn(drawn, index, delta) ? next : state;
+  }
+  const opening = openingAt(drawn, index, delta);
+  if (!opening) {
+    return state;
+  }
+  const { opens, gives, length, left } = opening;
+  weigh(drawn, new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]));
+  const { id } = must(node.children[opens]);
+  unfoldAround(next, id);
+  must(node.children[gives]).collapsed = left === undefined;
+  // The others that folded for want of room would take this one's: they fold for good, until it shows.
+  return roomFor(next, id, box, fit);
+}
+
+/** The weight and the fold of each child of a split. */
+export interface SplitShares {
+  splitId: string;
+  children: { id: string; size: number; collapsed: boolean }[];
+}
+
+/** The weight and the fold of each child of the split `splitId`: of none, where it is no split. */
+export function sharesOf(state: Layout, splitId: string): SplitShares {
+  const node = find(state, splitId)?.node;
+  const children =
+    node?.type === 'split'
+      ? node.children.map(({ id, collapsed }, i) => ({ id, size: weightOf(node, i), collapsed }))
+      : [];
+  return { splitId, children };
+}
+
+/**
+ * Puts back the weight and the fold of each child of a split, and changes nothing else. A child that
+ * has closed since stays closed. One that has left the split, as the split goes with its last
+ * other child, gets back its fold alone. The whole window never folds.
+ */
+export function putSharesBack(state: Layout, { splitId, children }: SplitShares): Layout {
+  const next = structuredClone(state);
+  for (const { id, size, collapsed } of children) {
+    const found = find(next, id);
+    if (!found?.parent) {
+      continue;
+    }
+    found.node.collapsed = collapsed;
+    if (found.parent.id === splitId) {
+      found.parent.sizes[found.index] = size;
+    }
+  }
+  return next;
+}
 
 /**
  * Shows a panel as the person asks for it (`activate`). Where the window has too little room to
@@ -324,8 +343,11 @@ export const dragEdge = edgeMover(dragHeld);
  * strips, from the end, until it shows. The group that the room keeps never folds for it, nor
  * does a split beside it.
  */
-export const showRoom = (state: Layout, panel: string, box: Rect, fit: Fit = {}): Layout =>
-  roomFor(activate(state, panel), panel, box, fit);
+export function showRoom(state: Layout, panel: string, box: Rect, fit: Fit = {}): Layout {
+  const next = activate(state, panel);
+  const at = must(locate(next, panel));
+  return at.kind === 'group' ? roomFor(next, at.holder.id, box, fit) : next;
+}
 
 /**
  * Shows a group, with each split round it, as a command to show a part of the window does. It
@@ -335,26 +357,23 @@ export function showGroupRoom(state: Layout, groupId: string, box: Rect, fit: Fi
   const next = structuredClone(state);
   unfoldAround(next, groupId);
   const shown = must(find(next, groupId)).node;
-  return shown.type === 'group' && shown.active !== null
-    ? roomFor(next, shown.active, box, fit)
-    : next;
+  return shown.type === 'group' && shown.active !== null ? roomFor(next, groupId, box, fit) : next;
 }
 
-/** Folds what shares a split with the group that holds `panel`, as `showRoom` says, until it shows. */
-function roomFor(state: Layout, panel: string, box: Rect, fit: Fit): Layout {
+/** Folds what shares a split with the node `id`, as `showRoom` says, until it shows. */
+function roomFor(state: Layout, id: string, box: Rect, fit: Fit): Layout {
   let next = state;
   for (;;) {
     const rects = computeRects(next, box, fit);
-    // Shown, its group and every split round it are open: only room can fold it now.
-    const strip = rects.strips.find(({ panels }) => panels.includes(panel));
-    if (!strip) {
+    // Shown, it and every split round it are open: only room can fold it now.
+    if (!rects.strips.some((strip) => strip.id === id)) {
       return next;
     }
-    const parent = must(find(next, strip.id)?.parent);
-    const open = new Set(rects.groups.map(({ id }) => id));
-    const folded = new Set(rects.strips.filter((each) => each.squeezed).map(({ id }) => id));
+    const parent = must(find(next, id)?.parent);
+    const open = new Set(rects.groups.map((each) => each.id));
+    const folded = new Set(rects.strips.filter((each) => each.squeezed).map((each) => each.id));
     const beside = parent.children.filter(
-      (child) => child.type === 'group' && child.id !== strip.id && child.id !== fit.room?.keep,
+      (child) => child.type === 'group' && child.id !== id && child.id !== fit.room?.keep,
     );
     const giving =
       beside.find((child) => folded.has(child.id)) ??

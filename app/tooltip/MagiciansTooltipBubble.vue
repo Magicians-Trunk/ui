@@ -18,7 +18,7 @@ import { placeTooltip, TOOLTIP_GAP_REM, tooltipGap } from './place.ts';
 import type { Side } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
 import { LAYERS } from '../theme/layers.ts';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 import type { Rect } from '../windowing/layout.ts';
 
 /** `textSize` is the size of the text the tooltip sits beside, as a CSS length. */

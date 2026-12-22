@@ -4,10 +4,6 @@
  */
 import type { Direction, Rect } from './layout.ts';
 
-/** A rem, in pixels, as a page that shows in a window draws it now. */
-export const remIn = (page: Document) =>
-  Number.parseFloat(page.defaultView!.getComputedStyle(page.documentElement).fontSize);
-
 /** The style that puts an element at `rect`, from a view's corner at `origin`. */
 export const placed = (rect: Rect, origin: { x: number; y: number } = { x: 0, y: 0 }) => ({
   left: `${rect.x - origin.x}px`,

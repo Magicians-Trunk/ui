@@ -372,6 +372,14 @@ describe('showRoom()', () => {
     expect(stripIds(computeRects(shown, box(2000)))).toEqual(['a', 'c']);
   });
 
+  it('opens the drawer that holds the panel, and folds nothing for it', () => {
+    const state = row(['a', 'b']);
+    state.drawers.left = { ...drawer(), panels: ['p'], active: 'p' };
+    const shown = showRoom(state, 'p', box(200));
+    expect(shown.drawers.left.open).toBe(true);
+    expect(shown.root).toEqual(state.root);
+  });
+
   it('shows a panel there is room for as activate does', () => {
     const state = row(['a', 'b']);
     expect(showRoom(state, 'b-panel', box(1000))).toEqual(state);

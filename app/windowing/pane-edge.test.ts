@@ -93,18 +93,20 @@ describe('MagiciansPaneEdge', () => {
     });
   });
 
-  it('passes on the drag that resizes the panels', async () => {
+  it('passes on the drag and the keys that resize the panels', async () => {
     const side = await edgeOf(0);
     const gutter = side.findComponent({ name: 'MagiciansPanelGutter' });
     gutter.vm.$emit('start');
-    gutter.vm.$emit('move', 16, true);
+    gutter.vm.$emit('move', 16);
     gutter.vm.$emit('end', true);
+    gutter.vm.$emit('by', -16);
     gutter.vm.$emit('fold');
     gutter.vm.$emit('even');
     expect(side.emitted()).toMatchObject({
       start: [[]],
-      move: [[16, true]],
+      move: [[16]],
       end: [[true]],
+      by: [[-16]],
       fold: [['tree']],
       even: [[gutters[0]!.splitId]],
     });

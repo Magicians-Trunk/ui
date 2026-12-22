@@ -5,7 +5,6 @@ import type { Group, Layout } from './layout.ts';
 import {
   fitOf,
   foldedIn,
-  moveEdge,
   showGroupIn,
   showIn,
   stripHolding,
@@ -57,16 +56,6 @@ describe('windowRects()', () => {
     // With room for two groups at the base least, the page's rows need more, and the group under it folds.
     expect(underFolded(withBottom(), fit(1280, 400))).toBe(false);
     expect(underFolded(withBottom(), { ...fit(1280, 400), rows })).toBe(true);
-  });
-});
-
-describe('moveEdge()', () => {
-  it('moves an edge from where the window draws it', () => {
-    const at = fit(1280, 800);
-    const edge = must(windowRects(first(), at).gutters[0]);
-    const before = widthOf(first(), at, 'left');
-    const moved = moveEdge(first(), edge.splitId, edge.index, 50, at);
-    expect(Math.abs(widthOf(moved, at, 'left') - (before + 50))).toBeLessThanOrEqual(1);
   });
 });
 

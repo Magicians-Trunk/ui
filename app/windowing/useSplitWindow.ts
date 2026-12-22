@@ -6,16 +6,10 @@ import { evenSizes } from './layout-commands.ts';
 import type { Group, Layout, Rect, Side } from './layout.ts';
 import type { Rects } from './layout-rects.ts';
 import { drawnAt, groupOf, narrowPlaces, sideOf } from './split-window.ts';
-import { remIn } from './press.ts';
+import { resizeSplit } from './resize-split.ts';
 import { BASE_REM, WIDE } from './sizes.ts';
-import {
-  foldedIn,
-  moveEdge,
-  showIn,
-  stripHolding,
-  stripPlace,
-  windowRects,
-} from './window-rects.ts';
+import { remIn } from '../theme/rem.ts';
+import { fitOf, foldedIn, showIn, stripHolding, stripPlace, windowRects } from './window-rects.ts';
 import type { WindowFit } from './window-rects.ts';
 
 /** The window's box under its title bar, `top` pixels high, which the panels share. */
@@ -64,31 +58,21 @@ export interface SplitWindowOptions {
 }
 
 /**
- * Moves the sash between two groups: a move goes from the layout of the sash's start. Enter on it
- * folds the node it names, or brings it back, and a double-click evens its split.
+ * Moves the sash between two groups, by a drag or by its keys (`resizeSplit`). Enter on it folds
+ * the node it names, or brings it back, and a double-click evens its split.
  */
 function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
-  /** The layout an edge started from, while the person moves it. */
-  let moving: { from: Layout; splitId: string; index: number } | undefined;
+  const { start, move, end, by } = resizeSplit({
+    layout: () => toRaw(layout.value),
+    box: () => fit().box,
+    fit: () => fitOf(fit()),
+    commit: (next) => (layout.value = next),
+  });
   return {
-    /** Starts a move of the sash at `index` in the split `splitId`. */
-    start: (splitId: string, index: number) =>
-      (moving = { from: toRaw(layout.value), splitId, index }),
-    /**
-     * Moves the sash `delta` pixels from where it started. One that the pointer `dragged` also opens
-     * a folded group beside it.
-     */
-    move(delta: number, dragged = false) {
-      const { from, splitId, index } = moving!;
-      layout.value = moveEdge(from, splitId, index, delta, fit(), dragged);
-    },
-    /** Ends the move. A cancelled one puts back the layout from its start. */
-    end(cancelled = false) {
-      if (cancelled) {
-        layout.value = moving!.from;
-      }
-      moving = undefined;
-    },
+    start,
+    move,
+    end,
+    by,
     /** Folds the node `node` to its strip, or brings it back. */
     fold(node: string) {
       const raw = toRaw(layout.value);

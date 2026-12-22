@@ -8,7 +8,7 @@ import type { Fit } from './layout-rects.ts';
 import { pixels } from './sizes.ts';
 import { resizeEdge } from './layout-drag.ts';
 import { checkLayout, eachOnce } from './layout-check.ts';
-import { WINDOW_ID } from './layout-popped.ts';
+import { WINDOW_ID } from './layout-ids.ts';
 import { group as tabGroup, split } from '../../test/split-app.ts';
 
 const box: Rect = { x: 0, y: 0, w: 1600, h: 800 };

@@ -4,8 +4,8 @@
  */
 import { z } from 'zod';
 import { allPanels } from './layout.ts';
-import { GROUP_ID, idsOf, SPLIT_ID } from './layout-ids.ts';
-import { WINDOW_ID, windowOf } from './layout-popped.ts';
+import { countOf, GROUP_ID, idsOf, SPLIT_ID, WINDOW_ID } from './layout-ids.ts';
+import { windowOf } from './layout-popped.ts';
 import type { Layout, LayoutNode } from './layout.ts';
 
 const common = { id: z.string(), collapsed: z.boolean() };
@@ -66,10 +66,10 @@ export function eachOnce(layout: Layout): boolean {
 /** What starts each id that the layout's count makes in its tree. */
 const IN_TREE = [GROUP_ID, SPLIT_ID];
 
-/** Whether the layout's count would come to `id`, as `take` makes one from what `starts` it. */
-function comesTo(layout: Layout, starts: string, id: string): boolean {
-  const number = id.startsWith(starts) ? id.slice(starts.length) : '';
-  return /^\d+$/.test(number) && Number(number) >= layout.nextId;
+/** Whether the layout's count would come to `id`, as `take` makes one with `prefix`. */
+function comesTo(layout: Layout, prefix: string, id: string): boolean {
+  const count = countOf(id, prefix);
+  return count !== undefined && count >= layout.nextId;
 }
 
 /**
@@ -80,7 +80,7 @@ function idsApart(layout: Layout): boolean {
   const ids = idsOf(layout.root);
   return (
     new Set(ids).size === ids.length &&
-    !ids.some((id) => IN_TREE.some((starts) => comesTo(layout, starts, id))) &&
+    !ids.some((id) => IN_TREE.some((prefix) => comesTo(layout, prefix, id))) &&
     !layout.popped.some((each) => comesTo(layout, WINDOW_ID, windowOf(each)))
   );
 }

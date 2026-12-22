@@ -428,7 +428,7 @@ describe('MagiciansPanelGutter', () => {
     const wrapper = await mountGutter();
     keyOn(wrapper, 'ArrowRight');
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(wrapper.emitted('move')).toEqual([[rem, false]]);
+    expect(wrapper.emitted('by')).toEqual([[rem]]);
   });
 
   it('moves by a step in rem for each arrow across it, and all the way for Home and End', async () => {
@@ -438,11 +438,9 @@ describe('MagiciansPanelGutter', () => {
       expect(keyOn(wrapper, pressed).defaultPrevented).toBe(true);
     }
     expect(keyOn(wrapper, 'ArrowUp').defaultPrevented).toBe(false);
-    expect(wrapper.emitted('move')).toEqual(
-      [10, -10, -100_000, 100_000].map((delta) => [delta, false]),
-    );
-    expect(wrapper.emitted('start')).toHaveLength(4);
-    expect(wrapper.emitted('end')).toEqual([[false], [false], [false], [false]]);
+    expect(wrapper.emitted('by')).toEqual([[10], [-10], [-100_000], [100_000]]);
+    // Its keys are no drag.
+    expect(wrapper.emitted('start')).toBeUndefined();
   });
 
   it('follows a drag from where it started', async () => {
@@ -451,13 +449,13 @@ describe('MagiciansPanelGutter', () => {
     await wrapper.trigger('pointerdown', { clientX: 100 });
     await wrapper.trigger('pointermove', { clientX: 130 });
     await wrapper.trigger('pointerup');
-    expect(wrapper.emitted('move')).toEqual([[30, true]]);
+    expect(wrapper.emitted('move')).toEqual([[30]]);
     expect(wrapper.emitted('end')).toEqual([[false]]);
     const down = await mountGutter({ dir: 'column' });
     down.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
     await down.trigger('pointerdown', { clientY: 100 });
     await down.trigger('pointermove', { clientY: 90 });
-    expect(down.emitted('move')).toEqual([[-10, true]]);
+    expect(down.emitted('move')).toEqual([[-10]]);
     down.unmount();
   });
 
@@ -481,11 +479,11 @@ describe('MagiciansPanelGutter', () => {
     expect(wrapper.classes()).toContain('cursor-col-resize');
     keyOn(wrapper, 'ArrowRight');
     keyOn(wrapper, '=');
-    expect(wrapper.emitted('start')).toBeUndefined();
+    expect(wrapper.emitted('by')).toBeUndefined();
     await wrapper.trigger('pointerdown', { clientX: 100 });
     await wrapper.trigger('pointermove', { clientX: 300 });
     await wrapper.trigger('pointerup');
-    expect(wrapper.emitted('move')).toEqual([[200, true]]);
+    expect(wrapper.emitted('move')).toEqual([[200]]);
   });
 
   it('says that a drag opens the folded group, and that the keys resize the open ones', async () => {

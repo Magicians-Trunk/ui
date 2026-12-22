@@ -5,17 +5,11 @@
  * was when the person moves it back or closes its window.
  */
 import { addPanel, allPanels, edges, find, groupsOf, locate, must, removePanel } from './layout.ts';
-import { take } from './layout-ids.ts';
+import { take, WINDOW_ID } from './layout-ids.ts';
 import type { Bounds, DropTarget, Layout, Popped } from './layout.ts';
 
 /** A drawer's name, as the place a panel came from. */
 const DRAWER = 'drawer:';
-/**
- * What starts the id of a window of its own that is not named for its first tab.
- *
- * @public
- */
-export const WINDOW_ID = 'w';
 
 /** The window a popped panel is in, by its name. */
 export const windowOf = (popped: Popped) => popped.window ?? popped.panel;

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createDrag, describeDrop } from './drag.ts';
 import type { DragHost, DropPicture } from './drag.ts';
-import { addPanel, allPanels, createLayout, movePanel, removePanel } from './layout.ts';
+import { addPanel, allPanels, createLayout, find, movePanel, removePanel } from './layout.ts';
 import type { Layout } from './layout.ts';
 import { collapse } from './layout-fold.ts';
 import { computeRects } from './layout-rects.ts';
@@ -125,7 +125,7 @@ describe('createDrag()', () => {
       drag.resizeMove(delta);
     }
     expect(width()).toBe(before + 50);
-    drag.resizeEnd();
+    drag.resizeEnd(false);
     drag.resizeMove(200);
     expect(width()).toBe(before + 50);
   });
@@ -139,16 +139,38 @@ describe('createDrag()', () => {
     const { drag, layout } = host(collapse(start, 'g1'));
     const folded = layout();
     const strips = () => computeRects(layout(), box).strips.length;
+    // The keys pass over the folded panel, so with one open side they move nothing.
+    drag.resizeBy(start.root.id, 0, 300);
+    expect(layout()).toBe(folded);
     drag.resizeStart(start.root.id, 0);
     drag.resizeMove(300);
-    expect(strips()).toBe(1);
-    drag.resizeMove(300, true);
     expect(strips()).toBe(0);
     drag.resizeEnd(true);
-    expect(layout()).toBe(folded);
+    expect(layout()).toEqual(folded);
     // With nothing in hand, there is nothing to put back.
+    const back = layout();
     drag.resizeEnd(true);
-    expect(layout()).toBe(folded);
+    expect(layout()).toBe(back);
+  });
+
+  it('moves a sash by each key from where it is', () => {
+    const start = columns(['a', 'b']);
+    const { drag, layout } = host(start);
+    const width = () => computeRects(layout(), box).nodes.g1?.w ?? 0;
+    const before = width();
+    drag.resizeBy(start.root.id, 0, 16);
+    drag.resizeBy(start.root.id, 0, 16);
+    expect(width()).toBe(before + 32);
+  });
+
+  it('moves nothing, and puts nothing back, for a split that is not there', () => {
+    const { drag, layout } = host();
+    const before = layout();
+    drag.resizeStart('nope', 0);
+    drag.resizeMove(30);
+    expect(layout()).toBe(before);
+    drag.resizeEnd(true);
+    expect(layout()).toEqual(before);
   });
 
   it('puts back the size of a drawer whose resize is cancelled', () => {
@@ -169,7 +191,7 @@ describe('createDrag()', () => {
     drag.drawerMove(40);
     drag.drawerMove(25);
     expect(layout().drawers.right.size).toBe(metrics.defaultDrawer + 25 / BASE_REM);
-    drag.drawerEnd();
+    drag.drawerEnd(false);
     drag.drawerMove(200);
     expect(layout().drawers.right.size).toBe(metrics.defaultDrawer + 25 / BASE_REM);
   });
@@ -247,6 +269,72 @@ describe('createDrag()', () => {
       expect(width()).toBe(before + 50);
     });
 
+    it.each([
+      ['before the first move', 0],
+      ['between two moves', 1],
+      ['after the last move', 2],
+    ])('keeps a panel closed %s when the resize is cancelled, at the first sizes', (_, at) => {
+      const start = columns(['a', 'b', 'c']);
+      const { drag, fake, layout } = host(start);
+      const close = () => fake.commit(removePanel(layout(), 'c'));
+      const steps = [() => drag.resizeMove(10), () => drag.resizeMove(30)];
+      steps.splice(at, 0, close);
+      drag.resizeStart(start.root.id, 0);
+      for (const step of steps) {
+        step();
+      }
+      drag.resizeEnd(true);
+      expect(layout()).toEqual(removePanel(start, 'c'));
+    });
+
+    it.each([
+      ['before the first move', 0],
+      ['between two moves', 1],
+      ['after the last move', 2],
+    ])('folds a panel again when a panel closes %s and the drag is cancelled', (_, at) => {
+      const start = collapse(columns(['a', 'b', 'c']), 'g1');
+      const { drag, fake, layout } = host(start);
+      const close = () => fake.commit(removePanel(layout(), 'c'));
+      const steps = [() => drag.resizeMove(300), () => drag.resizeMove(320)];
+      steps.splice(at, 0, close);
+      drag.resizeStart(start.root.id, 0);
+      for (const step of steps) {
+        step();
+      }
+      expect(computeRects(layout(), box).strips).toEqual([]);
+      drag.resizeEnd(true);
+      expect(layout()).toEqual(removePanel(start, 'c'));
+    });
+
+    it('folds a panel again when its split goes in the middle of a cancelled drag', () => {
+      const wide = columns(['a', 'b']);
+      const stacked = movePanel(addPanel(wide, 'c', { kind: 'tab', groupId: 'g1' }), 'c', {
+        kind: 'split',
+        groupId: 'g1',
+        side: 'bottom',
+      });
+      const start = collapse(stacked, 'g1');
+      const splitId = find(start, 'g1')!.parent!.id;
+      const { drag, fake, layout } = host(start);
+      drag.resizeStart(splitId, 0);
+      drag.resizeMove(300);
+      expect(find(layout(), 'g1')!.node.collapsed).toBe(false);
+      fake.commit(removePanel(layout(), 'c'));
+      expect(find(layout(), splitId)).toBeUndefined();
+      drag.resizeEnd(true);
+      expect(layout()).toEqual(removePanel(start, 'c'));
+    });
+
+    it('leaves the last panel open when the others close in a cancelled drag', () => {
+      const start = collapse(columns(['a', 'b']), 'g1');
+      const { drag, fake, layout } = host(start);
+      drag.resizeStart(start.root.id, 0);
+      drag.resizeMove(300);
+      fake.commit(removePanel(layout(), 'b'));
+      drag.resizeEnd(true);
+      expect(layout()).toEqual(removePanel(start, 'b'));
+    });
+
     it('keeps a panel opened during a drawer resize', () => {
       const start = movePanel(createLayout(['a', 'b']), 'b', popup);
       const { drag, fake, layout } = host(start);
@@ -293,8 +381,7 @@ describe('a frame that lets a panel land on less than everywhere', () => {
       drag.move(500, 300);
       // Let go off the window: nothing moves.
       drag.end(-5, -5);
-      drag.resizeStart(start.root.id, 3);
-      drag.resizeMove(delta);
+      drag.resizeBy(start.root.id, 3, delta);
       return sizes(layout());
     };
     // The edge between the fourth and fifth moves while the last two fold.

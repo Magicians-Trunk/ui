@@ -9,8 +9,9 @@
  * why, but Enter still brings the group back.
  */
 import type { Direction } from './layout.ts';
-import { keyedEdge, pressEdge, remIn } from './press.ts';
+import { keyedEdge, pressEdge } from './press.ts';
 import { metrics } from './sizes.ts';
+import { remIn } from '../theme/rem.ts';
 import { computed, useTemplateRef } from 'vue';
 
 const props = withDefaults(
@@ -47,9 +48,14 @@ const props = withDefaults(
 const EVEN_KEY = '=';
 
 const emit = defineEmits<{
+  /** A drag of it starts. */
   start: [];
-  move: [delta: number, dragged: boolean];
+  /** How far the drag is from its start, in pixels. */
+  move: [delta: number];
+  /** The drag ended, and whether it was cancelled. */
   end: [cancelled: boolean];
+  /** How far a key moves it, in pixels. */
+  by: [delta: number];
   fold: [];
   even: [];
 }>();
@@ -78,7 +84,7 @@ function pressed(event: PointerEvent) {
   pressEdge(
     event,
     along,
-    (delta) => emit('move', delta, true),
+    (delta) => emit('move', delta),
     (cancelled) => emit('end', cancelled),
   );
 }
@@ -100,9 +106,7 @@ function keyed(event: KeyboardEvent) {
     return;
   }
   event.preventDefault();
-  emit('start');
-  emit('move', delta, false);
-  emit('end', false);
+  emit('by', delta);
 }
 </script>
 
