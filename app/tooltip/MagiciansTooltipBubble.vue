@@ -121,7 +121,7 @@ const where = computed(() => ({
       :class="[TOOLTIP_TEXT, holding]"
       data-testid="tooltip"
       :style="look"
-      @wheel="wheelUnder"
+      @wheel="wheelUnder($event, drawn!)"
       ><span v-if="lead" aria-hidden="true">{{ lead }}</span>{{ text }}</span
     >
   </div>

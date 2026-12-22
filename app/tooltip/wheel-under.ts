@@ -21,10 +21,9 @@ function scrolled(box: Element, left: number, top: number) {
  * node editor that pans does. If it leaves the turn to the browser, the nearest box around it that
  * can move that way scrolls, or else the page. A zoom, which holds Ctrl, stays the browser's.
  */
-export function wheelUnder(event: WheelEvent & { currentTarget: Node }) {
+export function wheelUnder(event: WheelEvent, tooltip: Element) {
   // Read before the copy: Firefox gives both in pixels only when nothing read `deltaMode` first.
   const { deltaX, deltaY } = event;
-  const tooltip = event.currentTarget;
   const under = document
     .elementsFromPoint(event.clientX, event.clientY)
     .find((each) => !tooltip.contains(each))!;

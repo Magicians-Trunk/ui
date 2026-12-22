@@ -173,11 +173,11 @@ function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
 const within = (into: EventTarget | null, ...held: (HTMLElement | null | undefined)[]) =>
   into instanceof Node && held.some((each) => each?.contains(into));
 
-/** What the page's changes to a held control's `title` do to its tooltip. */
+/** What the page's changes to a held control do to its tooltip. */
 interface TitleHeard {
   /** The page gave the control this `title`, which the tooltip now says. */
   said(now: string): void;
-  /** The page took the `title` away. */
+  /** The page took the `title` or the control away. */
   gone(): void;
 }
 
@@ -200,27 +200,26 @@ function retitled(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
 
 /**
  * Holds a control's `title` for its tooltip, empty while it is under the pointer, and hears the page
- * change it, to show the new text and keep it held.
+ * change it, to show the new text and keep it held. Hears the control leave the page too. Gives back
+ * what stops hearing.
  */
-function holdTitle(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
+function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHeard) {
   told.dataset.heldTitle = toldOf(told);
   if (emptied) {
     told.setAttribute('title', '');
   }
-  const watcher = new MutationObserver(() => retitled(told, emptied, heard));
-  watcher.observe(told, { attributes: true, attributeFilter: ['title'] });
-  return watcher;
-}
-
-/** Calls `gone` once a control is no longer on the page. */
-function whenGone(control: HTMLElement, gone: () => void) {
-  const watcher = new MutationObserver(() => {
-    if (!control.isConnected) {
-      gone();
+  const titles = new MutationObserver(() => retitled(told, emptied, heard));
+  titles.observe(told, { attributes: true, attributeFilter: ['title'] });
+  const page = new MutationObserver(() => {
+    if (!anchor.isConnected) {
+      heard.gone();
     }
   });
-  watcher.observe(document, { childList: true, subtree: true });
-  return watcher;
+  page.observe(document, { childList: true, subtree: true });
+  return () => {
+    titles.disconnect();
+    page.disconnect();
+  };
 }
 
 /** Gives a held control its `title` back, as the page last set it. */
@@ -247,14 +246,11 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
   let closedAt = Number.NEGATIVE_INFINITY;
   /** Whether the held `title` is empty, as it is under the pointer. */
   let emptied = false;
-  let watcher: MutationObserver | undefined;
-  /** Hears what leaves the page while the tooltip shows. */
-  let leaving: MutationObserver | undefined;
+  let stopHearing: (() => void) | undefined;
 
   /** Lets the control go: its `title` back as the page last set it, and its description its own. */
   function release() {
-    watcher?.disconnect();
-    leaving?.disconnect();
+    stopHearing?.();
     if (held) {
       giveTitle(held, emptied);
     }
@@ -286,7 +282,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     held = told;
     target.value = anchor;
     emptied = underPointer;
-    watcher = holdTitle(told, emptied, {
+    stopHearing = holdTitle({ told, anchor }, emptied, {
       said: (now) => {
         said.value = saidOf({ told, anchor }, now);
       },
@@ -294,14 +290,13 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     });
     said.value = saidOf({ told, anchor }, toldOf(told));
     const show = () => {
-      if (!anchor.isConnected || besideOpenMenu({ told, anchor })) {
+      if (besideOpenMenu({ told, anchor })) {
         close();
         return;
       }
       describe(anchor, id, true);
       pointer.value = underPointer ? { ...lastPointer } : undefined;
       open.value = true;
-      leaving = whenGone(anchor, close);
     };
     if (!tooltipShows({ told, anchor }, toValue(groups))) {
       return;
