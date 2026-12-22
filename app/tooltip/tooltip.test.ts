@@ -294,6 +294,102 @@ describe('the tooltip, for every way in and out', () => {
     expect(tooltip()).toBeNull();
   });
 
+  describe('under the wheel', () => {
+    /** A turn of the wheel as browsers have it, which is a mouse event. The test page's is none. */
+    class TurnedWheel extends MouseEvent {
+      readonly deltaX: number;
+      readonly deltaY: number;
+      constructor(type: string, by: WheelEventInit) {
+        super(type, by);
+        this.deltaX = by.deltaX ?? 0;
+        this.deltaY = by.deltaY ?? 0;
+      }
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('WheelEvent', TurnedWheel);
+    });
+
+    /** A list in a page, with a tooltip over one of its rows, and where each of them scrolls to. */
+    async function covered() {
+      await mounted();
+      const holder = placed(
+        '<div id="outer" style="overflow-y: scroll"><ul style="overflow-y: auto">' +
+          '<li style="overflow: hidden"><button class="truncate" title="Opens it">A row</button>' +
+          '</li></ul></div>',
+      );
+      cutOff(holder.querySelector('button')!);
+      const [row, list, outer] = ['li', 'ul', '#outer'].map((each) =>
+        holder.querySelector<HTMLElement>(each)!,
+      );
+      /** Lets a box scroll down by `room` pixels at most, as a real one stops at its end. */
+      const scrolls = (box: Element, room: number) => {
+        box.scrollBy = vi.fn<(by?: ScrollToOptions | number) => void>((by) => {
+          const { top = 0, left = 0 } = Object(by);
+          box.scrollTop = Math.min(room, Math.max(0, box.scrollTop + top));
+          box.scrollLeft = Math.min(room, Math.max(0, box.scrollLeft + left));
+        });
+      };
+      scrolls(row!, 500);
+      scrolls(list!, 50);
+      scrolls(outer!, 500);
+      scrolls(document.documentElement, 500);
+      pointerOver(holder.querySelector('button'));
+      await pass(TOOLTIP_DELAY_MS);
+      const bubble = tooltip()!;
+      document.elementsFromPoint = () => [
+        bubble.querySelector('span')!,
+        bubble,
+        row!,
+        list!,
+        outer!,
+        document.documentElement,
+      ];
+      /** Turns the wheel on the tooltip, and says whether the browser may act on it too. */
+      const wheel = (by: WheelEventInit) =>
+        bubble.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...by }));
+      return { row: row!, list: list!, outer: outer!, wheel };
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+      Reflect.deleteProperty(document.documentElement, 'scrollBy');
+      document.documentElement.scrollTop = 0;
+      document.documentElement.scrollLeft = 0;
+    });
+
+    it('scrolls the list that it covers, and then what holds the list', async () => {
+      const { row, list, outer, wheel } = await covered();
+      expect(wheel({ deltaY: 50 })).toBe(false);
+      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 0]);
+      wheel({ deltaY: 30 });
+      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 30]);
+    });
+
+    it('scrolls the page where nothing else scrolls that way', async () => {
+      const { list, outer, wheel } = await covered();
+      wheel({ deltaX: 20 });
+      expect([list.scrollLeft, outer.scrollLeft]).toEqual([0, 0]);
+      expect(document.documentElement.scrollLeft).toBe(20);
+    });
+
+    it('gives the wheel to what is under it, which may use it for itself', async () => {
+      const { row, list, wheel } = await covered();
+      const heard = vi.fn<(event: WheelEvent) => void>((event) => event.preventDefault());
+      row.addEventListener('wheel', heard);
+      expect(wheel({ deltaY: 50, clientX: 7 })).toBe(false);
+      expect(heard.mock.lastCall![0]).toMatchObject({ deltaY: 50, clientX: 7 });
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it('leaves a zoom to the browser', async () => {
+      const { list, wheel } = await covered();
+      expect(wheel({ deltaY: 50, ctrlKey: true })).toBe(true);
+      expect(list.scrollTop).toBe(0);
+    });
+  });
+
   it('shows nothing for a control taken away before its delay', async () => {
     await mounted();
     const holder = placed('<button title="Soon gone">x</button>');
@@ -622,7 +718,7 @@ describe('tooltips by group', () => {
     cutOff(tab!);
     cutOff(described!);
     expect(await restOn(row!)).toBe('A long name. Opens it.');
-    expect(await restOn(tab!)).toBe('Show First');
+    expect(await restOn(tab!)).toBe('First. Show First');
     expect(await restOn(described!)).toBe('First. Opens the first one');
     expect(described!.title).toBe('Opens the first one');
   });
@@ -684,6 +780,36 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     ]);
   });
 
+  it('starts with the whole name, also when what it says has the name in it', async () => {
+    await mounted();
+    const titles = placed(
+      [
+        ['page', 'Opens the page'],
+        ['page', 'pages of the draft'],
+        ['page', 'page'],
+        ['page', 'page. Opens it'],
+        ['Done?', 'Done? Asks first'],
+      ]
+        .map(
+          ([name, says]) =>
+            `<button title="${says}"><span class="truncate">${name}</span></button>`,
+        )
+        .join(''),
+    ).querySelectorAll('button');
+    const shown = [];
+    for (const title of titles) {
+      cutOff(title.querySelector('.truncate')!);
+      shown.push(await restOn(title));
+    }
+    expect(shown).toStrictEqual([
+      'page. Opens the page',
+      'page. pages of the draft',
+      'page',
+      'page. Opens it',
+      'Done? Asks first',
+    ]);
+  });
+
   it('keeps the whole name before a title the page changes while it shows', async () => {
     await mounted();
     const tab = placed(
@@ -692,7 +818,7 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     cutOff(tab.querySelector('.truncate')!);
     pointerOver(tab);
     await pass(TOOLTIP_DELAY_MS);
-    expect(tooltip()!.textContent).toBe('Show Inspector');
+    expect(tooltip()!.textContent).toBe('Inspector. Show Inspector');
     tab.title = "Show the open document's details";
     await pass();
     expect(tooltip()!.textContent).toBe("Inspector. Show the open document's details");

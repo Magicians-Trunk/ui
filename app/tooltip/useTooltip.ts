@@ -19,8 +19,8 @@
  * tooltip and one with the mark `data-tooltip="always"`, which explains a term, show all the same.
  * An icon's tooltip also goes, but only while its group also asks to hide its icons' tooltips.
  * The tooltip of a name cut off to fit also shows, such as a long title in a list, a tab or a
- * select's value. It gives the whole name before what the control says, when that doesn't already
- * name it. The tooltip only shows the whole name: the control's description stays its `title`,
+ * select's value. It gives the whole name before what the control says, unless that already starts
+ * with the name as a sentence of its own. The tooltip only shows the whole name: the control's description stays its `title`,
  * since its name always shows whole.
  * The groups are the app's own: an area in a group the app does not name shows its tooltips.
  *
@@ -136,11 +136,17 @@ function cutIn({ told, anchor }: Tooltip) {
 /** What already ends a sentence, so that a name that ends in it takes no period of its own. */
 const ENDED = /[.?!…]$/u;
 
-/** What a control's tooltip shows before its `title`: the whole of each name cut off to fit. */
+/** A name as the sentence that starts a tooltip. */
+const sentenceOf = (name: string) => `${ENDED.test(name) ? name : `${name}.`} `;
+
+/**
+ * What a control's tooltip shows before its `title`: the whole of each name cut off to fit. A
+ * `title` that is the name, or starts with it as a sentence, shows it already.
+ */
 const leadOf = (found: Tooltip, said: string) =>
   cutIn(found)
-    .filter((name) => !said.includes(name))
-    .map((name) => `${ENDED.test(name) ? name : `${name}.`} `)
+    .filter((name) => said !== name && !said.startsWith(sentenceOf(name)))
+    .map(sentenceOf)
     .join('');
 
 /** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */

@@ -7,7 +7,8 @@
  * belongs to the page. It says where it went, for a view that sizes itself to the tooltip.
  * Its box has the shared theme's tooltip frame, and its text wraps to the width of its room. A
  * tooltip that `holds` the pointer takes it on its text, and on the gap between it and what it
- * sits beside. So the pointer can cross onto it and rest there. One that draws in a window of its
+ * sits beside. So the pointer can cross onto it and rest there, and a turn of the wheel there goes
+ * to what is under it (`wheel-under.ts`). One that draws in a window of its
  * own, which the pointer never reaches, does not.
  * A `lead` shows before the text, and assistive technology does not get it. So a control that the
  * tooltip describes has its text alone as its description.
@@ -17,6 +18,7 @@ import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './frame.ts';
 import { placeTooltip, TOOLTIP_GAP } from './place.ts';
 import type { Side } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
+import { wheelUnder } from './wheel-under.ts';
 import { LAYERS } from '../theme/layers.ts';
 import type { Rect } from '../windowing/layout.ts';
 
@@ -119,6 +121,7 @@ const where = computed(() => ({
       :class="[TOOLTIP_TEXT, holding]"
       data-testid="tooltip"
       :style="look"
+      @wheel="wheelUnder"
       ><span v-if="lead" aria-hidden="true">{{ lead }}</span>{{ text }}</span
     >
   </div>
