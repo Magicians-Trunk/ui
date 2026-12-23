@@ -4,9 +4,11 @@
  */
 import { computed, ref, shallowRef } from 'vue';
 import { UButton } from '#components';
+import MagiciansDropdownMenu from '../menus/MagiciansDropdownMenu.vue';
 import MagiciansReasonButton from './MagiciansReasonButton.vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
 import MagiciansTooltipSettings from './MagiciansTooltipSettings.vue';
+import type { TooltipGroupChoice } from './useTooltip.ts';
 import { useMagiciansUnavailable } from './useMagiciansUnavailable.ts';
 
 useMagiciansUnavailable();
@@ -15,7 +17,7 @@ const AREAS = [
   { label: 'Toolbar', value: 'toolbar', where: 'the toolbar' },
   { label: 'Documents', value: 'documents', where: 'the list of documents' },
 ] as const;
-const groups = ref({
+const groups = ref<Record<(typeof AREAS)[number]['value'], TooltipGroupChoice>>({
   toolbar: { shown: true, hideIcons: false },
   documents: { shown: true, hideIcons: false },
 });
@@ -35,6 +37,17 @@ const listed = computed(() => {
   const sorted = pages.value.toSorted((one, other) => one.title.localeCompare(other.title));
   return forward.value ? sorted : sorted.toReversed();
 });
+
+const actions = [
+  {
+    label: 'Order',
+    title: 'Sets which document is first in the list',
+    children: [
+      { label: 'A to Z', title: 'Starts the list with A', onSelect: () => (forward.value = true) },
+      { label: 'Z to A', title: 'Starts the list with Z', onSelect: () => (forward.value = false) },
+    ],
+  },
+];
 
 function add() {
   const id = Math.max(0, ...pages.value.map((page) => page.id)) + 1;
@@ -70,6 +83,16 @@ function remove() {
           :reason="chosen ? undefined : 'Choose a document to delete first'"
           @click="remove"
         />
+        <MagiciansDropdownMenu :items="actions">
+          <UButton
+            aria-label="More actions"
+            color="neutral"
+            icon="i-lucide-ellipsis"
+            size="sm"
+            title="Opens more actions for the list"
+            variant="ghost"
+          />
+        </MagiciansDropdownMenu>
       </div>
       <div data-tooltip-group="documents">
         <ul class="mt-3 flex flex-col gap-1" aria-label="Documents">

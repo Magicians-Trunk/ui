@@ -167,6 +167,62 @@ describe("where a list item's tooltip goes", () => {
   });
 });
 
+describe('where the tooltip of an item that opens a submenu goes', () => {
+  /** A menu 200 wide at `menu`, whose first item's submenu, 150 wide, is open at `submenu`. */
+  function opened(menu: number, submenu: number) {
+    const page = document.createElement('div');
+    page.innerHTML =
+      '<div role="menu"><button role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="sub">Move to</button></div>' +
+      '<div role="menu" id="sub"></div>';
+    document.body.replaceChildren(page);
+    const [list, sub] = page.querySelectorAll('[role=menu]');
+    const item = page.querySelector('button')!;
+    const boxes = [
+      [list, new DOMRect(menu, 100, 200, 90)],
+      [sub, new DOMRect(submenu, 100, 150, 90)],
+      [item, new DOMRect(menu, 104, 200, 24)],
+    ] as const;
+    for (const [element, box] of boxes) {
+      vi.spyOn(element!, 'getBoundingClientRect').mockReturnValue(box);
+    }
+    return item;
+  }
+  function tooltipOf(item: HTMLElement) {
+    const beside = besideWhat(item, { x: 5, y: 5 });
+    return placeTooltip(beside.rect, size, room, beside.by, TOOLTIP_GAP);
+  }
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('sits left of the menu while the submenu is on the right', () => {
+    expect(tooltipOf(opened(300, 498))).toStrictEqual({
+      x: 300 - TOOLTIP_GAP - 100,
+      y: 106,
+      ...size,
+    });
+    expect(firstSide('submenu')).toBe('left');
+  });
+
+  it("sits right of the menu while the submenu is on the left, near the window's edge", () => {
+    expect(tooltipOf(opened(480, 332)).x).toBe(680 + TOOLTIP_GAP);
+  });
+
+  it('goes past the submenu where the other side has no room', () => {
+    expect(tooltipOf(opened(20, 218)).x).toBe(368 + TOOLTIP_GAP);
+    expect(tooltipOf(opened(580, 432)).x).toBe(432 - TOOLTIP_GAP - 100);
+  });
+
+  it("goes where any item's does while the submenu is closed", () => {
+    const item = opened(300, 498);
+    item.setAttribute('aria-expanded', 'false');
+    expect(besideWhat(item).by).toBe('list');
+    item.setAttribute('aria-expanded', 'true');
+    document.querySelector('#sub')!.remove();
+    expect(besideWhat(item).by).toBe('list');
+  });
+});
+
 describe('the tooltip bubble', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(

@@ -40,7 +40,9 @@ function shownItem<Item extends MenuItemShape>(item: Item): ShownItem<Item> {
   }
   const reason = item['aria-description'] ?? description ?? item.title;
   const said = reason === undefined ? {} : { title: reason, 'aria-description': reason };
-  return { ...rest, ...children, ...said };
+  // Nuxt UI passes on only `disabled` of an item that opens a submenu.
+  const disabled = item.children?.length ? { disabled: true } : {};
+  return { ...rest, ...children, ...said, ...disabled };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { defineComponent, h } from 'vue';
+import type { Component } from 'vue';
 import MagiciansContextMenu from './MagiciansContextMenu.vue';
 import MagiciansDropdownMenu from './MagiciansDropdownMenu.vue';
 import { mountInApp } from '../../test/in-app.ts';
@@ -75,5 +76,112 @@ describe('MagiciansContextMenu', () => {
     await runTimers();
     drawnWithoutReasons();
     page.unmount();
+  });
+});
+
+const MOVES = 'Moves the document to another folder';
+const WITH_SUBMENUS = [
+  { label: 'Open', title: 'Opens the document' },
+  { label: 'Move to', title: MOVES, children: [{ label: 'Drafts' }] },
+  { label: 'Copy to', title: MOVES, slot: 'copy', children: [{ label: 'Research' }] },
+  { label: 'Share', children: [{ label: 'Mail' }] },
+  { label: 'Style', title: REASON, 'aria-disabled': true, children: [{ label: 'Body' }] },
+];
+
+/** Each menu with a tooltip group around what opens it, and what opens it. */
+const MENUS = [
+  ['MagiciansDropdownMenu', MagiciansDropdownMenu],
+  ['MagiciansContextMenu', MagiciansContextMenu],
+] as const;
+
+async function openIn(
+  menu: Component,
+  props: Record<string, unknown>,
+  slots: Record<string, (scope: { item: { label: string } }) => unknown> = {},
+  marks: { around?: string; own?: string } = {},
+) {
+  const page = await mountInApp(
+    defineComponent({
+      setup: () => () =>
+        h('section', { 'data-tooltip-group': marks.around }, [
+          h('p', 'Before'),
+          h(menu, props, {
+            default: () => h('button', { id: 'opener', 'data-tooltip-group': marks.own }, 'More'),
+            ...slots,
+          }),
+        ]),
+    }),
+  );
+  fakeTimers();
+  const opener = document.querySelector<HTMLElement>('#opener')!;
+  const at = { bubbles: true, cancelable: true, clientX: 4, clientY: 4 };
+  opener.dispatchEvent(
+    menu === MagiciansContextMenu
+      ? new MouseEvent('contextmenu', at)
+      : new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+  );
+  await runTimers();
+  return page;
+}
+
+describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
+  it('gives it its title, on its label, and a disabled one its reason', async () => {
+    const page = await openIn(menu, { items: WITH_SUBMENUS });
+    const titled = (label: string) => item(label).querySelector('[title]');
+    for (const label of ['Move to', 'Copy to']) {
+      expect(item(label).textContent).toBe(label);
+      expect(titled(label)?.getAttribute('title')).toBe(MOVES);
+    }
+    expect(titled('Share')).toBeNull();
+    expect(item('Share').textContent).toBe('Share');
+    expect(item('Open').title).toBe('Opens the document');
+    expect(titled('Open')).toBeNull();
+    expect(item('Style').getAttribute('aria-disabled')).toBe('true');
+    expect(titled('Style')?.getAttribute('title')).toBe(REASON);
+    page.unmount();
+  });
+
+  it("keeps the app's own label, with the title round it, and the app's own label key", async () => {
+    const page = await openIn(
+      menu,
+      {
+        labelKey: 'name',
+        items: [
+          { name: 'Move to', title: MOVES, children: [{ name: 'Drafts' }] },
+          { name: 'Copy to', title: MOVES, slot: 'copy', children: [{ name: 'Research' }] },
+          { name: 'Delete' },
+        ],
+      },
+      { 'copy-label': () => h('b', 'Copy it to') },
+    );
+    expect(item('Move to').querySelector('[title]')?.textContent).toBe('Move to');
+    expect(item('Copy it to').querySelector(`[title="${MOVES}"] b`)).not.toBeNull();
+    expect(item('Delete').textContent).toBe('Delete');
+    page.unmount();
+  });
+
+  it('carries the mark of the group that it opens from, in its submenus too', async () => {
+    const page = await openIn(menu, { items: WITH_SUBMENUS }, {}, { around: 'list' });
+    item('Copy to').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    await runTimers();
+    const groups = () =>
+      [...document.querySelectorAll<HTMLElement>('[role=menu]')].map(
+        (each) => each.dataset.tooltipGroup,
+      );
+    expect(groups()).toEqual(['list', 'list']);
+    page.unmount();
+  });
+
+  it('takes the mark of what opens it, and none where there is none', async () => {
+    const own = await openIn(menu, { items: ITEMS }, {}, { around: 'list', own: 'row' });
+    const shown = () => document.querySelector<HTMLElement>('[role=menu]')!.dataset.tooltipGroup;
+    expect(shown()).toBe('row');
+    own.unmount();
+    vi.useRealTimers();
+    const none = await openIn(menu, { items: ITEMS });
+    expect(shown()).toBeUndefined();
+    none.unmount();
   });
 });

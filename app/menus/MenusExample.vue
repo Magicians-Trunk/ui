@@ -12,7 +12,6 @@ interface Page {
   folder: string;
   open: boolean;
 }
-const MOVES = 'Moves the document to another folder';
 const FOLDERS = ['Drafts', 'Research', 'Archive'];
 const pages = shallowRef<Page[]>([
   { id: 1, title: 'The plum tree', folder: 'Drafts', open: true },
@@ -44,8 +43,7 @@ const itemsOf = (page: Page): ContextMenuItem[][] => [
     {
       label: 'Move to',
       icon: 'i-lucide-folder-input',
-      // Nuxt UI passes on no title of an item that opens a submenu, so its label has the tooltip.
-      slot: 'move',
+      title: 'Moves the document to another folder',
       children: FOLDERS.filter((folder) => folder !== page.folder).map((folder) => ({
         label: folder,
         title: `Moves the document to ${folder}`,
@@ -69,12 +67,10 @@ const itemsOf = (page: Page): ContextMenuItem[][] => [
 <template>
   <ul class="mx-auto flex max-w-xl flex-col gap-1 p-6" aria-label="Documents">
     <MagiciansContextMenu v-for="page in pages" :key="page.id" :items="itemsOf(page)">
-      <template #move-label><span :title="MOVES">Move to</span></template>
       <li class="flex items-center gap-3 rounded border border-default px-3 py-2">
         <span class="min-w-0 flex-1 truncate" :title="page.title">{{ page.title }}</span>
         <span class="text-sm text-muted">{{ page.folder }}{{ page.open ? ', open' : '' }}</span>
         <MagiciansDropdownMenu :items="itemsOf(page)">
-          <template #move-label><span :title="MOVES">Move to</span></template>
           <UButton
             :aria-label="`Actions for ${page.title}`"
             color="neutral"

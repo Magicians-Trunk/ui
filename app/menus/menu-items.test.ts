@@ -40,6 +40,22 @@ describe('withoutInlineReasons()', () => {
     ]);
   });
 
+  it('disables an unavailable item that opens a submenu, as the menu passes on no other mark', () => {
+    const children = [{ label: 'Body' }];
+    expect(
+      withoutInlineReasons([{ label: 'Style', 'aria-disabled': true, title: REASON, children }]),
+    ).toEqual([
+      {
+        label: 'Style',
+        disabled: true,
+        'aria-disabled': true,
+        title: REASON,
+        'aria-description': REASON,
+        children,
+      },
+    ]);
+  });
+
   it('gives an off item with no reason no tooltip', () => {
     expect(withoutInlineReasons([{ label: 'Merge', disabled: true }])).toEqual([
       { label: 'Merge', disabled: true },

@@ -22,6 +22,9 @@
  * select's value. It gives the whole name before what the control says, unless that already starts
  * with the name as a sentence of its own. The tooltip only shows the whole name: the control's description stays its `title`,
  * since its name always shows whole.
+ * A menu item that opens a submenu shows none, as it would cover the submenu, unless its group is on
+ * and asks for these tooltips. Its reason shows all the same while it is disabled. The tooltip then
+ * waits for its whole delay, so the submenu is open and it sits on the side away from it.
  * The groups are the app's own: an area in a group the app does not name shows its tooltips.
  *
  * While a menu is open, only its own items' tooltips show, beside it. A tooltip of a control
@@ -30,7 +33,7 @@
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
-import { heldIn, toldOf, tooltipAt } from './place.ts';
+import { heldIn, submenuItem, toldOf, tooltipAt } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
 import { CARRYING } from '../windowing/follow-press.ts';
 
@@ -50,10 +53,14 @@ function describe(element: HTMLElement, id: string, on: boolean) {
   }
 }
 
-/** Whether a group's tooltips show, and, while they do not, whether its icons' tooltips go too. */
+/** What a group of tooltips shows. */
 export interface TooltipGroupChoice {
+  /** Whether its tooltips show. */
   shown: boolean;
+  /** Whether its icons' tooltips go too, while its tooltips do not show. */
   hideIcons: boolean;
+  /** Whether a menu item that opens a submenu shows its tooltip too, while its tooltips show. */
+  submenus?: boolean;
 }
 
 /** An app's tooltip groups by the name its areas carry in `data-tooltip-group`. */
@@ -158,17 +165,28 @@ const leadOf = (found: Tooltip, said: string) =>
 /** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */
 const saidOf = (found: Tooltip, said: string) => ({ lead: leadOf(found, said), text: said });
 
+/** What the app chose for the group that a control is in, if it is in one that the app names. */
+function choiceFor({ anchor }: Tooltip, groups: TooltipGroups) {
+  const group = anchor.closest<HTMLElement>('[data-tooltip-group]')?.dataset.tooltipGroup;
+  return group !== undefined && Object.hasOwn(groups, group) ? groups[group] : undefined;
+}
+
 /** Whether a control's tooltip shows, as the app has its group's tooltips. */
 function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
   const marked = (selector: string) => told.closest(selector) ?? anchor.closest(selector);
-  if (marked('[data-tooltip=always]') || marked(DISABLED)) {
+  if (marked(DISABLED)) {
+    return true;
+  }
+  const choice = choiceFor({ told, anchor }, groups);
+  if (submenuItem(anchor)) {
+    return choice?.shown === true && choice.submenus === true;
+  }
+  if (marked('[data-tooltip=always]')) {
     return true;
   }
   if (cutIn({ told, anchor }).length > 0) {
     return true;
   }
-  const group = anchor.closest<HTMLElement>('[data-tooltip-group]')?.dataset.tooltipGroup;
-  const choice = group !== undefined && Object.hasOwn(groups, group) ? groups[group] : undefined;
   if (!choice || choice.shown) {
     return true;
   }
@@ -308,7 +326,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     if (!tooltipShows({ told, anchor }, toValue(groups))) {
       return;
     }
-    if (moving) {
+    if (moving && !submenuItem(anchor)) {
       show();
     } else {
       waiting = setTimeout(show, TOOLTIP_DELAY_MS);

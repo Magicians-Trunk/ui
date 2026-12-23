@@ -417,6 +417,25 @@ describe('the Tooltips example', () => {
     );
   });
 
+  it("shows a submenu item's tooltip once its group asks for it, and orders the list from there", async () => {
+    await shown(TooltipsExample);
+    const orderIn = async () => {
+      await press('More actions');
+      return named('[role=menuitem]', 'Order')!;
+    };
+    expect(await rest(await orderIn())).toBeUndefined();
+    await press('More actions');
+    await turnOff('toolbar-submenus');
+    expect(await rest(await orderIn())).toBe('Sets which document is first in the list');
+    await press('Order', '[role=menuitem]');
+    await press('Z to A', '[role=menuitem]');
+    expect(titles()[0]).toBe('The plum tree at the end of the garden, and why it flowers so early');
+    await press('More actions');
+    await press('Order', '[role=menuitem]');
+    await press('A to Z', '[role=menuitem]');
+    expect(titles()[0]).toBe('Soil notes');
+  });
+
   it('adds, orders and deletes its documents', async () => {
     await shown(TooltipsExample);
     await press('New document');
