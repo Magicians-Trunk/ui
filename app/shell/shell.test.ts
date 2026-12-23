@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSSRApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import MagicError from './MagicError.vue';
@@ -13,7 +13,7 @@ import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { TOOLTIP_DELAY_MS } from '../tooltip/useTooltip.ts';
 import { serviceTab } from '../launcher/service-tab.ts';
 import { mountInApp } from '../../test/in-app.ts';
-import { useColorMode, useRouter } from '#imports';
+import { useColorMode, useCookie, useRouter } from '#imports';
 
 describe('MagicError', () => {
   it('titles itself with the message, and keeps the status and data under a closed Details', async () => {
@@ -417,11 +417,25 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     { label: "Change a node's label, kind, issue, milestone, state or clarity", to: '/wizards/b' },
   ];
 
+  /** Opens the column from its strip, as it starts collapsed. */
+  async function bringBack(shell: Awaited<ReturnType<typeof mountInApp>>) {
+    await shell.find(`${column} button[title="Brings back the wizards"]`).trigger('click');
+    await nextTick();
+  }
+  /** Forgets the choice that the page keeps in its cookie. */
+  async function forget() {
+    useCookie('dashboard-sidebar-wizards').value = undefined;
+    await nextTick();
+  }
+  beforeEach(forget);
+  afterEach(forget);
+
   it('lists each wizard by its whole title on the left of the page, wrapping, in a column a person can widen', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [[{ label: 'Initiatives', to: '/' }]], wizards },
       slots: { default: () => 'page-body' },
     });
+    await bringBack(shell);
     const entries = shell.findAll(`${column} nav a`);
     expect(entries.map((entry) => [entry.text(), entry.attributes('href')])).toEqual([
       ['Create an initiative', '/wizards/a'],
@@ -435,31 +449,55 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     expect(shell.findAll('header nav a').map((a) => a.text())).toEqual(['Initiatives']);
     expect(shell.find(`${column} + [data-slot="handle"]`).exists()).toBe(true);
     expect(shell.find(column).attributes('style')).toContain('--width: 16rem');
+    shell.unmount();
   });
 
-  it('collapses to a strip that brings it back, each saying what it does', async () => {
+  it('starts collapsed to a strip that brings it back, each saying what it does', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [], wizards },
     });
+    const collapsed = () => {
+      expect(shell.find(column).attributes('data-collapsed')).toBe('true');
+      expect(shell.findAll(`${column} nav a`)).toHaveLength(0);
+      expect(shell.find(`${column} button[title="Brings back the wizards"]`).text()).toBe(
+        'Wizards',
+      );
+    };
+    collapsed();
+    await bringBack(shell);
+    expect(shell.find(column).attributes('data-collapsed')).toBe('false');
+    expect(shell.findAll(`${column} nav a`)).toHaveLength(2);
     const collapse = shell.find(`${column} button[aria-label="Collapse to a strip"]`);
     expect(collapse.attributes('title')).toBe('Collapses this to a strip');
     await collapse.trigger('click');
     await nextTick();
-    expect(shell.find(column).attributes('data-collapsed')).toBe('true');
-    expect(shell.findAll(`${column} nav a`)).toHaveLength(0);
-    const strip = shell.find(`${column} button[title="Brings back the wizards"]`);
-    expect(strip.text()).toBe('Wizards');
-    await strip.trigger('click');
-    await nextTick();
-    expect(shell.find(column).attributes('data-collapsed')).toBe('false');
-    expect(shell.findAll(`${column} nav a`)).toHaveLength(2);
+    collapsed();
     shell.unmount();
+  });
+
+  it('keeps the choice to open or collapse it for the next page', async () => {
+    const page = () =>
+      mountInApp(MagiciansDashboardShell, {
+        props: { title: 'Workgraph Service', items: [], wizards },
+      });
+    const first = await page();
+    await bringBack(first);
+    first.unmount();
+    const second = await page();
+    expect(second.find(column).attributes('data-collapsed')).toBe('false');
+    await second.find(`${column} button[aria-label="Collapse to a strip"]`).trigger('click');
+    await nextTick();
+    second.unmount();
+    const third = await page();
+    expect(third.find(column).attributes('data-collapsed')).toBe('true');
+    third.unmount();
   });
 
   it('slides out as a drawer from the strip on its edge, on a narrow screen, and away again', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [], wizards },
     });
+    expect(drawer()).toBeNull();
     const strip = shell.find('[data-wizards-strip]');
     expect(strip.text()).toBe('Wizards');
     expect(strip.attributes('title')).toBe('Brings back the wizards');
@@ -502,6 +540,7 @@ describe("MagiciansDashboardShell's column of wizards", () => {
         ],
       },
     });
+    await bringBack(shell);
     const entry = shell.find<HTMLElement>(`${column} nav [title="The notebook is full"]`);
     expect(entry.attributes('aria-description')).toBe('The notebook is full');
     expect(shell.find(column).text()).not.toContain('The notebook is full');
@@ -510,6 +549,10 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     shell.unmount();
   });
 });
+
+const shown = () => document.documentElement.getAttribute('data-magicians-level');
+/** A page's reason for the one level that it does not offer. */
+const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' };
 
 describe('MagiciansLevelStrip', () => {
   it('shows four levels and marks the one picked', async () => {
@@ -524,48 +567,6 @@ describe('MagiciansLevelStrip', () => {
     expect(buttons[2]?.attributes('aria-checked')).toBe('true');
     await buttons[0]?.trigger('click');
     expect(strip.emitted('pick')?.[0]).toEqual(['learning']);
-  });
-});
-
-function declare(content: string) {
-  const meta = document.createElement('meta');
-  meta.name = 'magicians-levels';
-  meta.content = content;
-  document.head.append(meta);
-  return meta;
-}
-async function mounted() {
-  const bar = await mountSuspended(MagiciansLevelBar);
-  await nextTick();
-  return bar;
-}
-
-describe('MagiciansLevelBar', () => {
-  afterEach(() => {
-    localStorage.clear();
-    document.documentElement.removeAttribute('data-magicians-level');
-    Reflect.deleteProperty(globalThis, 'trunk');
-  });
-
-  it('shows the strip in a plain browser, and tells the page its presentation', async () => {
-    const bar = await mounted();
-const shown = () => document.documentElement.getAttribute('data-magicians-level');
-/** A page's reason for the one level that it does not offer. */
-const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' };
-
-    expect(bar.findAll('button[role="radio"]')).toHaveLength(4);
-    expect(bar.find('p').exists()).toBe(false);
-    expect(bar.find('button[role="radio"]').attributes('title')).toContain(
-      'This page looks the same at every level.',
-    );
-    expect(shown()).toBe('learning');
-  });
-
-  it('keeps a picked level for this screen, mirrored until the page declares it', async () => {
-    const bar = await mounted();
-    await bar.findAll('button[role="radio"]')[2]?.trigger('click');
-    expect(shown()).toBe('professional');
-    expect(bar.text()).not.toContain('clicking on');
     for (const button of buttons) {
       expect(button.attributes()).not.toHaveProperty('aria-disabled');
       expect(button.attributes()).not.toHaveProperty('aria-description');
@@ -592,6 +593,44 @@ const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' 
     await strip.setProps({ level: 'tinkering' });
     expect(tinkering.attributes('aria-checked')).toBe('true');
     expect(tinkering.classes()).not.toContain('aria-disabled:opacity-75');
+  });
+});
+
+function declare(content: string) {
+  const meta = document.createElement('meta');
+  meta.name = 'magicians-levels';
+  meta.content = content;
+  document.head.append(meta);
+  return meta;
+}
+async function mounted() {
+  const bar = await mountSuspended(MagiciansLevelBar);
+  await nextTick();
+  return bar;
+}
+
+describe('MagiciansLevelBar', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-magicians-level');
+    Reflect.deleteProperty(globalThis, 'trunk');
+  });
+
+  it('shows the strip in a plain browser, and tells the page its presentation', async () => {
+    const bar = await mounted();
+    expect(bar.findAll('button[role="radio"]')).toHaveLength(4);
+    expect(bar.find('p').exists()).toBe(false);
+    expect(bar.find('button[role="radio"]').attributes('title')).toContain(
+      'This page looks the same at every level.',
+    );
+    expect(shown()).toBe('learning');
+  });
+
+  it('keeps a picked level for this screen, mirrored until the page declares it', async () => {
+    const bar = await mounted();
+    await bar.findAll('button[role="radio"]')[2]?.trigger('click');
+    expect(shown()).toBe('professional');
+    expect(bar.text()).not.toContain('clicking on');
     const again = await mounted();
     expect(again.findAll('button')[2]?.attributes('aria-checked')).toBe('true');
     expect(shown()).toBe('professional');
@@ -601,6 +640,23 @@ const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' 
     localStorage.setItem('magicians-level', 'building');
     const bar = await mounted();
     expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+  });
+
+  it('keeps a level that this page does not offer, and shows the page as at that level', async () => {
+    localStorage.setItem('magicians-level', 'tinkering');
+    const bar = await mountInApp(MagiciansDashboardShell, {
+      props: { title: 'Notes', items: [], levelsNotOffered: NOT_OFFERED },
+    });
+    await nextTick();
+    const tinkering = bar.findAll('button[role="radio"]')[1]!;
+    expect(tinkering.attributes()).toMatchObject({
+      'aria-checked': 'true',
+      'aria-disabled': 'true',
+      title: NOT_OFFERED.tinkering,
+    });
+    expect(shown()).toBe('learning');
+    expect(localStorage.getItem('magicians-level')).toBe('tinkering');
+    bar.unmount();
   });
 
   it('works for the visit, and keeps no choice, when the browser blocks storage', async () => {
@@ -642,23 +698,6 @@ const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' 
   it('leaves the level to the frame inside the app, which already shows the strip', async () => {
     Reflect.set(globalThis, 'trunk', {});
     const bar = await mounted();
-  it('keeps a level that this page does not offer, and shows the page as at that level', async () => {
-    localStorage.setItem('magicians-level', 'tinkering');
-    const bar = await mountInApp(MagiciansDashboardShell, {
-      props: { title: 'Notes', items: [], levelsNotOffered: NOT_OFFERED },
-    });
-    await nextTick();
-    const tinkering = bar.findAll('button[role="radio"]')[1]!;
-    expect(tinkering.attributes()).toMatchObject({
-      'aria-checked': 'true',
-      'aria-disabled': 'true',
-      title: NOT_OFFERED.tinkering,
-    });
-    expect(shown()).toBe('learning');
-    expect(localStorage.getItem('magicians-level')).toBe('tinkering');
-    bar.unmount();
-  });
-
     expect(bar.find('header').exists()).toBe(false);
     expect(shown()).toBeNull();
   });

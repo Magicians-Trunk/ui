@@ -62,7 +62,7 @@ vp run live:check
 
 ## "Trunk" UI
 
-* dashboard frame - the frame of every dashboard and the Launcher.
+* dashboard frame - the frame of every dashboard and the Launcher. Its wizards are in a column on the left of the page, which starts collapsed to a strip that brings it back. Once the person opens or collapses the column, it keeps that choice, as it keeps its size. On a narrow screen, the column is a drawer.
 * windowing - the one layout of editor groups, splits and drawers. See Windowing.
 * MagiciansAiToggle - the AI switch: a light beside an on and off switch. The light is green while AI is on and red while it is off. It is yellow while AI is on its way on or off, broken or not known. A person who can't flip the switch still reaches it with the keyboard, and its tooltip says why.
 * MagicError - an error from a SERVICE, with its message as its title. Its Details show the error's status and data, where it has them.
