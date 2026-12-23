@@ -42,7 +42,7 @@ vp run storybook
 ```
 
 * Stories - each component has a main story. Its controls change the component's props.
-* Examples - eight groups of components have an example: Forms, Native controls, Windowing, Menus, Tooltips, Cards, Dashboard frame, and Tree and reader. Each one does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
+* Examples - eight groups of components have an example: Forms, Native controls, Windowing, Menus, Tooltips, Cards, Dashboard frame, and Tree and reader. Windowing has a second one, for preview tabs. Each one does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
 * Light and dark - the toolbar switches the stories between Light, Dark and System.
 
 The static build of the playground also works under a path of a site, such as `/ui/playground/`. To check this, run these commands. The first one installs a headless Chromium in the checkout's `.scratch/` folder. The last one serves the build under that path, and opens it in that browser. CI does not run this check.
@@ -149,6 +149,20 @@ A tab also moves with no drag, from its right-click menu and the Window menu:
 * Split Up, Split Down, Split Left and Split Right - a new group beside the active one. An editor opens again in it, as a second editor of the same document. A view moves into it, as a view is in one place at a time.
 * Move to Group - the tab goes to another group, which the menu lists by name.
 * Move into New Window - the tab goes to a window of its own. Move into Main Window brings it back to the group it left.
+
+### Tabs that do not fit
+
+* Scroll - the tabs of a bar share its width. A tab that shows its name takes 6rem at least. Where every tab of the bar has a symbol, a tab takes 2.75rem at least, and the symbols can stand for the names. A bar with more tabs than fit then scrolls sideways. The tab that shows scrolls into sight.
+* List of tabs - while the tabs do not fit, a "..." button at the end of the bar lists every open tab of the group. A choice there shows the tab, and scrolls the bar to it. The keyboard and a screen reader reach the button and its list. A tab that can't show now stays in the list, and its tooltip says why.
+* A frame that places its tabs - an app whose own frame places each tab gives the least width to its layout, as `leastTab`. `leastTabOf` works it out from the tabs.
+
+### Preview tabs
+
+A preview tab shows an item until the next preview takes its place. A group has at most one. Its name is in italics after an eye, and a screen reader hears "Preview." A bar that shows symbols in place of names says it in the tab's name and tooltip. A name that stands in for a title is in grey italics, with no eye.
+
+* Open a preview - `openPreview` puts an item in the place of the group's preview, or beside the tab that shows. An item that is open already only shows.
+* Keep a preview - a double click on the tab asks the app to keep it, as a normal tab, and `keepTab` does so. The app can also keep it by itself, such as on the first edit. A move of the tab keeps it too.
+* From the keyboard - the double click is for the pointer alone. So an app gives a menu item and a key that keep the preview, such as Keep Open in the tab's right-click menu. The playground's Preview tabs example has both.
 
 ### Fold and size
 

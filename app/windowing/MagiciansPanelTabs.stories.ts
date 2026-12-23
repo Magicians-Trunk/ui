@@ -48,6 +48,30 @@ export const Main: StoryObj<typeof MagiciansPanelTabs> = {
   },
 };
 
+/**
+ * More tabs than fit, so the bar scrolls sideways, and its "..." button lists every tab. Winter is
+ * a preview. Autumn has no title, so its first line stands in.
+ */
+export const MoreThanFit: StoryObj<typeof MagiciansPanelTabs> = {
+  args: {
+    label: 'Open documents',
+    active: 'winter',
+    focused: 'winter',
+    canCollapse: true,
+    tabs: [
+      ...['Spring', 'Summer', 'Soil', 'Seeds', 'Water', 'Tools', 'Beds', 'Bees'].map((title) => ({
+        id: title.toLowerCase(),
+        title,
+        says: `Shows ${title}`,
+        closable: true,
+      })),
+      { id: 'autumn', title: 'The leaves came down', untitled: true, closable: true },
+      { id: 'winter', title: 'Winter', says: 'Shows Winter', preview: true, closable: true },
+    ],
+  },
+  decorators: [() => ({ template: '<div class="w-96"><story /></div>' })],
+};
+
 /** Two groups, each with both of its buttons. Only the first has the focus, which its tab shows. */
 export const Buttons: StoryObj<typeof MagiciansPanelTabs> = {
   render: () => ({

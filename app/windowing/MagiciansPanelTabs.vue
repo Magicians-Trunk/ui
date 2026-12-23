@@ -15,14 +15,20 @@
  * (`useNamesFit`). A name that only stands in for a title shows in grey italic, and a screen
  * reader hears that it has no title. A tab that can't show now greys out, unless it is the one
  * that shows: its name in the dimmed text colour, which still reads at 4.5:1, and a symbol alone
- * as an icon-only button greys out (`ICON_DISABLED_LOOK`).
+ * as an icon-only button greys out (`ICON_DISABLED_LOOK`). A preview tab has its name in italics
+ * after an eye, and a double click on it asks the app to keep it. A bar with more tabs than fit
+ * scrolls sideways, and a button past its tabs lists them all (`PanelTabsList`).
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
 import { computed, nextTick, useTemplateRef } from 'vue';
+import { leastTabOf } from './panel-tabs.ts';
 import type { PanelTab, TabSide } from './panel-tabs.ts';
+import PanelTabsList from './PanelTabsList.vue';
 import { metrics } from './sizes.ts';
+import { heardOf, nameLook, PREVIEW_ICON } from './tab-marks.ts';
 import { useNamesFit } from './useNamesFit.ts';
+import { useTabsOverflow } from './useTabsOverflow.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
 
@@ -66,6 +72,8 @@ const emit = defineEmits<{
   /** A press on the empty part of the bar, which can carry the whole group. */
   pressBar: [event: PointerEvent];
   close: [panel: string];
+  /** A double click on a preview tab, which asks the app to keep it as a normal tab. */
+  keep: [panel: string];
   collapse: [];
   /** A right click on a tab, which asks for its menu. */
   menu: [panel: string];
@@ -74,10 +82,10 @@ const emit = defineEmits<{
 }>();
 
 /** How many tabs share the strip, when the frame leaves it to the strip: each between the
- * layout's `minTab` and `maxTab`, as `tabsIn` shares it. */
+ * bar's least width (`leastTabOf`) and the layout's `maxTab`, as `tabsIn` shares it. */
 const shared = computed(() => ({
   '--tabs': String(Math.max(1, props.tabs.length)),
-  '--tab-least': `${metrics.minTab}rem`,
+  '--tab-least': `${leastTabOf(props.tabs)}rem`,
   '--tab-most': `${metrics.maxTab}rem`,
 }));
 
@@ -99,10 +107,23 @@ function clicked(event: MouseEvent, panel: string) {
 }
 
 const list = useTemplateRef<HTMLElement>('list');
+const { overflows, scrollTo } = useTabsOverflow({
+  strip: list,
+  button: useTemplateRef<HTMLElement>('more'),
+  tabs: () => props.tabs,
+  active: () => props.active,
+});
+/** Shows the tab that the person chose in the list, and scrolls to it, also where it shows now. */
+function chosen(panel: string) {
+  activate(panel);
+  scrollTo(panel);
+}
 
 const namesFit = useNamesFit(list, () => props.tabs.map(({ title }) => title).join('\n'));
 /** Whether the tabs show their symbols, for want of room for their names. */
 const symbols = computed(() => !namesFit.value && props.tabs.every(({ symbol }) => symbol));
+/** A tab's name where its symbol stands for it, which also says that it is a preview. */
+const symbolName = (tab: PanelTab) => (tab.preview ? `${tab.title} (preview)` : tab.title);
 /** A tab's tooltip: why it waits, or what it does. With its symbol alone, its name comes first. */
 function tooltipOf(tab: PanelTab) {
   if (tab.refused !== undefined) {
@@ -111,7 +132,7 @@ function tooltipOf(tab: PanelTab) {
   if (!symbols.value) {
     return tab.says ?? tab.title;
   }
-  return tab.says === undefined ? tab.title : `${tab.title}. ${tab.says}`;
+  return tab.says === undefined ? symbolName(tab) : `${symbolName(tab)}. ${tab.says}`;
 }
 /** The button of a tab, by the panel it shows. */
 const buttonOf = (panel: string) =>
@@ -195,31 +216,28 @@ function closed(tab: PanelTab) {
 /** Whether Delete closes a tab now: one that closes, does not wait, and nothing keeps open. */
 const closesByKey = (tab: PanelTab) =>
   tab.closable === true && tab.refused === undefined && tab.closeRefused === undefined;
-/** What a screen reader hears of a tab whose name stands in for a title. */
-const NO_TITLE = 'No title.';
 /**
- * What a screen reader hears of a tab besides its name: that the name stands in for a title, then
- * why it waits, or that Delete closes it.
+ * What a screen reader hears of a tab besides its name: what kind of tab it is, then why it waits,
+ * or that Delete closes it. A symbol's own name says that its tab is a preview.
  */
-function describedAs(tab: PanelTab) {
-  const told = [
-    tab.untitled ? NO_TITLE : undefined,
+const describedAs = (tab: PanelTab) =>
+  heardOf(
+    symbols.value ? { ...tab, preview: false } : tab,
     tab.refused ?? (closesByKey(tab) ? 'Delete closes it.' : undefined),
-  ].filter((said) => said !== undefined);
-  return told.length === 0 ? undefined : told.join(' ');
-}
+  );
 </script>
 
 <template>
   <section
     class="flex h-(--windowing-row) shrink-0 bg-muted shadow-[inset_0_-1px_0_var(--ui-border)]"
   >
-    <!-- The bar draws the line under it inside itself, so the chosen tab's own fill covers it. -->
+    <!-- The bar draws the line under it inside itself, so the chosen tab's own fill covers it. A
+      scrollbar would cover half of the tabs, so the bar has none, and the list reaches every tab. -->
     <div
       ref="list"
       role="tablist"
       :aria-label="label"
-      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden"
+      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       @keydown="stepped"
       @pointerdown="barPressed"
     >
@@ -250,7 +268,7 @@ function describedAs(tab: PanelTab) {
           :aria-controls="tab.panelId"
           :tabindex="tab.id === active ? 0 : -1"
           :title="tooltipOf(tab)"
-          :aria-label="symbols ? tab.title : undefined"
+          :aria-label="symbols ? symbolName(tab) : undefined"
           :aria-disabled="tab.refused === undefined ? undefined : 'true'"
           :aria-description="describedAs(tab)"
           :aria-keyshortcuts="closesByKey(tab) ? 'Delete Backspace' : undefined"
@@ -258,6 +276,7 @@ function describedAs(tab: PanelTab) {
           @pointerdown="emit('press', $event, tab.id)"
           @mousedown="shown($event, tab.id)"
           @click="clicked($event, tab.id)"
+          @dblclick="tab.preview && emit('keep', tab.id)"
           @contextmenu="rightClicked($event, tab.id)"
         >
           <UIcon
@@ -268,13 +287,17 @@ function describedAs(tab: PanelTab) {
           />
           <USkeleton v-if="tab.loading" class="h-3 min-w-0 flex-1" />
           <UIcon v-else-if="symbols" :name="tab.symbol!" class="mx-auto size-4 shrink-0" />
-          <span
-            v-else
-            class="min-w-0 flex-1 truncate"
-            :class="tab.untitled && 'text-muted italic'"
-            data-slot="tab-name"
-            >{{ tab.title }}</span
-          >
+          <template v-else>
+            <UIcon
+              v-if="tab.preview"
+              :name="PREVIEW_ICON"
+              class="size-3 shrink-0"
+              data-slot="preview-mark"
+            />
+            <span class="min-w-0 flex-1 truncate" :class="nameLook(tab)" data-slot="tab-name">{{
+              tab.title
+            }}</span>
+          </template>
         </button>
         <button
           v-if="tab.closable"
@@ -293,9 +316,18 @@ function describedAs(tab: PanelTab) {
         </button>
       </div>
     </div>
+    <div
+      v-if="overflows"
+      ref="more"
+      class="relative -ml-px flex shrink-0 items-center border-l border-muted pl-1 text-muted"
+      data-slot="tabs-list"
+    >
+      <PanelTabsList :tabs="tabs" :active="active" @choose="chosen" />
+    </div>
     <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
     <div
-      class="relative -ml-px flex shrink-0 items-center gap-0.5 border-l border-muted px-1 text-muted empty:hidden"
+      class="relative flex shrink-0 items-center gap-0.5 px-1 text-muted empty:hidden"
+      :class="!overflows && '-ml-px border-l border-muted'"
       data-slot="bar-buttons"
     >
       <slot name="controls" />

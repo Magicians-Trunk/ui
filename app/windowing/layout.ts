@@ -28,6 +28,11 @@ export interface Group {
    * in. Any other group goes once its last tab leaves.
    */
   lasting?: boolean;
+  /**
+   * The tab that is a preview, which the next preview opened in the group takes the place of
+   * (`layout-preview.ts`). Any move of the tab keeps it, as a normal tab.
+   */
+  preview?: string;
 }
 
 /** A split: its parts, side by side or one over another, with a weight for each. */
@@ -203,6 +208,9 @@ function removeFrom(holder: Group | Drawer, panel: string): void {
   holder.panels.splice(at, 1);
   if (holder.active === panel) {
     holder.active = holder.panels[Math.min(at, holder.panels.length - 1)] ?? null;
+  }
+  if ('preview' in holder && holder.preview === panel) {
+    delete holder.preview;
   }
 }
 

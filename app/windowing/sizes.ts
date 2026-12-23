@@ -31,8 +31,13 @@ export const metrics = {
   gutter: 0.375,
   /** Room at the end of a tab row for its buttons. */
   rowControls: 4.5,
-  /** The least and the most width of a tab, which share their row alike between the two. */
+  /**
+   * The least and the most width of a tab, which share their row alike between the two. A tab that
+   * shows its name takes `minNamedTab` at least, so the name reads. One in a bar that can show
+   * symbols in place of names takes `minTab`.
+   */
   minTab: 2.75,
+  minNamedTab: 6,
   maxTab: 11.25,
   /** The least that the layout draws any group at, across and along. */
   least: 10,
@@ -74,6 +79,7 @@ export function pixels(rem: number = BASE_REM): Metrics {
     gutter: px(metrics.gutter),
     rowControls: px(metrics.rowControls),
     minTab: px(metrics.minTab),
+    minNamedTab: px(metrics.minNamedTab),
     maxTab: px(metrics.maxTab),
     least: px(metrics.least),
     sideZone: metrics.sideZone,

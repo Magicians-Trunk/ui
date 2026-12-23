@@ -11,6 +11,7 @@ import { describeDrop, LEAVES } from './drag.ts';
 import type { DropPicture } from './drag.ts';
 import { followPress, isElement } from './follow-press.ts';
 import type { Point } from './follow-press.ts';
+import { drawnTabs } from './drawn-tabs.ts';
 import { WIDE } from './sizes.ts';
 
 /** What a drag carries: one panel by its tab, or a whole group by its tab bar. */
@@ -104,7 +105,14 @@ function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: 
     if (lead === null) {
       return undefined;
     }
-    const hit = dropTargetAt(now, windowRects(now, fit()), lead, at.x, at.y, rules?.(lead));
+    const hit = dropTargetAt(
+      now,
+      drawnTabs(windowRects(now, fit())),
+      lead,
+      at.x,
+      at.y,
+      rules?.(lead),
+    );
     const target = hit?.target;
     if (what.kind === 'group' && target && joinsAway(now, what.groupId, target)) {
       return undefined;
