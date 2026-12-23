@@ -53,6 +53,8 @@ export interface SplitWindowOptions {
   fold: () => boolean;
   /** The height, in rem, that a group's fixed rows under its tab bar need. */
   rows?: (group: Group) => number;
+  /** The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it. */
+  leastTab?: WindowFit['leastTab'];
   /** The height, in rem, of the window's own title bar over the panels. With nothing said, none. */
   titleBar?: number;
 }
@@ -183,7 +185,14 @@ const UNMEASURED = { w: 1024, h: 768 };
  * one at a time, from the strip it leaves at its edge. The panels share the whole window. What the
  * groups hold, and where the layout lives, are the app's.
  */
-export function useSplitWindow({ layout, keep, fold, rows, titleBar = 0 }: SplitWindowOptions) {
+export function useSplitWindow({
+  layout,
+  keep,
+  fold,
+  rows,
+  leastTab,
+  titleBar = 0,
+}: SplitWindowOptions) {
   const top = titleBar * BASE_REM;
   const box = ref({ x: 0, y: top, w: UNMEASURED.w, h: UNMEASURED.h - top });
   const remPx = ref(BASE_REM);
@@ -197,6 +206,7 @@ export function useSplitWindow({ layout, keep, fold, rows, titleBar = 0 }: Split
     keep: keep(),
     rem: remPx.value,
     rows,
+    leastTab,
   });
   const room = computed(() => ({ keep: keep(), fold: fold() }));
   const rects = computed(() => windowRects(layout.value, fit()));

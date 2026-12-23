@@ -1,9 +1,10 @@
 import type { GroupRects, Rects, TabRect } from './layout-rects.ts';
 import { paneId } from './split-window.ts';
+import { tabCell } from './tab-cell.ts';
 
 /** A tab where the page draws it now, or where the layout puts it while the page draws none. */
 function drawn(pane: HTMLElement | null, tab: TabRect): TabRect {
-  const cell = pane?.querySelector(`[data-panel-tab="${tab.panel}"]`)?.getBoundingClientRect();
+  const cell = pane ? tabCell(pane, tab.panel)?.getBoundingClientRect() : undefined;
   return cell && cell.width > 0 ? { ...tab, rect: { ...tab.rect, x: cell.x, w: cell.width } } : tab;
 }
 

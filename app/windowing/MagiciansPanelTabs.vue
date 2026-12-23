@@ -17,7 +17,8 @@
  * that shows: its name in the dimmed text colour, which still reads at 4.5:1, and a symbol alone
  * as an icon-only button greys out (`ICON_DISABLED_LOOK`). A preview tab has its name in italics
  * after an eye, and a double click on it asks the app to keep it. A bar with more tabs than fit
- * scrolls sideways, and a button past its tabs lists them all (`PanelTabsList`).
+ * scrolls sideways, and a button past its tabs lists them all (`PanelTabsList`). A press on a tab
+ * that the bar cuts off scrolls it into sight, and the click after it never closes the tab.
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
@@ -26,8 +27,10 @@ import { leastTabOf } from './panel-tabs.ts';
 import type { PanelTab, TabSide } from './panel-tabs.ts';
 import PanelTabsList from './PanelTabsList.vue';
 import { metrics } from './sizes.ts';
+import { tabCell } from './tab-cell.ts';
 import { heardOf, nameLook, PREVIEW_ICON } from './tab-marks.ts';
 import { useNamesFit } from './useNamesFit.ts';
+import { useScrolledPress } from './useScrolledPress.ts';
 import { useTabsOverflow } from './useTabsOverflow.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
@@ -53,6 +56,12 @@ const props = withDefaults(
      * system's. Otherwise the page's usual right-click menu shows.
      */
     tabMenus?: boolean;
+    /**
+     * Whether the button of a bar whose tabs do not fit asks for the list of tabs, which the app
+     * shows as the system's. An app that draws its panels as views over the page needs this, since
+     * they cover a menu of the page. Otherwise the page's own menu shows.
+     */
+    ownList?: boolean;
     /** Whether the tabs can move among themselves by Shift and an arrow. */
     movable?: boolean;
   }>(),
@@ -63,6 +72,7 @@ const props = withDefaults(
     collapseKeys: undefined,
     showOnPress: true,
     tabMenus: false,
+    ownList: false,
     movable: false,
   },
 );
@@ -77,6 +87,12 @@ const emit = defineEmits<{
   collapse: [];
   /** A right click on a tab, which asks for its menu. */
   menu: [panel: string];
+  /**
+   * A press on the button of the list of tabs, which asks for the app's own list, and the lower
+   * left corner of the button in the page, in pixels. The app shows the tab that the person chooses
+   * there, and calls `scrollTo` for it.
+   */
+  list: [at: { x: number; y: number }];
   /** A movable tab put before or after another. */
   move: [panel: string, target: string, side: TabSide];
 }>();
@@ -107,12 +123,24 @@ function clicked(event: MouseEvent, panel: string) {
 }
 
 const list = useTemplateRef<HTMLElement>('list');
+const more = useTemplateRef<HTMLElement>('more');
+const { pressed, moved, scrolled, isUnder } = useScrolledPress(list);
 const { overflows, scrollTo } = useTabsOverflow({
   strip: list,
-  button: useTemplateRef<HTMLElement>('more'),
+  button: more,
   tabs: () => props.tabs,
   active: () => props.active,
+  scrolled,
 });
+defineExpose({
+  /** Scrolls the bar as little as it takes to show the whole of a tab, by its panel. */
+  scrollTo,
+});
+/** Asks for the app's own list of tabs, under the button. */
+function askedForList() {
+  const { left, bottom } = more.value!.querySelector('button')!.getBoundingClientRect();
+  emit('list', { x: left, y: bottom });
+}
 /** Shows the tab that the person chose in the list, and scrolls to it, also where it shows now. */
 function chosen(panel: string) {
   activate(panel);
@@ -136,7 +164,7 @@ function tooltipOf(tab: PanelTab) {
 }
 /** The button of a tab, by the panel it shows. */
 const buttonOf = (panel: string) =>
-  list.value!.querySelector<HTMLElement>(`[data-panel-tab="${panel}"] [role=tab]`)!;
+  tabCell(list.value!, panel)!.querySelector<HTMLElement>('[role=tab]')!;
 
 /** Moves a tab a step along, past the one beside it, and keeps the focus on it. */
 async function shift(panel: string, step: -1 | 1) {
@@ -213,6 +241,16 @@ function closed(tab: PanelTab) {
   }
 }
 
+/** A click on a close button, unless the press on the tab put the button under the pointer. */
+const closeClicked = (tab: PanelTab) => !isUnder() && closed(tab);
+/** A double click that ends on that button is one on the tab, which keeps a preview. */
+const closeDoubleClicked = (tab: PanelTab) => isUnder() && kept(tab);
+function kept(tab: PanelTab) {
+  if (tab.preview) {
+    emit('keep', tab.id);
+  }
+}
+
 /** Whether Delete closes a tab now: one that closes, does not wait, and nothing keeps open. */
 const closesByKey = (tab: PanelTab) =>
   tab.closable === true && tab.refused === undefined && tab.closeRefused === undefined;
@@ -239,6 +277,8 @@ const describedAs = (tab: PanelTab) =>
       :aria-label="label"
       class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       @keydown="stepped"
+      @pointerdown.capture="pressed"
+      @pointermove="moved"
       @pointerdown="barPressed"
     >
       <div
@@ -276,7 +316,7 @@ const describedAs = (tab: PanelTab) =>
           @pointerdown="emit('press', $event, tab.id)"
           @mousedown="shown($event, tab.id)"
           @click="clicked($event, tab.id)"
-          @dblclick="tab.preview && emit('keep', tab.id)"
+          @dblclick="kept(tab)"
           @contextmenu="rightClicked($event, tab.id)"
         >
           <UIcon
@@ -310,7 +350,8 @@ const describedAs = (tab: PanelTab) =>
           aria-hidden="true"
           tabindex="-1"
           @mousedown.prevent
-          @click.stop="closed(tab)"
+          @click.stop="closeClicked(tab)"
+          @dblclick="closeDoubleClicked(tab)"
         >
           <UIcon name="i-lucide-x" class="block size-3" />
         </button>
@@ -322,7 +363,13 @@ const describedAs = (tab: PanelTab) =>
       class="relative -ml-px flex shrink-0 items-center border-l border-muted pl-1 text-muted"
       data-slot="tabs-list"
     >
-      <PanelTabsList :tabs="tabs" :active="active" @choose="chosen" />
+      <PanelTabsList
+        :tabs="tabs"
+        :active="active"
+        :own="ownList"
+        @choose="chosen"
+        @ask="askedForList"
+      />
     </div>
     <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
     <div

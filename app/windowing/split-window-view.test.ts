@@ -3,17 +3,22 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref, toRaw } from 'vue';
 import { useSplitWindow } from './useSplitWindow.ts';
+import type { SplitWindowOptions } from './useSplitWindow.ts';
 import { find, removePanel } from './layout.ts';
 import { groupOf } from './split-window.ts';
 import type { Layout } from './layout.ts';
-import { pixels } from './sizes.ts';
+import { metrics, pixels } from './sizes.ts';
 import { first, group, split } from '../../test/split-app.ts';
 
 let wideNow = true;
 vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, wideNow));
 
 /** A window of the made-up app's splits, as an app's component uses it. */
-async function windowOf(fold = true, start = first()) {
+async function windowOf(
+  fold = true,
+  start = first(),
+  options: Pick<SplitWindowOptions, 'leastTab'> = {},
+) {
   const layout = ref<Layout>(start);
   let placed!: ReturnType<typeof useSplitWindow>;
   const page = await mountSuspended(
@@ -23,6 +28,7 @@ async function windowOf(fold = true, start = first()) {
           layout,
           keep: () => 'page',
           fold: () => fold,
+          ...options,
         });
         return () => h('div');
       },
@@ -44,6 +50,20 @@ afterEach(() => {
 });
 
 describe('useSplitWindow', () => {
+  it('gives each bar of tabs the least width that the app says', async () => {
+    const asked: (readonly string[])[] = [];
+    const { placed } = await windowOf(true, first(), {
+      leastTab: (panels) => {
+        asked.push(panels);
+        return metrics.maxTab;
+      },
+    });
+    const { groups, rem } = placed.rects.value;
+    const bar = groups.find(({ id }) => id === 'right')!;
+    expect(bar.tabs[0]!.rect.w).toBe(metrics.maxTab * rem);
+    expect(asked).toContainEqual(bar.tabs.map(({ panel }) => panel));
+  });
+
   it("draws each group where the layout puts it, in the whole window, at the page's rem", async () => {
     const { placed, page } = await windowOf();
     resize(2560, 900);

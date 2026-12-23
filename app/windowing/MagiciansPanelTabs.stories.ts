@@ -22,6 +22,7 @@ export const Main: StoryObj<typeof MagiciansPanelTabs> = {
     movable: true,
     showOnPress: true,
     tabMenus: false,
+    ownList: false,
     tabs: [
       { id: 'draft', title: 'Chapter One', says: 'Shows Chapter One', closable: true },
       {

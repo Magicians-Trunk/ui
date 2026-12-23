@@ -72,6 +72,24 @@ describe('createDrag()', () => {
     expect(pictures.at(-1)?.rect).toBeDefined();
   });
 
+  it('lands among the tabs of a scrolled bar where the host draws them', () => {
+    const { drag, fake, layout, pictures } = host(createLayout(['a', 'b', 'c']));
+    const { strip, tabs } = computeRects(layout(), box).groups[0]!;
+    const width = tabs[0]!.rect.w;
+    // The bar is scrolled past its first tab.
+    fake.drawn = (rects) => ({
+      ...rects,
+      groups: rects.groups.map((group) => ({
+        ...group,
+        tabs: group.tabs.map((tab) => ({ ...tab, rect: { ...tab.rect, x: tab.rect.x - width } })),
+      })),
+    });
+    drag.start('c', strip.x + 1, strip.y + 5);
+    expect(pictures.at(-1)!.marker!.x).toBeLessThan(width / 2);
+    drag.end(strip.x + 1, strip.y + 5);
+    expect(allPanels(layout())).toEqual(['a', 'c', 'b']);
+  });
+
   it('names a group with nothing active as this panel', () => {
     const { drag, pictures } = host(
       movePanel(createLayout(['x']), 'x', { kind: 'drawer', edge: 'right' }),
