@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A place's tab strip, as the Trunk's frame and GrimSpec's side panels draw it. It has a tab for
- * each panel, the active one in the page's colour, and the place's buttons at the end. Where the
+ * each panel, each in a cell of its own. The active one has the page's colour and covers the line
+ * under the bar, so it joins its panel. The place's buttons are at the end, past a line. Where the
  * frame has worked out each tab's place, the tab goes there. Otherwise the tabs share the strip as
  * the layout shares it. The arrow keys, Home and End go from tab to tab, as in any list of tabs.
  * They also reach a tab that the strip can't show now, which says why, but the strip doesn't show
@@ -37,6 +38,8 @@ const props = withDefaults(
     carried?: string;
     /** Whether the place can collapse to a strip. With nothing said, it has no button for it. */
     canCollapse?: boolean;
+    /** The keys that collapse it, as the app writes them, which end that button's tooltip. */
+    collapseKeys?: string | undefined;
     /** Whether a press on a tab shows it. A frame that drags tabs says so itself. */
     showOnPress?: boolean;
     /**
@@ -51,6 +54,7 @@ const props = withDefaults(
     focused: undefined,
     carried: undefined,
     canCollapse: undefined,
+    collapseKeys: undefined,
     showOnPress: true,
     tabMenus: false,
     movable: false,
@@ -207,7 +211,10 @@ function describedAs(tab: PanelTab) {
 </script>
 
 <template>
-  <section class="flex h-(--windowing-row) shrink-0 border-b border-default bg-muted">
+  <section
+    class="flex h-(--windowing-row) shrink-0 bg-muted shadow-[inset_0_-1px_0_var(--ui-border)]"
+  >
+    <!-- The bar draws the line under it inside itself, so the chosen tab's own fill covers it. -->
     <div
       ref="list"
       role="tablist"
@@ -224,9 +231,7 @@ function describedAs(tab: PanelTab) {
           tab.place
             ? 'absolute'
             : 'relative w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))] shrink-0',
-          tab.id === active
-            ? 'bg-default text-highlighted'
-            : 'bg-muted text-muted hover:text-default',
+          tab.id === active ? 'bg-default text-highlighted' : 'text-muted hover:text-default',
           tab.id === active && tab.id === focused && 'shadow-[inset_0_2px_0_var(--ui-primary)]',
           tab.id === carried && 'opacity-40',
         ]"
@@ -288,11 +293,16 @@ function describedAs(tab: PanelTab) {
         </button>
       </div>
     </div>
-    <div class="flex shrink-0 items-center gap-0.5 bg-muted px-1 text-muted">
+    <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
+    <div
+      class="relative -ml-px flex shrink-0 items-center gap-0.5 border-l border-default px-1 text-muted empty:hidden"
+      data-slot="bar-buttons"
+    >
       <slot name="controls" />
       <MagiciansPanelCollapse
         v-if="canCollapse !== undefined"
         :can-collapse="canCollapse"
+        :keys="collapseKeys"
         @collapse="emit('collapse')"
       />
     </div>

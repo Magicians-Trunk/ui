@@ -112,7 +112,7 @@ The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/in
 * View - one page or tool, such as a dashboard, the Binder or the Inspector. What it is never decides where it can go.
 * Editor - a document open in a tab. Editors and views mix in any group, and move the same way.
 * Editor group - a place with a tab bar, which holds editors and views. One tab shows at a time. The active editor group is the one with the focus.
-* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end.
+* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end. Each tab has a cell of its own, with a divider. The chosen tab has the colour of its panel, and no line parts the two. In the group with the focus, a bar in the primary colour runs along the top of the chosen tab too. A line sets the tabs apart from the buttons, Move into New Window and Collapse to a strip. Their icons are smaller than a tab's symbol. Each one's tooltip says what it does, with its keys where the app gives them.
 * Split - editor groups or splits, side by side or one over another, with a sash between each two. A split holds splits of its own, with no limit.
 * Sash - the edge between two parts of a split, which resizes them.
 * Strip - what a folded editor group or split leaves in its place: a bar with a button for each of its tabs.

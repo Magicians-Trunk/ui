@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import MagiciansPanelControls from './MagiciansPanelControls.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 
 const meta: Meta<typeof MagiciansPanelTabs> = {
@@ -45,4 +46,33 @@ export const Main: StoryObj<typeof MagiciansPanelTabs> = {
       { id: 'slow', title: 'Loading', closable: true, loading: true },
     ],
   },
+};
+
+/** Two groups, each with both of its buttons. Only the first has the focus, which its tab shows. */
+export const Buttons: StoryObj<typeof MagiciansPanelTabs> = {
+  render: () => ({
+    components: { MagiciansPanelControls, MagiciansPanelTabs },
+    setup: () => ({
+      groups: ['Primary Side Bar', 'Secondary Side Bar'],
+      tabs: [
+        { id: 'details', title: 'Details', says: 'Shows the details of the document' },
+        { id: 'history', title: 'History', says: 'Shows the versions of the document' },
+      ],
+    }),
+    template: `
+      <div class="grid grid-cols-2 gap-4">
+        <div v-for="(group, at) in groups" :key="group" class="border border-default">
+          <MagiciansPanelTabs
+            :label="group"
+            :tabs="tabs"
+            active="details"
+            :focused="at === 0 ? 'details' : undefined"
+            can-collapse
+          >
+            <template #controls><MagiciansPanelControls can-pop-out /></template>
+          </MagiciansPanelTabs>
+          <p class="bg-default p-3 text-sm">The details of the document.</p>
+        </div>
+      </div>`,
+  }),
 };
