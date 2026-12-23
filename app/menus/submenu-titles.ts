@@ -8,8 +8,7 @@ import type { MenuItemShape } from './menu-items.ts';
 type Titled = MenuItemShape & { slot?: string };
 
 /** The `title` of an item that opens a submenu, if it has one. */
-export const submenuTitle = (item: MenuItemShape) =>
-  item.children?.length ? item.title : undefined;
+const submenuTitle = (item: MenuItemShape) => (item.children?.length ? item.title : undefined);
 
 /** The label slots of the items, at any depth, that open a submenu and have a `title`. */
 export function titledLabels(items: Titled[] | Titled[][]): string[] {
@@ -22,4 +21,14 @@ export function titledLabels(items: Titled[] | Titled[][]): string[] {
       ...titledLabels(item.children ?? []),
     ]);
   return [...new Set(names)];
+}
+
+/** The `title` that goes on what a menu's slot draws: that of a submenu's item, on its label. */
+export const titleIn = (name: string, scope: object): string | undefined =>
+  name.endsWith('-label') ? submenuTitle(Reflect.get(scope, 'item')) : undefined;
+
+/** What an item's label says, by the key that the app's attributes name, as Nuxt UI reads it. */
+export function labelIn(scope: object, attrs: Record<string, unknown>): unknown {
+  const key = [attrs.labelKey, attrs['label-key']].find((each) => typeof each === 'string');
+  return Reflect.get(Reflect.get(scope, 'item'), key ?? 'label');
 }

@@ -138,10 +138,10 @@ describe('error text in light mode', () => {
 /** What WCAG AA asks of a control's icon. */
 const AA_ICON = 3;
 
-describe('the icon of an icon button that the person cannot use', () => {
-  const contrastOn = (surface: string, asked: Asked) =>
-    contrast(colourOf('--ui-icon-disabled', asked), colourOf(surface, asked));
+const contrastOn = (surface: string, asked: Asked) =>
+  contrast(colourOf('--ui-icon-disabled', asked), colourOf(surface, asked));
 
+describe('the icon of an icon button that the person cannot use', () => {
   it.each(['light', 'dark'] as const)(
     'is stronger where the person asks for more contrast, in %s mode',
     (theme) => {

@@ -6,10 +6,10 @@
  * menu carries the mark of the tooltip group that it opens from. Every attribute and slot that it gets goes to the menu.
  */
 import type { DropdownMenuItem, DropdownMenuSlots } from '@nuxt/ui';
-import { computed, getCurrentInstance, useAttrs } from 'vue';
+import { computed, getCurrentInstance } from 'vue';
 import { withoutInlineReasons } from './menu-items.ts';
 import MenuGroupMark from './MenuGroupMark.vue';
-import { submenuTitle, titledLabels } from './submenu-titles.ts';
+import { labelIn, titledLabels, titleIn } from './submenu-titles.ts';
 import { UDropdownMenu } from '#components';
 
 const props = defineProps<{ items: T }>();
@@ -21,12 +21,6 @@ const passed = () =>
   [...new Set([...Object.keys(slots), ...titledLabels(shown.value)])].filter(
     (name): name is Slot => name !== 'content-top',
   );
-const titleIn = (name: string, item: DropdownMenuItem | undefined) =>
-  name.endsWith('-label') && item ? submenuTitle(item) : undefined;
-const attrs = useAttrs();
-/** What an item's label says, by the key that the app names for it, as Nuxt UI reads it. */
-const labelOf = (item: DropdownMenuItem) =>
-  item[String(attrs.labelKey ?? attrs['label-key'] ?? 'label')];
 const here = getCurrentInstance()!;
 /** What opens the menu, the first thing that the menu draws. */
 const opener = (): Element | null => here.proxy!.$el.nextElementSibling;
@@ -39,8 +33,8 @@ const opener = (): Element | null => here.proxy!.$el.nextElementSibling;
       <slot name="content-top" v-bind="scope" />
     </template>
     <template v-for="name in passed()" #[name]="scope">
-      <span v-if="titleIn(name, scope?.item)" :title="titleIn(name, scope.item)">
-        <slot :name="name" v-bind="scope">{{ labelOf(scope.item) }}</slot>
+      <span v-if="titleIn(name, scope)" :title="titleIn(name, scope)">
+        <slot :name="name" v-bind="scope">{{ labelIn(scope, $attrs) }}</slot>
       </span>
       <slot v-else :name="name" v-bind="scope" />
     </template>

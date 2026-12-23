@@ -41,7 +41,7 @@ describe('withoutInlineReasons()', () => {
   });
 
   it('disables an unavailable item that opens a submenu, as the menu passes on no other mark', () => {
-    const children = [{ label: 'Body' }];
+    const children = [{ label: 'Body', title: 'Makes it body text' }];
     expect(
       withoutInlineReasons([{ label: 'Style', 'aria-disabled': true, title: REASON, children }]),
     ).toEqual([

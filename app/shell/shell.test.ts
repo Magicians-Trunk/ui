@@ -406,6 +406,12 @@ describe("MagiciansDashboardShell's menu entry that cannot be used now", () => {
   });
 });
 
+/** Forgets the choice that the page keeps in its cookie. */
+async function forget() {
+  useCookie('dashboard-sidebar-wizards').value = undefined;
+  await nextTick();
+}
+
 describe("MagiciansDashboardShell's column of wizards", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -420,11 +426,6 @@ describe("MagiciansDashboardShell's column of wizards", () => {
   /** Opens the column from its strip, as it starts collapsed. */
   async function bringBack(shell: Awaited<ReturnType<typeof mountInApp>>) {
     await shell.find(`${column} button[title="Brings back the wizards"]`).trigger('click');
-    await nextTick();
-  }
-  /** Forgets the choice that the page keeps in its cookie. */
-  async function forget() {
-    useCookie('dashboard-sidebar-wizards').value = undefined;
     await nextTick();
   }
   beforeEach(forget);
@@ -476,19 +477,16 @@ describe("MagiciansDashboardShell's column of wizards", () => {
   });
 
   it('keeps the choice to open or collapse it for the next page', async () => {
-    const page = () =>
-      mountInApp(MagiciansDashboardShell, {
-        props: { title: 'Workgraph Service', items: [], wizards },
-      });
-    const first = await page();
+    const page = { props: { title: 'Workgraph Service', items: [], wizards } };
+    const first = await mountInApp(MagiciansDashboardShell, page);
     await bringBack(first);
     first.unmount();
-    const second = await page();
+    const second = await mountInApp(MagiciansDashboardShell, page);
     expect(second.find(column).attributes('data-collapsed')).toBe('false');
     await second.find(`${column} button[aria-label="Collapse to a strip"]`).trigger('click');
     await nextTick();
     second.unmount();
-    const third = await page();
+    const third = await mountInApp(MagiciansDashboardShell, page);
     expect(third.find(column).attributes('data-collapsed')).toBe('true');
     third.unmount();
   });

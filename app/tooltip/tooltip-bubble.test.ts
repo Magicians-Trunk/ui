@@ -167,30 +167,31 @@ describe("where a list item's tooltip goes", () => {
   });
 });
 
+/** A menu 200 wide at `menu`, whose first item's submenu, 150 wide, is open at `submenu`. */
+function opened(menu: number, submenu: number) {
+  const page = document.createElement('div');
+  page.innerHTML =
+    '<div role="menu"><button role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="sub">Move to</button></div>' +
+    '<div role="menu" id="sub"></div>';
+  document.body.replaceChildren(page);
+  const [list, sub] = page.querySelectorAll('[role=menu]');
+  const item = page.querySelector('button')!;
+  const boxes = [
+    [list, new DOMRect(menu, 100, 200, 90)],
+    [sub, new DOMRect(submenu, 100, 150, 90)],
+    [item, new DOMRect(menu, 104, 200, 24)],
+  ] as const;
+  for (const [element, box] of boxes) {
+    vi.spyOn(element!, 'getBoundingClientRect').mockReturnValue(box);
+  }
+  return item;
+}
+function tooltipOf(item: HTMLElement) {
+  const beside = besideWhat(item, { x: 5, y: 5 });
+  return placeTooltip(beside.rect, size, room, beside.by, TOOLTIP_GAP);
+}
+
 describe('where the tooltip of an item that opens a submenu goes', () => {
-  /** A menu 200 wide at `menu`, whose first item's submenu, 150 wide, is open at `submenu`. */
-  function opened(menu: number, submenu: number) {
-    const page = document.createElement('div');
-    page.innerHTML =
-      '<div role="menu"><button role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="sub">Move to</button></div>' +
-      '<div role="menu" id="sub"></div>';
-    document.body.replaceChildren(page);
-    const [list, sub] = page.querySelectorAll('[role=menu]');
-    const item = page.querySelector('button')!;
-    const boxes = [
-      [list, new DOMRect(menu, 100, 200, 90)],
-      [sub, new DOMRect(submenu, 100, 150, 90)],
-      [item, new DOMRect(menu, 104, 200, 24)],
-    ] as const;
-    for (const [element, box] of boxes) {
-      vi.spyOn(element!, 'getBoundingClientRect').mockReturnValue(box);
-    }
-    return item;
-  }
-  function tooltipOf(item: HTMLElement) {
-    const beside = besideWhat(item, { x: 5, y: 5 });
-    return placeTooltip(beside.rect, size, room, beside.by, TOOLTIP_GAP);
-  }
   afterEach(() => {
     document.body.replaceChildren();
   });

@@ -124,6 +124,12 @@ async function openIn(
   return page;
 }
 
+/** The group whose mark each open menu carries. */
+const groups = () =>
+  [...document.querySelectorAll<HTMLElement>('[role=menu]')].map(
+    (each) => each.dataset.tooltipGroup,
+  );
+
 describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
   it('gives it its title, on its label, and a disabled one its reason', async () => {
     const page = await openIn(menu, { items: WITH_SUBMENUS });
@@ -166,22 +172,17 @@ describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     );
     await runTimers();
-    const groups = () =>
-      [...document.querySelectorAll<HTMLElement>('[role=menu]')].map(
-        (each) => each.dataset.tooltipGroup,
-      );
     expect(groups()).toEqual(['list', 'list']);
     page.unmount();
   });
 
   it('takes the mark of what opens it, and none where there is none', async () => {
     const own = await openIn(menu, { items: ITEMS }, {}, { around: 'list', own: 'row' });
-    const shown = () => document.querySelector<HTMLElement>('[role=menu]')!.dataset.tooltipGroup;
-    expect(shown()).toBe('row');
+    expect(groups()).toEqual(['row']);
     own.unmount();
     vi.useRealTimers();
     const none = await openIn(menu, { items: ITEMS });
-    expect(shown()).toBeUndefined();
+    expect(groups()).toEqual([undefined]);
     none.unmount();
   });
 });
