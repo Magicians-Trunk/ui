@@ -1,3 +1,4 @@
+import { removeFrom } from './layout-holder.ts';
 import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
 import { metrics } from './sizes.ts';
 
@@ -28,6 +29,11 @@ export interface Group {
    * in. Any other group goes once its last tab leaves.
    */
   lasting?: boolean;
+  /**
+   * The tab that is a preview, which the next preview opened in the group takes the place of
+   * (`layout-preview.ts`). Any move of the tab keeps it, as a normal tab.
+   */
+  preview?: string;
 }
 
 /** A split: its parts, side by side or one over another, with a weight for each. */
@@ -196,14 +202,6 @@ export function allPanels(state: Layout): string[] {
     ...groupsOf(state.root).flatMap((g) => g.panels),
     ...edges.flatMap((e) => state.drawers[e].panels),
   ];
-}
-
-function removeFrom(holder: Group | Drawer, panel: string): void {
-  const at = holder.panels.indexOf(panel);
-  holder.panels.splice(at, 1);
-  if (holder.active === panel) {
-    holder.active = holder.panels[Math.min(at, holder.panels.length - 1)] ?? null;
-  }
 }
 
 /**

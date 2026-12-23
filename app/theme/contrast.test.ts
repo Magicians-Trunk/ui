@@ -160,3 +160,16 @@ describe('the icon of an icon button that the person cannot use', () => {
     expect(ICON_DISABLED_LOOK.split(' ')).toContain(`aria-disabled:[${name}:1]`);
   });
 });
+
+describe('the marks on the cards of a catalog', () => {
+  it.each(['light', 'dark'] as const)(
+    'meet AA on their tint and with none, in %s mode',
+    (theme) => {
+      const asked: Asked = { theme, more: false };
+      const [text, info] = [colourOf('--ui-text', asked), colourOf('--ui-info', asked)];
+      const page = colourOf('--ui-bg', asked);
+      expect(contrast(text, page)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(text, over(info, page, TINT))).toBeGreaterThanOrEqual(AA);
+    },
+  );
+});

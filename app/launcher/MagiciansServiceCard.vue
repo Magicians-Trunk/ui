@@ -3,6 +3,7 @@ import { usePresentation } from '../levels/usePresentation.ts';
 import { safeLink, UNSAFE_LINK } from './links.ts';
 import type { ServiceInfo } from './launcher.ts';
 import { uptime } from './uptime.ts';
+import ServiceWidget from './ServiceWidget.vue';
 import MagiciansAppLinks from './MagiciansAppLinks.vue';
 import MagiciansStatusBadge from './MagiciansStatusBadge.vue';
 import { UCard, UIcon, UBadge, UButton } from '#components';
@@ -10,7 +11,7 @@ import { computed } from 'vue';
 
 /**
  * A SERVICE in a PROJECT, for a person who wants to know if it is on, if it is broken, and if it
- * takes too much of the machine. Only a SERVICE near what it may use says so. The rest say
+ * takes too much of the machine. A SERVICE that provides a widget has it on the card. Only a SERVICE near what it may use says so. The rest say
  * nothing about it. It links to the SERVICE's dashboard, and to each of its other apps in a new
  * tab. A link that `safeLink` refuses stays, disabled, and its tooltip says why. The Professional
  * presentation, which Working mirrors, also shows its image names, ports, containers and uptime.
@@ -73,6 +74,7 @@ const busy = computed(() =>
         </dl>
       </div>
     </div>
+    <ServiceWidget v-if="service.widget" :widget="service.widget" :dashboard="service.dashboard" />
     <template v-if="service.dashboard || service.links?.length" #footer>
       <div class="flex flex-wrap gap-x-2">
         <UButton

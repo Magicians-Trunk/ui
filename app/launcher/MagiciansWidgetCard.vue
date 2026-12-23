@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { safeLink, UNSAFE_LINK } from './links.ts';
 import type { Widget } from './launcher.ts';
-import MagiciansWidgetChart from './MagiciansWidgetChart.vue';
-import MagiciansWidgetLink from './MagiciansWidgetLink.vue';
-import MagiciansWidgetList from './MagiciansWidgetList.vue';
-import MagiciansWidgetStat from './MagiciansWidgetStat.vue';
-import MagiciansWidgetStatus from './MagiciansWidgetStatus.vue';
+import WidgetBody from './WidgetBody.vue';
 import { UCard, UButton } from '#components';
 
 /** A SERVICE's widget on the home view: the title, the SERVICE's link, and the body for its kind. */
@@ -30,10 +26,6 @@ defineProps<{ widget: Widget }>();
         />
       </div>
     </template>
-    <MagiciansWidgetStat v-if="widget.kind === 'stat'" :data="widget.data" />
-    <MagiciansWidgetList v-else-if="widget.kind === 'list'" :data="widget.data" />
-    <MagiciansWidgetLink v-else-if="widget.kind === 'link'" :data="widget.data" />
-    <MagiciansWidgetStatus v-else-if="widget.kind === 'status'" :data="widget.data" />
-    <MagiciansWidgetChart v-else :data="widget.data" />
+    <WidgetBody :widget="widget" />
   </UCard>
 </template>

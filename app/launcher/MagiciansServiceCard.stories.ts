@@ -23,6 +23,22 @@ const jellyfin: ServiceInfo = {
 
 export const Main: StoryObj<typeof MagiciansServiceCard> = { args: { service: jellyfin } };
 
+/** A SERVICE that provides a widget, whose link leads to a page of its own. */
+export const WithWidget: StoryObj<typeof MagiciansServiceCard> = {
+  args: {
+    service: {
+      ...jellyfin,
+      widget: {
+        id: 'plays',
+        title: 'Plays today',
+        link: 'https://jf.example.test/web/#/plays',
+        kind: 'stat',
+        data: { value: 7, label: 'since midnight' },
+      },
+    },
+  },
+};
+
 /** The Professional presentation, which Working mirrors: what runs the SERVICE, and its uptime. */
 export const Professional: StoryObj<typeof MagiciansServiceCard> = {
   decorators: [

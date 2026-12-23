@@ -103,4 +103,27 @@ export interface ServiceInfo {
   ports?: number[];
   containers?: string[];
   runningSince?: string;
+  /** The widget that the SERVICE provides, which its card shows. */
+  widget?: Widget;
+}
+
+/**
+ * An app or a package of a catalog, as MagiciansAppCard and MagiciansPackageCard show it. The app
+ * that shows the catalog decides each of these.
+ */
+export interface CatalogItem {
+  name: string;
+  description: string;
+  status: 'available' | 'installed';
+  /** Where it comes from: an Open Source Package, or Our Package. */
+  source: 'open-source' | 'ours';
+  /** Whether the card is marked Includes Payments. */
+  payments?: boolean;
+  /** Whether the card is marked Includes AI Features. */
+  ai?: boolean;
+  /** Its icon. With none, the card shows one for its kind. */
+  icon?: string;
+  version?: string;
+  /** What the card's button does, Install unless it says otherwise. */
+  action?: string;
 }

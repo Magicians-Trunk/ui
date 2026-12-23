@@ -22,13 +22,16 @@ export interface WindowFit {
   rem: number;
   /** The height, in rem, that a group's fixed rows under its tab row need. */
   rows?: (group: Group) => number;
+  /** The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it. */
+  leastTab?: Fit['leastTab'];
 }
 
 /** What the layout draws a wide window by. */
-export const fitOf = ({ keep, fold, rem, rows }: WindowFit): Fit => ({
+export const fitOf = ({ keep, fold, rem, rows, leastTab }: WindowFit): Fit => ({
   room: { keep, fold },
   rem,
   rows,
+  leastTab,
 });
 
 /** Everything a wide window draws, where it draws it. */
