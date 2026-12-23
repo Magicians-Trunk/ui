@@ -78,13 +78,15 @@ describe('MagiciansPanelDrop', () => {
 describe('MagiciansPanelControls', () => {
   it('moves the tab the group shows into a window of its own, where the app can', async () => {
     const controls = await mountSuspended(MagiciansPanelControls, {
-      props: { name: 'History', canPopOut: true },
+      props: { canPopOut: true },
     });
     const popOut = controls.find('button');
     expect(popOut.attributes()).toMatchObject({
-      'aria-label': 'Move History into New Window',
+      'aria-label': 'Move into New Window',
       title: 'Moves into a new window',
     });
+    await controls.setProps({ keys: '⌃⌘N' });
+    expect(popOut.attributes('title')).toBe('Moves into a new window (⌃⌘N)');
     await popOut.trigger('click');
     expect(controls.emitted('popOut')).toHaveLength(1);
     // A tab that can't have one keeps the button, disabled, with why.

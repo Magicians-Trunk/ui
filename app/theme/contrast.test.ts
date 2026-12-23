@@ -1,47 +1,62 @@
-/** The error colour's contrast in light mode, on the surfaces that the theme draws it on. */
+/** The contrast of the theme's error text and disabled icons, on the surfaces it draws them on. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import colors from 'tailwindcss/colors';
 import { compileStyle } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
-import { DISABLED_LOOK } from './disabled-look.ts';
+import { DISABLED_LOOK, ICON_DISABLED_LOOK } from './disabled-look.ts';
 import { useAppConfig } from '#imports';
 
 type Rgb = readonly [red: number, green: number, blue: number];
 
-/** The tokens that a stylesheet sets for light mode, when the person asks for no more contrast. */
-function lightTokens(file: string) {
-  const tokens = new Map<string, string>();
+/** The theme that a rule is for, and whether the person asks for more contrast. */
+interface Asked {
+  theme: 'light' | 'dark';
+  more: boolean;
+}
+
+/** What a stylesheet sets in the rules that name a selector, for the contrast that is asked for. */
+function declared(file: string, selector: string, more: boolean) {
+  const found = new Map<string, string>();
   compileStyle({
     filename: file,
     id: 'theme',
     source: readFileSync(file, 'utf8'),
     postcssPlugins: [
       {
-        postcssPlugin: 'light tokens',
+        postcssPlugin: 'declared',
         Rule(rule: {
           selectors: string[];
           parent?: { name?: string };
           each: (seen: (part: { prop?: string; value?: string }) => void) => void;
         }) {
-          if (!rule.selectors.includes('.light') || rule.parent?.name === 'media') {
+          if (!rule.selectors.includes(selector) || (rule.parent?.name === 'media') !== more) {
             return;
           }
           rule.each(({ prop, value }) => {
-            if (prop?.startsWith('--') && value !== undefined) {
-              tokens.set(prop, value);
+            if (prop !== undefined && value !== undefined) {
+              found.set(prop, value);
             }
           });
         },
       },
     ],
   });
-  return tokens;
+  return found;
 }
 
-const layer = lightTokens(join(import.meta.dirname, 'main.css'));
-const nuxtUi = lightTokens(createRequire(import.meta.url).resolve('@nuxt/ui/runtime/index.css'));
+const LAYER = join(import.meta.dirname, 'main.css');
+const NUXT_UI = createRequire(import.meta.url).resolve('@nuxt/ui/runtime/index.css');
+
+/** The tokens that the page has: Nuxt UI's, under the layer's own, under those of more contrast. */
+const tokensOf = ({ theme, more }: Asked) =>
+  new Map([
+    ...declared(NUXT_UI, `.${theme}`, false),
+    ...declared(LAYER, `.${theme}`, false),
+    ...(more ? declared(LAYER, `.${theme}`, true) : []),
+  ]);
+const LIGHT: Asked = { theme: 'light', more: false };
 
 /** Red, green and blue of an `oklch()` colour, each as linear light from 0 to 1. */
 function linear(oklch: string): Rgb {
@@ -67,15 +82,15 @@ function encoded(light: number) {
 const decoded = (part: number) =>
   part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
 
-/** The colour a token gives in light mode, such as `var(--ui-color-error-800)`, as sRGB. */
-function colourOf(token: string): Rgb {
-  const value = layer.get(token) ?? nuxtUi.get(token)!;
+/** The colour a token gives, such as `var(--ui-color-error-800)`, as sRGB. */
+function colourOf(token: string, asked: Asked = LIGHT): Rgb {
+  const value = tokensOf(asked).get(token)!;
   if (value === '#fff') {
     return [1, 1, 1];
   }
-  const [, name, step] = /^var\(--ui-color-(\w+)-(\d+)\)$/u.exec(value)!;
-  const palette = Reflect.get(colors, Reflect.get(useAppConfig().ui.colors, name!));
-  const [red, green, blue] = linear(Reflect.get(palette, step!));
+  const named = /^var\(--ui-color-(\w+)-(\d+)\)$/u.exec(value);
+  const palette = named && Reflect.get(colors, Reflect.get(useAppConfig().ui.colors, named[1]!));
+  const [red, green, blue] = linear(palette ? Reflect.get(palette, named[2]!) : value);
   return [encoded(red), encoded(green), encoded(blue)];
 }
 
@@ -117,5 +132,31 @@ describe('error text in light mode', () => {
     const error = colourOf('--ui-error');
     const tinted = over(error, colourOf('--ui-bg-elevated'), TINT);
     expect(contrast(error, tinted)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+/** What WCAG AA asks of a control's icon. */
+const AA_ICON = 3;
+
+const contrastOn = (surface: string, asked: Asked) =>
+  contrast(colourOf('--ui-icon-disabled', asked), colourOf(surface, asked));
+
+describe('the icon of an icon button that the person cannot use', () => {
+  it.each(['light', 'dark'] as const)(
+    'is stronger where the person asks for more contrast, in %s mode',
+    (theme) => {
+      for (const surface of ['--ui-bg', '--ui-bg-elevated']) {
+        const more = contrastOn(surface, { theme, more: true });
+        expect(more).toBeGreaterThan(contrastOn(surface, { theme, more: false }));
+        expect(more).toBeGreaterThanOrEqual(AA_ICON);
+      }
+    },
+  );
+
+  it('keeps its full strength there, where another disabled control is a little dimmed', () => {
+    const { opacity } = Object.fromEntries(declared(LAYER, "[aria-disabled='true']", true));
+    const [, name, dimmed] = /^var\((--[\w-]+), ([\d.]+)\)$/u.exec(opacity!)!;
+    expect(Number(dimmed)).toBeLessThan(1);
+    expect(ICON_DISABLED_LOOK.split(' ')).toContain(`aria-disabled:[${name}:1]`);
   });
 });

@@ -58,6 +58,7 @@ describe('MagiciansReasonButton', () => {
       const looks = shown().classList;
       expect(looks).toContain('aria-disabled:text-(--ui-icon-disabled)');
       expect(looks).toContain('aria-disabled:opacity-100');
+      expect(looks).toContain('aria-disabled:[--disabled-opacity:1]');
       expect(looks).not.toContain('aria-disabled:opacity-75');
       wrapper.unmount();
     },

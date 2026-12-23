@@ -1,12 +1,13 @@
 import {
   firstLevel,
   isLevel,
+  levelIds,
   levelAttribute,
   levelsMeta,
   mirroredPresentations,
   presentationFor,
 } from './levels.ts';
-import type { Level } from './levels.ts';
+import type { Level, LevelsNotOffered } from './levels.ts';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from '#imports';
 
@@ -37,12 +38,21 @@ export const inTheApp = () => Reflect.get(globalThis, 'trunk') !== undefined;
 /**
  * A dashboard's level in a plain browser. In the desktop app the frame keeps it for each panel,
  * one to a SERVICE. Here the dashboard keeps its own, the same way. The server cannot tell which
- * of the two it is, so `place` is `loading` until the page is in the browser.
+ * of the two it is, so `place` is `loading` until the page is in the browser. A page that does not
+ * offer the level that the person chose shows the nearest one that it offers, the simpler on a tie,
+ * and the choice stays. A page that offers none shows the choice.
  */
-export function useScreenLevel() {
+export function useScreenLevel(notOffered: () => LevelsNotOffered) {
   const route = useRoute();
   const place = ref<'loading' | 'app' | 'browser'>('loading');
-  const level = ref<Level>(firstLevel);
+  /** The level that the person chose, which this page may not offer. */
+  const chosen = ref<Level>(firstLevel);
+  const level = computed(() =>
+    presentationFor(
+      chosen.value,
+      levelIds.filter((id) => notOffered()[id] === undefined),
+    ),
+  );
   const declared = ref<Level[]>([]);
   const pageFollows = computed(() => declared.value.length > 0);
   const presentation = computed(() =>
@@ -55,7 +65,7 @@ export function useScreenLevel() {
   }
 
   function pick(picked: Level) {
-    level.value = picked;
+    chosen.value = picked;
     keep(picked);
   }
 
@@ -66,7 +76,7 @@ export function useScreenLevel() {
     }
     const saved = kept();
     if (isLevel(saved)) {
-      level.value = saved;
+      chosen.value = saved;
     }
     readDeclared();
     watch(() => route.path, readDeclared, { flush: 'post' });

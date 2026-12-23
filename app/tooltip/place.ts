@@ -74,6 +74,27 @@ export interface Size {
 /** What lists its items one over another, so that a tooltip below one would cover the next. */
 const LIST = '[role=menu], [role=listbox]';
 
+/** A menu's item that opens a submenu: one whose popup is a menu, which `true` says too. */
+const SUBMENU_ITEM = '[role=menu] [role=menuitem]:is([aria-haspopup=menu], [aria-haspopup=true])';
+
+/** The menu's item at or around an element that opens a submenu, if it is in one. */
+export const submenuItem = (at: Element) => at.closest(SUBMENU_ITEM);
+
+/** The box of the submenu that a menu's item has open, if it has. */
+function openSubmenu(anchor: HTMLElement) {
+  const item = submenuItem(anchor);
+  return item?.getAttribute('aria-expanded') === 'true'
+    ? document.getElementById(item.getAttribute('aria-controls')!)?.getBoundingClientRect()
+    : undefined;
+}
+
+/** The boxes of the menus that a submenu opened from, the nearest first, by the item it is named by. */
+function menusBefore(list: Element): DOMRect[] {
+  const from = document.getElementById(list.getAttribute('aria-labelledby') ?? '');
+  const menu = from && submenuItem(from)?.closest(LIST);
+  return menu ? [menu.getBoundingClientRect(), ...menusBefore(menu)] : [];
+}
+
 /** What the pointer can rest on and keep a control's tooltip: the list its item is in, or it. */
 export const heldIn = (anchor: HTMLElement) => anchor.closest<HTMLElement>(LIST) ?? anchor;
 
@@ -103,15 +124,23 @@ export const cursorAt = (pointer: Point): Rect => ({ ...pointer, w: 0, h: CURSOR
 
 /**
  * What a control's tooltip sits beside. An item of a menu or a list has it beside the item's row
- * across the whole list, so that it goes to the list's side and covers no item. Any other control
- * has it at the `pointer` that rested on it, where the pointer was as the tooltip showed. With no
+ * across the whole list, so that it goes to the list's side and covers no item. The row runs across
+ * the item's open submenu too, and across each menu that the item's own opened from, so the tooltip
+ * covers none of them. It tries first the side away from the menu next to the item's. Any other
+ * control has it at the `pointer` that rested on it, where the pointer was as the tooltip showed. With no
  * pointer, as for the keyboard, it sits beside the control.
  */
 export function besideWhat(anchor: HTMLElement, pointer?: Point): Beside {
   const { x, y, width, height } = anchor.getBoundingClientRect();
-  const list = anchor.closest(LIST)?.getBoundingClientRect();
+  const list = anchor.closest(LIST);
   if (list) {
-    return { rect: { x: list.x, y, w: list.width, h: height }, by: 'list' };
+    const own = list.getBoundingClientRect();
+    const submenu = openSubmenu(anchor);
+    const others = [...(submenu ? [submenu] : []), ...menusBefore(list)];
+    const left = Math.min(own.left, ...others.map((menu) => menu.left));
+    const right = Math.max(own.right, ...others.map((menu) => menu.right));
+    const by = others[0] && others[0].left > own.left ? 'submenu' : 'list';
+    return { rect: { x: left, y, w: right - left, h: height }, by };
   }
   if (pointer) {
     return { rect: cursorAt(pointer), by: 'pointer' };
@@ -145,18 +174,29 @@ function fits(side: Side, control: Rect, size: Size, room: Size, gap: number) {
   return at >= 0;
 }
 
-/** The side a tooltip tries first: beside the list for an item in one, else below. */
-export const firstSide = (by: TooltipBy): Side => (by === 'list' ? 'right' : 'bottom');
+/** The sides that a tooltip tries, in order. Where none has room, it goes left. */
+const SIDES: Record<TooltipBy, readonly Side[]> = {
+  pointer: ['bottom', 'top'],
+  control: ['bottom', 'top', 'right'],
+  list: ['right', 'left', 'bottom', 'top'],
+  submenu: ['left', 'right', 'bottom', 'top'],
+};
+
+/**
+ * The side a tooltip tries first: beside the list for an item in one, on the side away from the
+ * menu next to the item's where there is one, else below.
+ */
+export const firstSide = (by: TooltipBy): Side => SIDES[by][0]!;
 
 /**
  * The side of `control` that a tooltip of `size` goes on, in a view of `room`. It goes below it,
  * or above it near the bottom edge. When neither fits it goes beside it: right where it fits, and
  * else left. For an item in a list it tries beside first, right then left, and then below and
- * above, so that it covers no other item while there is room beside the list.
+ * above, so that it covers no other item while there is room beside the list. With the next menu on
+ * the right, it tries left first.
  */
-function sideFor(control: Rect, size: Size, room: Size, listed: boolean, gap: number): Side {
-  const order: Side[] = listed ? ['right', 'left', 'bottom', 'top'] : ['bottom', 'top', 'right'];
-  return order.find((side) => fits(side, control, size, room, gap)) ?? 'left';
+function sideFor(control: Rect, size: Size, room: Size, by: TooltipBy, gap: number): Side {
+  return SIDES[by].find((side) => fits(side, control, size, room, gap)) ?? 'left';
 }
 
 const within = (start: number, size: number, room: number) =>
@@ -187,7 +227,7 @@ export function placeTooltip(rect: Rect, size: Size, room: Size, by: TooltipBy, 
   if (by === 'pointer') {
     return atCursor(rect, size, room, gap);
   }
-  const side = sideFor(rect, size, room, by === 'list', gap);
+  const side = sideFor(rect, size, room, by, gap);
   const at = edgeOn(side, rect, size, gap);
   if (side === 'bottom' || side === 'top') {
     return { x: within(rect.x + (rect.w - size.w) / 2, size.w, room.w), y: at, ...size };
