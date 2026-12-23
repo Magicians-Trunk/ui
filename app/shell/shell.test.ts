@@ -9,6 +9,7 @@ import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
 import MagiciansLevelStrip from '../levels/MagiciansLevelStrip.vue';
 import MagiciansPagePanel from './MagiciansPagePanel.vue';
 import { edgeFade, useScrollEdges } from './useScrollEdges.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { TOOLTIP_DELAY_MS } from '../tooltip/useTooltip.ts';
 import { serviceTab } from '../launcher/service-tab.ts';
 import { mountInApp } from '../../test/in-app.ts';
@@ -526,7 +527,6 @@ describe('MagiciansLevelStrip', () => {
   });
 });
 
-const shown = () => document.documentElement.getAttribute('data-magicians-level');
 function declare(content: string) {
   const meta = document.createElement('meta');
   meta.name = 'magicians-levels';
@@ -549,6 +549,10 @@ describe('MagiciansLevelBar', () => {
 
   it('shows the strip in a plain browser, and tells the page its presentation', async () => {
     const bar = await mounted();
+const shown = () => document.documentElement.getAttribute('data-magicians-level');
+/** A page's reason for the one level that it does not offer. */
+const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' };
+
     expect(bar.findAll('button[role="radio"]')).toHaveLength(4);
     expect(bar.find('p').exists()).toBe(false);
     expect(bar.find('button[role="radio"]').attributes('title')).toContain(
@@ -562,6 +566,32 @@ describe('MagiciansLevelBar', () => {
     await bar.findAll('button[role="radio"]')[2]?.trigger('click');
     expect(shown()).toBe('professional');
     expect(bar.text()).not.toContain('clicking on');
+    for (const button of buttons) {
+      expect(button.attributes()).not.toHaveProperty('aria-disabled');
+      expect(button.attributes()).not.toHaveProperty('aria-description');
+    }
+  });
+
+  it('disables a level that the page does not offer, with its reason, and drops a click on it', async () => {
+    const strip = await mountSuspended(MagiciansLevelStrip, {
+      props: { level: 'learning', levelsNotOffered: NOT_OFFERED },
+    });
+    const tinkering = strip.findAll('button')[1]!;
+    expect(tinkering.attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-description': NOT_OFFERED.tinkering,
+      title: NOT_OFFERED.tinkering,
+    });
+    expect(tinkering.attributes()).not.toHaveProperty('disabled');
+    expect(tinkering.classes()).toEqual(expect.arrayContaining(DISABLED_LOOK.split(' ')));
+    await tinkering.trigger('click');
+    expect(strip.emitted('pick')).toBeUndefined();
+    await strip.findAll('button')[2]!.trigger('click');
+    expect(strip.emitted('pick')).toEqual([['working']]);
+    // The level that the page has now still looks it, also where the page does not offer it.
+    await strip.setProps({ level: 'tinkering' });
+    expect(tinkering.attributes('aria-checked')).toBe('true');
+    expect(tinkering.classes()).not.toContain('aria-disabled:opacity-75');
     const again = await mounted();
     expect(again.findAll('button')[2]?.attributes('aria-checked')).toBe('true');
     expect(shown()).toBe('professional');
@@ -612,6 +642,23 @@ describe('MagiciansLevelBar', () => {
   it('leaves the level to the frame inside the app, which already shows the strip', async () => {
     Reflect.set(globalThis, 'trunk', {});
     const bar = await mounted();
+  it('keeps a level that this page does not offer, and shows the page as at that level', async () => {
+    localStorage.setItem('magicians-level', 'tinkering');
+    const bar = await mountInApp(MagiciansDashboardShell, {
+      props: { title: 'Notes', items: [], levelsNotOffered: NOT_OFFERED },
+    });
+    await nextTick();
+    const tinkering = bar.findAll('button[role="radio"]')[1]!;
+    expect(tinkering.attributes()).toMatchObject({
+      'aria-checked': 'true',
+      'aria-disabled': 'true',
+      title: NOT_OFFERED.tinkering,
+    });
+    expect(shown()).toBe('learning');
+    expect(localStorage.getItem('magicians-level')).toBe('tinkering');
+    bar.unmount();
+  });
+
     expect(bar.find('header').exists()).toBe(false);
     expect(shown()).toBeNull();
   });

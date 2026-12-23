@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { useScreenLevel } from './useScreenLevel.ts';
+import type { LevelsNotOffered } from './levels.ts';
 import MagiciansLevelStrip from './MagiciansLevelStrip.vue';
 import { USkeleton } from '#components';
 
 /** The screen's level above a dashboard, in a plain browser. The desktop app's frame has its own. */
+const { levelsNotOffered = {} } = defineProps<{
+  /** The levels that this page does not offer, each with the page's reason. */
+  levelsNotOffered?: LevelsNotOffered;
+}>();
 const { place, level, pageFollows, pick } = useScreenLevel();
 </script>
 
@@ -18,6 +23,7 @@ const { place, level, pageFollows, pick } = useScreenLevel();
         class="shrink-0"
         :level="level"
         :page-follows="pageFollows"
+        :levels-not-offered="levelsNotOffered"
         @pick="pick"
       />
     </template>
