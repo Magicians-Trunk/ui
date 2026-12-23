@@ -163,7 +163,7 @@ describe('MagiciansPanelTabs', () => {
     const wrapper = await mountTabs({ canCollapse: true });
     const end = wrapper.get('[data-slot=bar-buttons]');
     expect(end.classes()).toEqual(
-      expect.arrayContaining(['border-l', 'border-default', 'empty:hidden']),
+      expect.arrayContaining(['border-l', 'border-muted', 'empty:hidden']),
     );
     expect(end.classes().filter((each) => each.startsWith('bg-'))).toEqual([]);
     await wrapper.setProps({ canCollapse: undefined });

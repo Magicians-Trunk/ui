@@ -226,7 +226,7 @@ function describedAs(tab: PanelTab) {
       <div
         v-for="tab in tabs"
         :key="tab.id"
-        class="group flex cursor-default items-center gap-1 overflow-hidden border-r border-default pr-1 pl-2 text-xs select-none"
+        class="group flex cursor-default items-center gap-1 overflow-hidden border-r border-muted pr-1 pl-2 text-xs select-none"
         :class="[
           tab.place
             ? 'absolute'
@@ -295,7 +295,7 @@ function describedAs(tab: PanelTab) {
     </div>
     <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
     <div
-      class="relative -ml-px flex shrink-0 items-center gap-0.5 border-l border-default px-1 text-muted empty:hidden"
+      class="relative -ml-px flex shrink-0 items-center gap-0.5 border-l border-muted px-1 text-muted empty:hidden"
       data-slot="bar-buttons"
     >
       <slot name="controls" />
