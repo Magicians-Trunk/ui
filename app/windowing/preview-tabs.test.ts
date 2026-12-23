@@ -13,10 +13,10 @@ import type { PanelTab } from './panel-tabs.ts';
 enableAutoUnmount(afterEach);
 afterEach(() => vi.unstubAllGlobals());
 
-const groupIn = (layout: Layout, at = 0) => {
+function groupIn(layout: Layout, at = 0) {
   const { panels, active, preview } = groupsOf(layout.root)[at]!;
   return { panels, active, preview };
-};
+}
 
 describe('a preview in the layout', () => {
   it('opens beside the tab that shows, and the next one takes its place', () => {

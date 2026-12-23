@@ -8,6 +8,7 @@
 import type { ContextMenuItem } from '@nuxt/ui';
 import { computed, ref, toRaw } from 'vue';
 import MagiciansContextMenu from '../menus/MagiciansContextMenu.vue';
+import { isElement } from './follow-press.ts';
 import { keepTab, openPreview } from './layout-preview.ts';
 import { activate, createLayout, groupsOf, removePanel } from './layout.ts';
 import type { Layout } from './layout.ts';
@@ -50,7 +51,10 @@ const keep = (id: string) => change((now) => keepTab(now, id));
 /** The tab that the right-click menu is for. */
 const pressed = ref('');
 function pressedOn(event: MouseEvent) {
-  const tab = (event.target as Element).closest<HTMLElement>('[data-panel-tab]');
+  const tab = event
+    .composedPath()
+    .filter(isElement)
+    .find(({ dataset }) => dataset.panelTab);
   pressed.value = tab?.dataset.panelTab ?? '';
 }
 const menu = computed<ContextMenuItem[]>(() => [

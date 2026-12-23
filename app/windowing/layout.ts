@@ -1,3 +1,4 @@
+import { removeFrom } from './layout-holder.ts';
 import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
 import { metrics } from './sizes.ts';
 
@@ -201,17 +202,6 @@ export function allPanels(state: Layout): string[] {
     ...groupsOf(state.root).flatMap((g) => g.panels),
     ...edges.flatMap((e) => state.drawers[e].panels),
   ];
-}
-
-function removeFrom(holder: Group | Drawer, panel: string): void {
-  const at = holder.panels.indexOf(panel);
-  holder.panels.splice(at, 1);
-  if (holder.active === panel) {
-    holder.active = holder.panels[Math.min(at, holder.panels.length - 1)] ?? null;
-  }
-  if ('preview' in holder && holder.preview === panel) {
-    delete holder.preview;
-  }
 }
 
 /**
