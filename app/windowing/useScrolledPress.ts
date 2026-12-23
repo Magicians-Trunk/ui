@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import type { Ref } from 'vue';
 import { remIn } from '../theme/rem.ts';
 import { metrics } from './sizes.ts';
@@ -23,19 +24,28 @@ export function useScrolledPress(strip: Ref<HTMLElement | null>) {
     Math.hypot(clientX - press.x, clientY - press.y) <
       metrics.carryAfter * remIn(strip.value!.ownerDocument);
 
+  function pressed(event: PointerEvent) {
+    if (!isAt(event)) {
+      press = { x: event.clientX, y: event.clientY, scrolled: false };
+    }
+  }
+  function moved(event: PointerEvent) {
+    if (!isAt(event)) {
+      press = undefined;
+    }
+  }
+  // Vue marks an event at its first listener, and a tab drawn in that same millisecond then misses
+  // it. So the bar hears of a press outside Vue, before its tabs do.
+  watch(
+    strip,
+    (now) => {
+      now?.addEventListener('pointerdown', pressed, true);
+      now?.addEventListener('pointermove', moved, true);
+    },
+    { immediate: true, flush: 'post' },
+  );
+
   return {
-    /** Follows a press on the bar. */
-    pressed(event: PointerEvent) {
-      if (!isAt(event)) {
-        press = { x: event.clientX, y: event.clientY, scrolled: false };
-      }
-    },
-    /** Follows the pointer over the bar. */
-    moved(event: PointerEvent) {
-      if (!isAt(event)) {
-        press = undefined;
-      }
-    },
     /** Says that the bar scrolled. */
     scrolled() {
       if (press) {

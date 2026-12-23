@@ -124,7 +124,7 @@ function clicked(event: MouseEvent, panel: string) {
 
 const list = useTemplateRef<HTMLElement>('list');
 const more = useTemplateRef<HTMLElement>('more');
-const { pressed, moved, scrolled, isUnder } = useScrolledPress(list);
+const { scrolled, isUnder } = useScrolledPress(list);
 const { overflows, scrollTo } = useTabsOverflow({
   strip: list,
   button: more,
@@ -277,8 +277,6 @@ const describedAs = (tab: PanelTab) =>
       :aria-label="label"
       class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       @keydown="stepped"
-      @pointerdown.capture="pressed"
-      @pointermove="moved"
       @pointerdown="barPressed"
     >
       <div
