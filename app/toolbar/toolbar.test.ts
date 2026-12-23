@@ -2,6 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import MagiciansToolButton from './MagiciansToolButton.vue';
 import MagiciansToolToggle from './MagiciansToolToggle.vue';
+import { TOOL_ICON } from './tool-look.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 
 const REASON = 'Open a document first';
@@ -25,7 +26,7 @@ describe('MagiciansToolButton', () => {
     expect(button.attributes()).not.toHaveProperty('aria-disabled');
     expect(button.attributes()).not.toHaveProperty('aria-description');
     expect(button.classes()).toContain('not-aria-disabled:hover:bg-accented');
-    expect(button.find('.iconify').classes()).toContain('size-3.5');
+    expect(button.find('.iconify').classes()).toEqual(expect.arrayContaining(TOOL_ICON.split(' ')));
     await button.trigger('click');
     expect(button.emitted('click')).toHaveLength(1);
   });

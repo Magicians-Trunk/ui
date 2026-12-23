@@ -21,7 +21,7 @@ export interface MenuItemShape {
 export const isOff = (item: MenuItemShape) =>
   item.disabled === true || item['aria-disabled'] === true || item['aria-disabled'] === 'true';
 
-/** An item as the menu draws it: what it got, less a description under an off item. */
+/** An item as the menu draws it: what it got, less a description and a submenu of an off item. */
 export type ShownItem<Item> = Omit<Item, 'description'> & { description?: string };
 
 /** Whether a menu's items are in groups. */
@@ -29,20 +29,22 @@ const grouped = <Item>(items: Item[] | Item[][]): items is Item[][] =>
   items.some((entry) => Array.isArray(entry));
 
 /**
- * One item as the menu draws it: an off item without its description, the reason in its tooltip.
+ * One item as the menu draws it: an off item without its description, the reason in its tooltip. An
+ * off item that opens a submenu goes without its children, as Nuxt UI gives the item of a submenu no
+ * reason, and its keys would open it.
  */
 function shownItem<Item extends MenuItemShape>(item: Item): ShownItem<Item> {
   const { description, ...rest } = item;
-  const children =
-    item.children === undefined ? {} : { children: withoutInlineReasons(item.children) };
   if (!isOff(item)) {
-    return { ...rest, ...(description === undefined ? {} : { description }), ...children };
+    return {
+      ...rest,
+      ...(description === undefined ? {} : { description }),
+      ...(item.children === undefined ? {} : { children: withoutInlineReasons(item.children) }),
+    };
   }
   const reason = item['aria-description'] ?? description ?? item.title;
   const said = reason === undefined ? {} : { title: reason, 'aria-description': reason };
-  // Nuxt UI passes on only `disabled` of an item that opens a submenu.
-  const disabled = item.children?.length ? { disabled: true } : {};
-  return { ...rest, ...children, ...said, ...disabled };
+  return { ...rest, ...said, children: undefined };
 }
 
 /**

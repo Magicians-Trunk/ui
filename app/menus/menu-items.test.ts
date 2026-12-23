@@ -40,19 +40,16 @@ describe('withoutInlineReasons()', () => {
     ]);
   });
 
-  it('disables an unavailable item that opens a submenu, as the menu passes on no other mark', () => {
+  it('draws an off item that opens a submenu as any other off item, with no submenu', () => {
     const children = [{ label: 'Body', title: 'Makes it body text' }];
     expect(
-      withoutInlineReasons([{ label: 'Style', 'aria-disabled': true, title: REASON, children }]),
+      withoutInlineReasons([
+        { label: 'Style', 'aria-disabled': true, title: REASON, children },
+        { label: 'Layout', disabled: true, description: REASON, children },
+      ]),
     ).toEqual([
-      {
-        label: 'Style',
-        disabled: true,
-        'aria-disabled': true,
-        title: REASON,
-        'aria-description': REASON,
-        children,
-      },
+      { label: 'Style', 'aria-disabled': true, title: REASON, 'aria-description': REASON },
+      { label: 'Layout', disabled: true, title: REASON, 'aria-description': REASON },
     ]);
   });
 

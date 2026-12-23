@@ -131,7 +131,7 @@ const groups = () =>
   );
 
 describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
-  it('gives it its title, on its label, and a disabled one its reason', async () => {
+  it('gives it its title, on its label', async () => {
     const page = await openIn(menu, { items: WITH_SUBMENUS });
     const titled = (label: string) => item(label).querySelector('[title]');
     for (const label of ['Move to', 'Copy to']) {
@@ -142,8 +142,36 @@ describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
     expect(item('Share').textContent).toBe('Share');
     expect(item('Open').title).toBe('Opens the document');
     expect(titled('Open')).toBeNull();
-    expect(item('Style').getAttribute('aria-disabled')).toBe('true');
-    expect(titled('Style')?.getAttribute('title')).toBe(REASON);
+    page.unmount();
+  });
+
+  it('gives the reason of one that cannot be used to the keys too, and keeps its submenu closed', async () => {
+    const page = await openIn(menu, { items: WITH_SUBMENUS });
+    const style = item('Style');
+    expect(style.title).toBe(REASON);
+    expect(style.getAttribute('aria-disabled')).toBe('true');
+    expect(style.getAttribute('aria-description')).toBe(REASON);
+    const press = async (key: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      await runTimers();
+    };
+    item('Share').focus();
+    await runTimers();
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(style);
+    await press('ArrowRight');
+    expect(document.querySelectorAll('[role=menu]')).toHaveLength(1);
+    page.unmount();
+  });
+
+  it("reads a label key that is a path, as Nuxt UI's own labels do", async () => {
+    const page = await openIn(menu, {
+      labelKey: 'meta.name',
+      items: [
+        { meta: { name: 'Move to' }, title: MOVES, children: [{ meta: { name: 'Drafts' } }] },
+      ],
+    });
+    expect(item('Move to').querySelector('[title]')?.textContent).toBe('Move to');
     page.unmount();
   });
 
