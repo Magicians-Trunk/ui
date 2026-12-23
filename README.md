@@ -2,6 +2,11 @@
 A Nuxt layer with The Magicians Trunk's shared look and components. It brings Nuxt UI, The Trunk's theme and base styles, and the components that The Trunk's dashboards and desktop apps share. GrimSpec uses it too.
 
 ## Install @magicians/ui
+Run each command in the folder of your Nuxt app. To make a new app first, run this command, and then go to the folder `my-app`:
+```
+pnpm create nuxt@latest my-app
+```
+The install of the new app can stop with `ERR_PNPM_IGNORED_BUILDS`, which names esbuild. The steps below allow that build and finish the install.
 Two of the package's dependencies, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
 ```
@@ -9,22 +14,76 @@ allowBuilds:
   esbuild: true
   vue-demi: true
 ```
-Then install the package:
+Then install the package, and the icons that its components use:
 ```
-pnpm add @magicians/ui
+pnpm add @magicians/ui @iconify-json/lucide
 ```
-Your app also needs `nuxt` and `vue`. The parts for a desktop app also need `electron`.
+The package does not install the icons. In an app without `@iconify-json/lucide`, your app's server gets the icons from Iconify's public server.
+pnpm can also list vue-router as a package that waits for your approval. The layer works without that approval.
+Your app also needs `nuxt` and `vue`, which a new Nuxt app has. The parts for a desktop app also need `electron` (see: Desktop apps).
 
 ## Use the layer
 
-1. Install the package.
-2. Add the layer to your app's `nuxt.config.ts`:
+1. Install the package and the icons.
+2. Add the layer to your app's `nuxt.config.ts`. A new Nuxt app has settings of its own there, which can stay:
 
 ```
 export default defineNuxtConfig({
   extends: ['@magicians/ui'],
 });
 ```
+
+3. Put a first page in your app's `app/app.vue`, in place of all that is there:
+
+```
+<script setup lang="ts">
+import { ref } from 'vue';
+import { UButton } from '#components';
+import MagiciansApp from '@magicians/ui/app/shell/MagiciansApp.vue';
+import MagiciansReasonButton from '@magicians/ui/app/tooltip/MagiciansReasonButton.vue';
+import MagiciansTooltip from '@magicians/ui/app/tooltip/MagiciansTooltip.vue';
+import { useMagiciansUnavailable } from '@magicians/ui/app/tooltip/useMagiciansUnavailable.ts';
+
+useMagiciansUnavailable();
+const cards = ref(0);
+</script>
+
+<template>
+  <MagiciansApp>
+    <main class="flex items-center gap-4 p-8">
+      <MagiciansReasonButton
+        icon="i-lucide-plus"
+        label="Add a card"
+        says="Puts one more card on the table"
+        :reason="cards === 3 ? 'The table holds 3 cards' : undefined"
+        @click="cards += 1"
+      />
+      <UButton
+        icon="i-lucide-minus"
+        label="Take a card"
+        :aria-disabled="cards === 0"
+        :title="cards === 0 ? 'The table has no cards' : 'Takes one card off the table'"
+        @click="cards -= 1"
+      />
+      <p>Cards: {{ cards }}</p>
+    </main>
+    <MagiciansTooltip />
+  </MagiciansApp>
+</template>
+```
+
+4. Start the app, and open the address that it prints:
+
+```
+pnpm dev
+```
+
+The page shows two buttons and a count. Rest the pointer on a button, or go to it with Tab, and its tooltip shows. While the table has no cards, Take a card is in grey. A press on it does nothing, and its tooltip says why.
+
+MagiciansApp is the root of the page. Use it once per app. MagiciansTooltip shows the `title` of each control. Mount it once per page.
+useMagiciansUnavailable drops each press on a control that is `aria-disabled`. Call it once per page. Without it, Take a card still acts while it is in grey.
+A page in the dashboard frame, MagiciansDashboardShell, has the tooltip and drops such presses already. It needs neither of the two.
+
 Your app's pages then use the theme. A page imports each component that it uses by its path. For the node editor, that is `import MagiciansNodeEditor from '@magicians/ui/app/node-editor/MagiciansNodeEditor.vue'`. A component of Nuxt UI comes by its path in `@nuxt/ui/components/` the same way.
 An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc. The playground in a checkout shows each component (see: Develop @magicians/ui).
 
@@ -63,13 +122,13 @@ vp run live:check
 
 ## "Trunk" UI
 
-* dashboard frame - the frame of every dashboard and the Launcher. Its wizards are in a column on the left of the page, which starts collapsed to a strip that brings it back. Once the person opens or collapses the column, it keeps that choice, as it keeps its size. On a narrow screen, the column is a drawer.
+* MagiciansDashboardShell - the dashboard frame, which is the frame of every dashboard and the Launcher. Its wizards are in a column on the left of the page, which starts collapsed to a strip that brings it back. Once the person opens or collapses the column, it keeps that choice, as it keeps its size. On a narrow screen, the column is a drawer.
 * windowing - the one layout of editor groups, splits and drawers. See Windowing.
 * MagiciansAiToggle - the AI switch: a light beside an on and off switch. The light is green while AI is on and red while it is off. It is yellow while AI is on its way on or off, broken or not known. A person who can't flip the switch still reaches it with the keyboard, and its tooltip says why.
 * MagicError - an error from a SERVICE, with its message as its title. Its Details show the error's status and data, where it has them.
-* MagiciansAiSpendPanel - the AI spend total, what each group cost, such as each model or each person, and what each day cost. Each key shows against its budget. Its bar turns red from 90 percent and yellow from 70.
+* MagiciansAiSpendPanel - the AI spend total, what each group cost, such as each model or each person, and what each day cost. MagiciansAiSpendDays draws the days as bars. Each key shows against its budget. Its bar turns red from 90 percent and yellow from 70.
 * MagiciansTypewriter - text that types itself out. A page that sets `instant`, as its "Show it all" button does, shows the rest at once. So does a person who asks for less motion. The text still to come keeps its room, so nothing under it moves.
-* tip - "Don't show this tip again" is the default choice, and "Close, and remind me later" is the other.
+* MagiciansTip - says what something will do. "Don't show this tip again" is the default choice, and "Close, and remind me later" is the other.
 * MagiciansAppLinks - a SERVICE's "Open `<app>`" links, in the dashboard frame's footer and on the Launcher's SERVICE cards only. The frame leads back to the Launcher above the dashboard's name. A link that The Trunk can't open safely does nothing, and its tooltip says why.
 * MagiciansFolderPicker - picks a folder that The Trunk can reach, with nothing to type: a browser over the shared root, or the system dialog in the desktop app. It can pick any folder, a PROJECT, or a new folder. When the system dialog fails, the picker says why, and keeps the folder that the person chose before.
 * MagiciansTooltip - the page's one tooltip, which mounts once per page. With no `groups`, every tooltip shows. An app with tooltip groups passes them in `groups`, and an area marked `data-tooltip-group` then shows its tooltips as its group says. A group that the app doesn't name shows them. While a group is off, an icon-only control's tooltip still shows, unless the group turns icon tooltips off too. Some show whatever the groups say: one marked `data-tooltip="always"`, which explains a term, a disabled control's reason, and the full text of a name cut off to fit. A menu item that opens a submenu shows no tooltip unless its group turns on `submenus`. The tooltip then sits on the side of the menu away from the submenu. While the item is disabled, its reason always shows. Its text is a little smaller than the `textSize` it is given, and wraps short of the window's edges. The shared theme gives it its frame, and gives Nuxt UI's own tooltips the same frame.
@@ -79,7 +138,6 @@ vp run live:check
 * MagiciansToolToggle - an icon toggle of a toolbar or a tab bar. While it is on, the primary colour fills it. While it is off, it is a muted icon. Its accessible name stays the same, and its tooltip says what a click does now, such as "Shows the Minimap" or "Hides the Minimap". With a reason it is aria-disabled, and one that is on keeps its look.
 * [ICON_DISABLED_LOOK](https://magicianstrunk.org/ui/reference/api/app/theme/disabled-look/variables/ICON_DISABLED_LOOK) - an icon-only button that the person can't use draws its icon in grey at full strength, at 3:1 on the page and on a raised surface, apart from an enabled icon. The theme gives Nuxt UI's icon-only buttons the same look. Where the person's computer asks for more contrast, the grey is stronger, and the icon still draws at full strength.
 * MagiciansTitleBar - a window's own title bar, across its top, with the window's name in its centre and the window's own buttons at its end. The name's tooltip says more where there is more, such as where a project is on the computer. In the desktop app on macOS, the bar leaves the window's buttons their room at its start. See Windowing, The window's own bar.
-* [sizeText](https://magicianstrunk.org/ui/reference/api/desktop/text-size/functions/sizeText) - the text size of a desktop window. It takes a page and a scale, such as 1.25, and scales the size that the theme gives the page's root. At a scale of 1, the page keeps that size. An app calls it for each page of the window's frame, and for each panel. A page that loads again takes its size again, as soon as its document is there. A scale that is not a finite number above 0 is an error. The page's zoom stays as it is. `remAt` gives the size of one rem at a scale, in pixels, for an app that places views by the pixel.
 * MagiciansConfirm - a button that asks first, in a dialog, and acts only when the person says so. The dialog's button is named for the action, and "Not now" closes it and does nothing. The dialog can first read what it shows, with a skeleton while it reads, and it says why when the read fails. While its own command runs, the button says what it is doing and waits. While another command runs on the same thing, or the button can't act yet, a press does nothing, and its tooltip says why. The page runs the action, and shows any failure itself.
 * MagiciansContextMenu and MagiciansDropdownMenu - Nuxt UI's right-click menu and dropdown menu, as every app draws them. An item that the person can't choose shows only its label. It opens no submenu, and shows no arrow for one. Any other item that opens a submenu passes on its `title` too, which the page's tooltip shows where its group asks for it (see: MagiciansTooltip). A menu takes the `data-tooltip-group` mark of the area that it opens from, so its tooltips follow that group. The reason of an item that the person can't choose is its tooltip and its screen-reader description, never a line under it.
 * Native controls - MagiciansNativeCheckbox, MagiciansNativeRadios, MagiciansNativeSelect and MagiciansNativeNumber are the system's own tick box, radios, select and number field, in the theme. Each shows the value that the page gives it, so a change that the page doesn't take goes back. A tick box can be a switch to a screen reader. Radios sit under a legend that names what they choose, and can be cards with a description each. A card shows three lines of its description, and the whole of it is its tooltip. A number field takes only the numbers that its limits allow, and an optional one can be left empty. A select in a form field takes the field's label. While the person can't use the tick box, the radios or the number field, it stays in reach of the keyboard, a change does nothing, and its tooltip says why. One radio can be off on its own, with its own reason.
@@ -122,6 +180,23 @@ The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/in
 * A window of its own - an editor group out of the main window, with its own tab bar.
 
 > **Note:** Coming from VS Code - the names and the ways of work are VS Code's workbench's. VS Code keeps its views in side bars and its editors in the editor area. Here a view and an editor share any group, since an app such as GrimSpec is one workspace across every part of its work. A drawer is The Trunk's own, for an outside page that slides over the work.
+
+### The parts that draw it
+
+* useSplitWindow - a window of editor groups and splits. It works out where each group, sash and strip goes, and folds groups to fit.
+* usePanelDrag - carries a tab or a whole editor group, and drops it where it lands.
+* MagiciansPanelPlace - an editor group in its place, as its strip while it is folded, or as a drawer in a narrow window.
+* MagiciansPanelTabs - a tab bar. It measures its tabs with useNamesFit, useTabsOverflow, useStripSize and useScrolledPress.
+* MagiciansPanelControls - the Move into New Window button of a tab bar.
+* MagiciansPanelCollapse - the Collapse to a strip button of a tab bar.
+* MagiciansPanelStrip - the strip of a folded group or split.
+* MagiciansPaneEdge - a sash in a window that useSplitWindow draws. It draws MagiciansPanelGutter, the sash itself, which a frame of your own can use.
+* MagiciansPanelDrop - shows where a carried tab lands, and says what the drop does.
+* MagiciansPoppedPlaces - draws each tab that is in a window of its own into that window.
+* MagiciansPoppedBar - the top row of a window of its own, for a view that has no row of its own.
+* MagiciansPoppedBack - the button that brings a tab back to the main window.
+
+The functions that read and change a layout are in the same folder, `app/windowing/`. The reference gives each one.
 
 ### Names of the places
 An app names the places of its first layout as VS Code names them:
@@ -214,6 +289,35 @@ A preview tab shows an item until the next preview takes its place. A group has 
 
 * Title bar - the window moves only by its own title bar, along its top. A tab bar never moves the window, since a drag there moves a tab or a group.
 * One drag rule - every app's title bar takes this package's one rule for the bars that drag a window. The controls in a bar, and whatever opens over it, take a press as their own.
+
+## Composables and helpers
+
+* useMagiciansUnavailable - drops each press on an `aria-disabled` control, for a page without the dashboard frame (see: Use the layer). `useMagiciansUnavailableTabs` marks the tabs of a row that can't be chosen now.
+* useTooltip - says which tooltip shows, and when. MagiciansTooltip uses it.
+* MagiciansTooltipBubble - draws one tooltip, for a page that decides by itself when it shows.
+* useScreenLevel - the level that a dashboard keeps for itself in a plain browser.
+* usePresentation - the level that the page shows now, for a page that draws itself by it.
+* useScrollEdges - whether a row that scrolls sideways has more past each edge. `edgeFade` gives the style that fades those edges.
+* useTreeFolds - which rows of a tree are folded. It can keep them through a reload.
+* Links - `safeLink` gives a link only where a page can follow it safely. `serviceTab` names the browser tab that a SERVICE's page opens in.
+* Words - `stateWord` gives a state in the person's words, `uptime` says how long something has run, and `usd` writes an amount of dollars.
+* Looks - `native-look.ts` and `disabled-look.ts` give an app's own controls the look of the native controls and of a disabled control. `LAYERS` gives the order in which the toasts and the tooltip paint over the page.
+* `onMac` - whether the page is on a Mac.
+* Text counts - `text-counts.ts` takes the counts that a SERVICE's app gives its forms (see: "Trunk" UI, Wizard options).
+* `paintsOver` - for your app's tests, in `test/painted.ts`. It says which of two open surfaces, such as a menu and the tooltip, the browser paints on top.
+
+## Desktop apps
+
+The folder `desktop/` has the modules for the main process of an Electron app. The app imports each one by its path, such as `@magicians/ui/desktop/context-menu.ts`. They are TypeScript, so the build of your app compiles them into its main process.
+
+* The right-click menu, in `context-menu.ts` - `offerNativeMenus` gives every window the system's own right-click menu, with spelling suggestions, Copy Link and the editing items. On a Mac it also has Look Up and Speech. An app can add its own items. `buildMenu` builds any other native menu, and `chooseFrom` shows a list of choices at the pointer and gives the one chosen.
+* The reasons in a menu, in `menu-reason.ts` - `withReason` puts why an item is off in its tooltip, and never in the menu's text. `unreasonedItems` lists each item that is off with no reason, for a test of the app's menus.
+* The JSON file, in `json-file.ts` - `jsonFile` keeps a value in a file, such as where the windows were. A crash or a full disk never leaves half a file. When saves overlap, the newest lands last.
+* The layout files, in `layout-files.ts` - `layoutFiles` keeps each saved layout as a file of its own in a folder. `namedFiles` does so for any other thing with a name.
+* The windows of their own, in `popped-window.ts` - `poppedOptions` gives the options that such a window opens with, and `placedOver` gives its first place. `onScreen` gives its last place, if that place still shows on a screen. `followPopped` follows the window until it closes, and closes it with the window that it came from.
+* The window's colours, in `window-colours.ts` - the background of a page and of the frame, light or dark. A window shows it before its page paints.
+* The first paint, in `window-paint.ts` - `unpainted` opens a window hidden, in its page's colour. `showWhenPainted` shows it once the page has painted, or after 2 seconds.
+* [sizeText](https://magicianstrunk.org/ui/reference/api/desktop/text-size/functions/sizeText), in `text-size.ts` - the text size of a desktop window. It takes a page and a scale, such as 1.25, and scales the size that the theme gives the page's root. At a scale of 1, the page keeps that size. An app calls it for each page of the window's frame, and for each panel. A page that loads again takes its size again, as soon as its document is there. A scale that is not a finite number above 0 is an error. The page's zoom stays as it is. `remAt` gives the size of one rem at a scale, in pixels, for an app that places views by the pixel.
 
 ## License
 Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/ui/blob/main/LICENSE).
