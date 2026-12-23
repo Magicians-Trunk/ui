@@ -4,7 +4,9 @@ import { shallowRef } from 'vue';
 import { UButton } from '#components';
 import MagiciansPageHeader from '../shell/MagiciansPageHeader.vue';
 import type { ServiceInfo, StatusData, Todo, Widget } from './launcher.ts';
+import MagiciansAppCard from './MagiciansAppCard.vue';
 import MagiciansCatalogCard from './MagiciansCatalogCard.vue';
+import MagiciansPackageCard from './MagiciansPackageCard.vue';
 import MagiciansServiceList from './MagiciansServiceList.vue';
 import MagiciansTodoPanel from './MagiciansTodoPanel.vue';
 import MagiciansWidgetCard from './MagiciansWidgetCard.vue';
@@ -18,6 +20,12 @@ const services = shallowRef<ServiceInfo[]>([
     description: 'Media server',
     icon: 'i-lucide-film',
     dashboard: 'https://jellyfin.example.test/',
+    widget: {
+      id: 'watched',
+      title: 'Watched today',
+      kind: 'stat',
+      data: { value: 3, unit: 'films' },
+    },
   },
   { name: 'Backups', project: 'work', state: 'stopped', description: 'Nightly copies' },
 ]);
@@ -27,9 +35,23 @@ const PROJECTS = [
 ];
 
 const CATALOG = [
-  { name: 'Wiki', description: 'Pages that a team writes together', icon: 'i-lucide-book-open' },
-  { name: 'Notes', description: 'Short notes, on every device', icon: 'i-lucide-notebook-pen' },
-];
+  {
+    card: MagiciansAppCard,
+    name: 'Wiki',
+    description: 'Pages that a team writes together',
+    icon: 'i-lucide-book-open',
+    source: 'open-source',
+    ai: true,
+  },
+  {
+    card: MagiciansPackageCard,
+    name: 'Notes',
+    description: 'Short notes, on every device',
+    icon: 'i-lucide-notebook-pen',
+    source: 'ours',
+    ai: false,
+  },
+] as const;
 /** The versions of the last card in the catalog, each with a button in its `actions` slot. */
 const PHOTO_VERSIONS = ['2.0', '1.9'];
 
@@ -125,9 +147,12 @@ const WIDGETS: Widget[] = [
       <section class="flex flex-col gap-4" aria-label="Catalog">
         <MagiciansPageHeader title="Catalog" description="More SERVICEs that you can install" />
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <MagiciansCatalogCard
-            v-for="{ name, description, icon } in CATALOG"
+          <component
+            :is="card"
+            v-for="{ card, name, description, icon, source, ai } in CATALOG"
             :key="name"
+            :source="source"
+            :ai="ai"
             :name="name"
             :description="description"
             :icon="icon"
