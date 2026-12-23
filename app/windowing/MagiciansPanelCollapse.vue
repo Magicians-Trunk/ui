@@ -4,8 +4,7 @@
  * (`MagiciansPanelTabs`) or a place's title row. Where the group is the last thing open in the
  * window, it stays, disabled, and says why (`FOLD_REFUSED`).
  */
-import UIcon from '@nuxt/ui/components/Icon.vue';
-import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
+import MagiciansToolButton from '../toolbar/MagiciansToolButton.vue';
 import { FOLD_REFUSED } from './layout-fold.ts';
 
 const { canCollapse } = defineProps<{
@@ -16,15 +15,11 @@ const emit = defineEmits<{ collapse: [] }>();
 </script>
 
 <template>
-  <button
-    type="button"
-    class="block rounded p-1 not-aria-disabled:hover:bg-accented"
-    :class="ICON_DISABLED_LOOK"
-    :title="canCollapse ? 'Collapses this to a strip' : FOLD_REFUSED"
-    :aria-disabled="canCollapse ? undefined : 'true'"
-    aria-label="Collapse to a strip"
-    @click="canCollapse && emit('collapse')"
-  >
-    <UIcon name="i-lucide-minimize-2" class="block size-3.5" />
-  </button>
+  <MagiciansToolButton
+    icon="i-lucide-minimize-2"
+    label="Collapse to a strip"
+    says="Collapses this to a strip"
+    :reason="canCollapse ? undefined : FOLD_REFUSED"
+    @click="emit('collapse')"
+  />
 </template>
