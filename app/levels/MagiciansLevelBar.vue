@@ -9,7 +9,7 @@ const { levelsNotOffered = {} } = defineProps<{
   /** The levels that this page does not offer, each with the page's reason. */
   levelsNotOffered?: LevelsNotOffered;
 }>();
-const { place, level, pageFollows, pick } = useScreenLevel();
+const { place, level, pageFollows, pick } = useScreenLevel(() => levelsNotOffered);
 </script>
 
 <template>

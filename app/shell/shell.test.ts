@@ -6,6 +6,7 @@ import { renderToString } from 'vue/server-renderer';
 import MagicError from './MagicError.vue';
 import MagiciansDashboardShell from './MagiciansDashboardShell.vue';
 import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
+import { levelIds } from '../levels/levels.ts';
 import MagiciansLevelStrip from '../levels/MagiciansLevelStrip.vue';
 import MagiciansPagePanel from './MagiciansPagePanel.vue';
 import { edgeFade, useScrollEdges } from './useScrollEdges.ts';
@@ -640,21 +641,46 @@ describe('MagiciansLevelBar', () => {
     expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
   });
 
-  it('keeps a level that this page does not offer, and shows the page as at that level', async () => {
+  it('shows the nearest level that the page offers, and keeps the choice for a page that offers it', async () => {
+    localStorage.setItem('magicians-level', 'professional');
+    const reason = 'This page has no Professional view.';
+    const bar = await mountSuspended(MagiciansLevelBar, {
+      props: { levelsNotOffered: { professional: reason } },
+    });
+    await nextTick();
+    const chosen = () =>
+      bar
+        .findAll('button[role="radio"]')
+        .map((level) => level.attributes('aria-checked'))
+        .indexOf('true');
+    expect(chosen()).toBe(2);
+    expect(localStorage.getItem('magicians-level')).toBe('professional');
+    await bar.setProps({ levelsNotOffered: { professional: reason, working: reason } });
+    expect(chosen()).toBe(1);
+    expect(shown()).toBe('learning');
+    await bar.setProps({ levelsNotOffered: {} });
+    expect(chosen()).toBe(3);
+    expect(shown()).toBe('professional');
+  });
+
+  it('starts at the simpler of two levels as near, where the page does not offer its own', async () => {
     localStorage.setItem('magicians-level', 'tinkering');
     const bar = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Notes', items: [], levelsNotOffered: NOT_OFFERED },
     });
     await nextTick();
-    const tinkering = bar.findAll('button[role="radio"]')[1]!;
-    expect(tinkering.attributes()).toMatchObject({
-      'aria-checked': 'true',
-      'aria-disabled': 'true',
-      title: NOT_OFFERED.tinkering,
-    });
+    expect(bar.findAll('button[role="radio"]')[0]!.attributes('aria-checked')).toBe('true');
     expect(shown()).toBe('learning');
-    expect(localStorage.getItem('magicians-level')).toBe('tinkering');
     bar.unmount();
+  });
+
+  it('shows the level that the person chose where the page offers none', async () => {
+    localStorage.setItem('magicians-level', 'working');
+    const none = Object.fromEntries(levelIds.map((id) => [id, 'This page has one view.']));
+    const bar = await mountSuspended(MagiciansLevelBar, { props: { levelsNotOffered: none } });
+    await nextTick();
+    expect(bar.findAll('button')[2]!.attributes('aria-checked')).toBe('true');
+    expect(shown()).toBe('professional');
   });
 
   it('works for the visit, and keeps no choice, when the browser blocks storage', async () => {
