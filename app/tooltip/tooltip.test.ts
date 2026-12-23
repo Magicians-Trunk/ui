@@ -16,6 +16,8 @@ import { mountInApp } from '../../test/in-app.ts';
 import { BASE_REM } from '../windowing/sizes.ts';
 
 const TOOLTIP_GAP = tooltipGap(BASE_REM);
+/** The most that the faked clock takes to reach the next frame. */
+const FRAME_MS = 16;
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 
@@ -885,6 +887,32 @@ describe('the tooltip of a menu item that opens a submenu', () => {
     expect(tooltip()).toBeNull();
     await pass(TOOLTIP_DELAY_MS);
     expect(tooltip()?.textContent).toBe('Moves it to a folder');
+  });
+});
+
+const boxed = (element: Element, left: number) =>
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 100, 150, 24));
+const leftOfTooltip = () => tooltip()!.parentElement!.style.left;
+
+describe('the tooltip of a menu item whose submenu opens under it', () => {
+  it('moves to the side away from the submenu, and back as the submenu closes', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false, submenus: true } });
+    const { moveTo } = menuWithSubmenu();
+    boxed(document.querySelector('#actions')!, 300);
+    boxed(document.querySelector('#folders')!, 450);
+    boxed(moveTo, 300);
+    const turn = async (expanded: boolean) => {
+      moveTo.setAttribute('aria-expanded', String(expanded));
+      await pass(FRAME_MS);
+    };
+    await turn(false);
+    pointerOver(moveTo);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
+    await turn(true);
+    expect(leftOfTooltip()).toBe(`${300 - TOOLTIP_GAP}px`);
+    await turn(false);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
   });
 });
 

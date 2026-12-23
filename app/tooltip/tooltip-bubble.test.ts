@@ -8,6 +8,7 @@ import {
   cursorAt,
   firstSide,
   placeTooltip,
+  submenuItem,
   tooltipGap,
 } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
@@ -221,6 +222,65 @@ describe('where the tooltip of an item that opens a submenu goes', () => {
     item.setAttribute('aria-expanded', 'true');
     document.querySelector('#sub')!.remove();
     expect(besideWhat(item).by).toBe('list');
+  });
+});
+
+/**
+ * Menus 150 wide, one opened from the other, at each of `lefts`. The item is in the one before the
+ * last, whose submenu is the last, or in the last where its submenu is closed.
+ */
+function nested(lefts: readonly number[], open: boolean) {
+  const page = document.createElement('div');
+  page.innerHTML = lefts
+    .map(
+      (_left, depth) =>
+        `<div role="menu" id="menu${depth}" aria-labelledby="item${depth - 1}"><button role="menuitem" id="item${depth}" aria-haspopup="menu" aria-expanded="${depth < lefts.length - 1}" aria-controls="menu${depth + 1}">Move to</button></div>`,
+    )
+    .join('');
+  document.body.replaceChildren(page);
+  for (const [depth, left] of lefts.entries()) {
+    const box = new DOMRect(left, 100, 150, 90);
+    vi.spyOn(page.querySelector(`#menu${depth}`)!, 'getBoundingClientRect').mockReturnValue(box);
+    const own = new DOMRect(left, 104, 150, 24);
+    vi.spyOn(page.querySelector(`#item${depth}`)!, 'getBoundingClientRect').mockReturnValue(own);
+  }
+  return page.querySelector<HTMLElement>(`#item${lefts.length - (open ? 2 : 1)}`)!;
+}
+
+describe('where the tooltip of an item in a submenu goes', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('covers none of three menus that open to the right', () => {
+    const lefts = [200, 350, 500];
+    expect(tooltipOf(nested(lefts, true)).x).toBe(200 - TOOLTIP_GAP - size.w);
+    expect(tooltipOf(nested(lefts, false)).x).toBe(650 + TOOLTIP_GAP);
+  });
+
+  it('covers none of three menus that open to the left', () => {
+    const lefts = [500, 350, 200];
+    expect(tooltipOf(nested(lefts, true)).x).toBe(650 + TOOLTIP_GAP);
+    expect(tooltipOf(nested(lefts, false)).x).toBe(200 - TOOLTIP_GAP - size.w);
+  });
+
+  it('goes past every menu where the first side has no room, and below the item where none has', () => {
+    expect(tooltipOf(nested([20, 170, 320], true)).x).toBe(470 + TOOLTIP_GAP);
+    expect(tooltipOf(nested([50, 270, 600], true)).y).toBe(128 + TOOLTIP_GAP);
+  });
+});
+
+describe('which items open a submenu', () => {
+  it.each([
+    ['menu', true],
+    ['true', true],
+    ['dialog', false],
+    ['false', false],
+  ])('takes aria-haspopup="%s" as %s', (popup, opens) => {
+    const page = document.createElement('div');
+    page.innerHTML = `<div role="menu"><button role="menuitem" aria-haspopup="${popup}">Move to</button></div>`;
+    const item = page.querySelector('button')!;
+    expect(submenuItem(item)).toBe(opens ? item : null);
   });
 });
 
