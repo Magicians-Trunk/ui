@@ -62,6 +62,9 @@ export type Metrics = typeof metrics;
 /** A rem, in pixels, where the page sets no other size: the browser's own. */
 export const BASE_REM = 16;
 
+/** How many times `BASE_REM` the theme makes a page's root, as `main.css` sets it. */
+export const ROOT_SCALE = 1.125;
+
 /** The sizes in pixels, at `rem` pixels to the rem, as the geometry works in them. */
 export function pixels(rem: number = BASE_REM): Metrics {
   const px = (size: number) => size * rem;
