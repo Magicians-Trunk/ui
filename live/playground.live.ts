@@ -106,12 +106,17 @@ it('draws a story of each group, and each example, under a path of a site', asyn
   await Promise.all([...groups.values()].flat().map(expectDrawn));
 });
 
-/** Must show: Storybook itself opens there, lists the stories, and shows one. */
+/**
+ * Must show: Storybook itself opens there, lists the stories, and shows the one that its address
+ * names. The sidebar draws only the rows in its view, and Storybook scrolls the chosen story's row
+ * into view only at times. So the window's title names the chosen story, not its row.
+ */
 it('opens Storybook under a path of a site', async () => {
   const page = await browser.newPage();
   const lost = lostRequests(page);
   await page.goto(`${site.url}?path=/story/menus-example--example`);
-  await page.waitForSelector('[data-item-id="menus-example--example"]', { timeout: DRAWS_MS });
+  await page.locator('[data-item-id]').first().waitFor({ timeout: DRAWS_MS });
+  await expect.poll(() => page.title(), { timeout: DRAWS_MS }).toMatch(/^Menus \/ Example /);
   const story = page.frameLocator('#storybook-preview-iframe');
   await story.getByText('The plum tree').waitFor({ timeout: DRAWS_MS });
   await page.waitForLoadState('networkidle');
