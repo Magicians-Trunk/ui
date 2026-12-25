@@ -5,7 +5,6 @@ import type { Group, Layout } from './layout.ts';
 import {
   fitOf,
   foldedIn,
-  moveEdge,
   showGroupIn,
   showIn,
   stripHolding,
@@ -25,6 +24,11 @@ const fit = (w: number, h: number, fold = true): WindowFit => ({
   keep: 'page',
   rem: BASE_REM,
 });
+/** A least width of a tab, in rem, that the right group has too little room for. */
+const LEAST_TAB = 11;
+const leastTab = () => LEAST_TAB;
+const tabWidth = (at: WindowFit) =>
+  windowRects(first(), at).groups.find(({ id }) => id === 'right')!.tabs[0]!.rect.w;
 const widthOf = (layout: Layout, at: WindowFit, id: string) =>
   must(windowRects(layout, at).nodes[id]).w;
 const underFolded = (layout: Layout, at: WindowFit) =>
@@ -48,25 +52,21 @@ describe('windowRects()', () => {
     expect(underFolded(withBottom(), fit(1280, 300, false))).toBe(false);
   });
 
+  it('draws no tab narrower than the least that the app gives for its bar', () => {
+    expect(tabWidth(fit(1280, 800))).toBeLessThan(LEAST_TAB * BASE_REM);
+    expect(tabWidth({ ...fit(1280, 800), leastTab })).toBe(LEAST_TAB * BASE_REM);
+  });
+
   it("keeps the page open last, at the page's rem, with the rows each group needs", () => {
-    expect(fitOf({ ...fit(1280, 800), rows })).toEqual({
+    expect(fitOf({ ...fit(1280, 800), rows, leastTab })).toEqual({
       room: { keep: 'page', fold: true },
       rem: BASE_REM,
       rows,
+      leastTab,
     });
     // With room for two groups at the base least, the page's rows need more, and the group under it folds.
     expect(underFolded(withBottom(), fit(1280, 400))).toBe(false);
     expect(underFolded(withBottom(), { ...fit(1280, 400), rows })).toBe(true);
-  });
-});
-
-describe('moveEdge()', () => {
-  it('moves an edge from where the window draws it', () => {
-    const at = fit(1280, 800);
-    const edge = must(windowRects(first(), at).gutters[0]);
-    const before = widthOf(first(), at, 'left');
-    const moved = moveEdge(first(), edge.splitId, edge.index, 50, at);
-    expect(Math.abs(widthOf(moved, at, 'left') - (before + 50))).toBeLessThanOrEqual(1);
   });
 });
 

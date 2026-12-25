@@ -33,6 +33,18 @@ export function textLengthOf(schema: object): TextLength | undefined {
   return textLengthFrom(Reflect.get(schema, textLengthKeyword));
 }
 
+/** So many characters, in words. */
+const characters = (count: number) => `${count} ${count === 1 ? 'character' : 'characters'}`;
+
+/** What a text that is too long may hold. */
+export const upTo = (max: number) => `Up to ${characters(max)}`;
+
+/** What a text that is too short needs. */
+export const atLeast = (min: number) => `At least ${characters(min)}`;
+
+/** Why a text whose length the app has no count for does not fit. */
+const CANNOT_COUNT = 'The Trunk cannot count this field';
+
 /** Why `text` does not fit its length, in the person's words, or nothing when it fits. */
 export function lengthProblem(
   { count, min, max }: TextLength,
@@ -41,13 +53,13 @@ export function lengthProblem(
 ): string | undefined {
   const length = counts[count]?.(text);
   if (length === undefined) {
-    return 'The Trunk cannot count this field';
+    return CANNOT_COUNT;
   }
   if (length > max) {
-    return `Up to ${max} characters`;
+    return upTo(max);
   }
   if (length < min) {
-    return min === 1 ? 'At least 1 character' : `At least ${min} characters`;
+    return atLeast(min);
   }
   return undefined;
 }
@@ -62,9 +74,7 @@ export function ajvWithTextLengths(counts: Record<string, TextCount>): Ajv {
   const ajv = createAjv();
   function check(rule: unknown, text: string) {
     const length = textLengthFrom(rule);
-    const problem = length
-      ? lengthProblem(length, text, counts)
-      : 'The Trunk cannot count this field';
+    const problem = length ? lengthProblem(length, text, counts) : CANNOT_COUNT;
     check.errors =
       problem === undefined ? [] : [{ keyword: textLengthKeyword, message: problem, params: {} }];
     return problem === undefined;

@@ -66,7 +66,7 @@ export default defineAppConfig({
           square: true,
           variant: ['outline', 'soft', 'subtle', 'ghost', 'link'],
           class:
-            'disabled:opacity-100 disabled:text-(--ui-icon-disabled) aria-disabled:opacity-100 aria-disabled:text-(--ui-icon-disabled)',
+            'disabled:opacity-100 disabled:text-(--ui-icon-disabled) disabled:[--disabled-opacity:1] aria-disabled:opacity-100 aria-disabled:text-(--ui-icon-disabled) aria-disabled:[--disabled-opacity:1]',
         },
         {
           square: true,

@@ -19,7 +19,7 @@ export function openIn(node: Split): boolean[] {
 }
 
 /** A split's weight for a child: its size, or an even share where it has none worth reading. */
-function weightOf(node: Split, i: number): number {
+export function weightOf(node: Split, i: number): number {
   const size = node.sizes[i];
   return size !== undefined && Number.isFinite(size) && size > 0 ? size : 1;
 }
@@ -95,6 +95,81 @@ export function squeezed(
     folded.add(i);
   }
   return folded;
+}
+
+/** A split as the layout draws it now, for a drag of one of its edges. */
+export interface DrawnSplit {
+  node: Split;
+  /** The length of a child along the split, in pixels, or nothing for one drawn as its strip. */
+  lengthOf: (i: number) => number | undefined;
+  /** The split's own length, in pixels. */
+  total: number;
+  room: Room;
+  sizing: Sizing;
+}
+
+/** What a drag of an edge opens: the folded child, the child that gives it room, and their lengths. */
+export interface Opening {
+  opens: number;
+  gives: number;
+  /** The opened child's length, in pixels. */
+  length: number;
+  /** What the giving child keeps, in pixels, or nothing where it folds to its strip. */
+  left: number | undefined;
+}
+
+/**
+ * What a drag of the edge after child `index` opens, once it is `delta` pixels from its start. The
+ * folded child on the far side of the edge from the drag opens once the drag gives it its least. The
+ * nearest open child on the other side gives the room, down to its own least. Where the split has
+ * too little room for every open child and this one, the giving child folds instead, as `showRoom`
+ * folds one. The kept group never folds for it, nor does a split, nor any child where the room says
+ * that none folds.
+ */
+export function openingAt(
+  { node, lengthOf, total, room, sizing }: DrawnSplit,
+  index: number,
+  delta: number,
+): Opening | undefined {
+  const { px } = sizing;
+  const places = node.children.map((_, i) => i);
+  const isOpen = (i: number) => lengthOf(i) !== undefined;
+  const opens = delta < 0 ? index + 1 : index;
+  const gives =
+    delta < 0
+      ? places.findLast((i) => i <= index && isOpen(i))
+      : places.find((i) => i > index && isOpen(i));
+  const child = node.children[opens];
+  if (!child || isOpen(opens) || gives === undefined) {
+    return undefined;
+  }
+  // The kept group comes back first, so nothing opens while it is short of room itself.
+  const waits = (each: LayoutNode, i: number) =>
+    each.id === room.keep && i !== opens && !each.collapsed && !isOpen(i);
+  if (node.children.some(waits)) {
+    return undefined;
+  }
+  /** The least of a child drawn open, as the last of a split whose children were all folded is too. */
+  const leastAt = (i: number) =>
+    leastOf({ ...must(node.children[i]), collapsed: false }, node.dir, sizing);
+  const giver = must(node.children[gives]);
+  const [least, giverLeast] = [leastAt(opens), leastAt(gives)];
+  const dragged = px.row + Math.abs(delta);
+  const both = px.row + must(lengthOf(gives));
+  if (dragged < least) {
+    return undefined;
+  }
+  const needed = places.reduce(
+    (sum, i) => sum + (i === opens || isOpen(i) ? leastAt(i) : px.row),
+    (places.length - 1) * px.gutter,
+  );
+  if (needed <= total || room.fold === false) {
+    const length = Math.min(dragged, both - giverLeast);
+    return length < least ? undefined : { opens, gives, length, left: both - length };
+  }
+  const folds = giver.type === 'group' && giver.id !== room.keep;
+  const fits = needed - giverLeast + px.row <= total && both - px.row >= least;
+  return folds && fits ? { opens, gives, length: both - px.row, left: undefined } : undefined;
 }
 
 /** The halvings that find a split's scale, past where a double tells them apart. */

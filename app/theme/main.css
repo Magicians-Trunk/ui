@@ -31,7 +31,7 @@
   accent-color: var(--ui-primary);
   --ui-primary: var(--ui-color-primary-700);
   --ui-warning: var(--ui-color-warning-900);
-  --ui-error: var(--ui-color-error-700);
+  --ui-error: var(--ui-color-error-800);
   --ui-info: var(--ui-color-info-700);
   --ui-success: var(--ui-color-success-800);
   --ui-text-dimmed: oklch(38.5% 0.014 286);
@@ -56,6 +56,7 @@
 
 /* Where the computer asks for more contrast, as macOS's Increase Contrast does, text and edges go
    a step stronger, a disabled control draws nearly at full strength, and the focus ring is wider.
+   A disabled icon draws at full strength, in a stronger grey, and sets `--disabled-opacity` for it.
    Unlayered and after the themes' tokens, so it wins over both. */
 @media (prefers-contrast: more) {
   :root,
@@ -65,7 +66,9 @@
     --ui-text-muted: var(--ui-color-neutral-800);
     --ui-text: var(--ui-color-neutral-950);
     --ui-border: var(--ui-color-neutral-500);
+    --ui-border-muted: var(--ui-color-neutral-500);
     --ui-border-accented: var(--ui-color-neutral-700);
+    --ui-icon-disabled: oklch(52% 0.016 286);
   }
   .dark {
     --ui-primary: var(--ui-color-primary-200);
@@ -73,11 +76,13 @@
     --ui-text-muted: var(--ui-color-neutral-200);
     --ui-text: var(--ui-color-neutral-50);
     --ui-border: var(--ui-color-neutral-400);
+    --ui-border-muted: var(--ui-color-neutral-400);
     --ui-border-accented: var(--ui-color-neutral-300);
+    --ui-icon-disabled: oklch(68% 0.012 286);
   }
   :disabled,
   [aria-disabled='true'] {
-    opacity: 0.9;
+    opacity: var(--disabled-opacity, 0.9);
   }
   :focus-visible {
     outline: 3px solid var(--ui-primary);

@@ -1,8 +1,6 @@
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-
-/** Within this many pixels counts as a fit, for rounding in a zoomed page. */
-const SLACK = 1;
+import { SLACK, useStripSize } from './useStripSize.ts';
 
 /**
  * Whether a tab strip's names show in full. They do while each fits its tab's share of the strip.
@@ -37,19 +35,7 @@ export function useNamesFit(list: Ref<HTMLElement | null>, names: () => string) 
     fit.value = false;
   }
 
-  let sizes: ResizeObserver | undefined;
-  watch(
-    list,
-    (strip) => {
-      sizes?.disconnect();
-      if (!strip) {
-        return;
-      }
-      sizes = new ResizeObserver(measure);
-      sizes.observe(strip);
-    },
-    { immediate: true, flush: 'post' },
-  );
+  useStripSize(list, measure);
   watch(names, async () => {
     fit.value = true;
     await nextTick();
@@ -59,6 +45,5 @@ export function useNamesFit(list: Ref<HTMLElement | null>, names: () => string) 
     }
   });
   watch(fit, (now) => now && measure(), { flush: 'post' });
-  onBeforeUnmount(() => sizes?.disconnect());
   return fit;
 }

@@ -16,20 +16,29 @@ export interface SavedLayout {
   layout: Layout;
 }
 
-/** Whether two names are the same layout's, whatever their case. */
-const sameName = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
+/**
+ * The one rule for a layout's name. A name shows with no space round it, and every name with one
+ * `key` is the same layout's, whatever its case.
+ */
+export function layoutName(name: string): { shown: string; key: string } {
+  const shown = name.trim();
+  return { shown, key: shown.toLowerCase() };
+}
+
+/** Whether two names are the same layout's. */
+const sameName = (one: string, other: string) => layoutName(one).key === layoutName(other).key;
 
 /** The built-in layout a name is, as its own name has it, if it is one. */
 export const builtInNamed = (builtIn: readonly string[], name: string) =>
-  builtIn.find((each) => sameName(each, name.trim()));
+  builtIn.find((each) => sameName(each, name));
 
 /** The layout saved under a name, if one is. */
 export const layoutNamed = (saved: readonly SavedLayout[], name: string) =>
-  saved.find((each) => sameName(each.name, name.trim()));
+  saved.find((each) => sameName(each.name, name));
 
 /** The layouts with one saved under a name: in place of one by that name, or else at the end. */
 export function withLayout(saved: readonly SavedLayout[], name: string, layout: Layout) {
-  const added = { name: name.trim(), layout };
+  const added = { name: layoutName(name).shown, layout };
   const at = saved.findIndex((each) => sameName(each.name, added.name));
   return at === -1 ? [...saved, added] : saved.with(at, added);
 }

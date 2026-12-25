@@ -275,6 +275,24 @@ describe('the Windowing example', () => {
     expect(width()).toBe(start);
   });
 
+  it('opens a folded group by a drag of its edge, and Escape folds it again', async () => {
+    const page = await shown(WorkbenchExample);
+    const bar = () => page.get('#pane-secondary').attributes('data-collapsed');
+    await page.get('#pane-secondary button[aria-label="Collapse to a strip"]').trigger('click');
+    const sash = page.get('[role=separator][aria-label="Secondary Side Bar width"]');
+    await sash.trigger('pointerdown', { clientX: 900 });
+    await sash.trigger('pointermove', { clientX: 890 });
+    expect(bar()).toBe('true');
+    await sash.trigger('pointermove', { clientX: 700 });
+    expect(bar()).toBe('false');
+    await sash.trigger('keydown', { key: 'Escape' });
+    expect(bar()).toBe('true');
+    await sash.trigger('pointerdown', { clientX: 900 });
+    await sash.trigger('pointermove', { clientX: 700 });
+    await sash.trigger('pointerup');
+    expect(bar()).toBe('false');
+  });
+
   it('takes a tab into another group, and splits a group with one', async () => {
     await shown(WorkbenchExample);
     expect(tabs()).toHaveLength(4);
@@ -331,6 +349,23 @@ describe('the Windowing example', () => {
     await pass();
     expect(drawer()).toContain('Made-up contents of Search.');
   });
+
+  it.each([true, false])(
+    'shows the page in a narrow window once it is below another group, with groups that fold to fit %s',
+    async (fits) => {
+      const page = await shown(WorkbenchExample);
+      await page.get('#pane-editor input[type=checkbox]').setValue(fits);
+      await drag('Page', 1100, 760);
+      vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, false));
+      vi.stubGlobal('innerWidth', 300);
+      globalThis.dispatchEvent(new Event('resize'));
+      await pass();
+      const title = named('h1, h2', 'The Workbench')!;
+      const place = title.closest<HTMLElement>('[data-group]')!;
+      expect(place.dataset.collapsed).toBe('false');
+      expect(place.querySelector('[data-strip-tab]')).toBeNull();
+    },
+  );
 });
 
 describe('the Menus example', () => {
@@ -380,6 +415,25 @@ describe('the Tooltips example', () => {
     expect(await rest(named('span', 'snapshots')!)).toBe(
       'A copy of a document as it was at one time',
     );
+  });
+
+  it("shows a submenu item's tooltip once its group asks for it, and orders the list from there", async () => {
+    await shown(TooltipsExample);
+    const orderIn = async () => {
+      await press('More actions');
+      return named('[role=menuitem]', 'Order')!;
+    };
+    expect(await rest(await orderIn())).toBeUndefined();
+    await press('More actions');
+    await turnOff('toolbar-submenus');
+    expect(await rest(await orderIn())).toBe('Sets which document is first in the list');
+    await press('Order', '[role=menuitem]');
+    await press('Z to A', '[role=menuitem]');
+    expect(titles()[0]).toBe('The plum tree at the end of the garden, and why it flowers so early');
+    await press('More actions');
+    await press('Order', '[role=menuitem]');
+    await press('A to Z', '[role=menuitem]');
+    expect(titles()[0]).toBe('Soil notes');
   });
 
   it('adds, orders and deletes its documents', async () => {

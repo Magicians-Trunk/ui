@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Layout } from '@jsonforms/core';
+import type { Layout, UISchemaElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
 import { computed } from 'vue';
 
@@ -7,6 +7,11 @@ import { computed } from 'vue';
 const props = defineProps(rendererProps<Layout>());
 const { layout } = useJsonFormsLayout(props);
 const isGroup = computed(() => layout.value.uischema.type === 'Group');
+/**
+ * The field of a control, which is part of its key. Two steps can have a control at the same place,
+ * and each control keeps to its own field.
+ */
+const scopeOf = (element: UISchemaElement): unknown => Reflect.get(element, 'scope');
 </script>
 
 <template>
@@ -23,7 +28,7 @@ const isGroup = computed(() => layout.value.uischema.type === 'Group');
     </legend>
     <DispatchRenderer
       v-for="(element, index) in layout.uischema.elements"
-      :key="`${layout.path}-${index}`"
+      :key="`${layout.path}-${index}-${scopeOf(element)}`"
       :schema="layout.schema"
       :uischema="element"
       :path="layout.path"

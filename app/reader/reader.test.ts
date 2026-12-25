@@ -46,6 +46,10 @@ async function readerOf(props: Record<string, unknown>, contents = true) {
   return reader;
 }
 
+/** How wide the reader draws Pages, in pixels. */
+const pagesWidth = (reader: Awaited<ReturnType<typeof readerOf>>) =>
+  Number.parseFloat(reader.find('[data-group=pages]').attributes('style')!.split('width: ')[1]!);
+
 /** What the panel slid over the window holds, or nothing while none is. */
 const drawer = () => document.querySelector('[role=dialog]')?.textContent ?? '';
 
@@ -108,17 +112,23 @@ describe('MagiciansReader', () => {
 
   it('moves the sash between Pages and the page', async () => {
     const reader = await readerOf({ contentsPanel: CONTENTS });
-    const pages = () =>
-      Number.parseFloat(
-        reader.find('[data-group=pages]').attributes('style')!.split('width: ')[1]!,
-      );
-    const before = pages();
+    const before = pagesWidth(reader);
     const [sash] = reader.findAllComponents({ name: 'MagiciansPaneEdge' });
     sash!.vm.$emit('start');
     sash!.vm.$emit('move', 40);
     sash!.vm.$emit('end');
     await flushPromises();
-    expect(pages()).toBe(before + 40);
+    expect(pagesWidth(reader)).toBe(before + 40);
+  });
+
+  it('moves the sash between Pages and the page with the arrow keys', async () => {
+    const reader = await readerOf({ contentsPanel: CONTENTS });
+    const before = pagesWidth(reader);
+    const [sash] = reader.findAll('[role=separator]');
+    await sash!.trigger('keydown', { key: 'ArrowRight' });
+    expect(pagesWidth(reader)).toBe(before + metrics.step * BASE_REM);
+    await sash!.trigger('keydown', { key: 'ArrowLeft' });
+    expect(pagesWidth(reader)).toBe(before);
   });
 
   it('folds each panel to its strip from its header, and brings it back from the strip', async () => {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A place's tab strip, as the Trunk's frame and GrimSpec's side panels draw it. It has a tab for
- * each panel, the active one in the page's colour, and the place's buttons at the end. Where the
+ * each panel, each in a cell of its own. The active one has the page's colour and covers the line
+ * under the bar, so it joins its panel. The place's buttons are at the end, past a line. Where the
  * frame has worked out each tab's place, the tab goes there. Otherwise the tabs share the strip as
  * the layout shares it. The arrow keys, Home and End go from tab to tab, as in any list of tabs.
  * They also reach a tab that the strip can't show now, which says why, but the strip doesn't show
@@ -14,13 +15,23 @@
  * (`useNamesFit`). A name that only stands in for a title shows in grey italic, and a screen
  * reader hears that it has no title. A tab that can't show now greys out, unless it is the one
  * that shows: its name in the dimmed text colour, which still reads at 4.5:1, and a symbol alone
- * as an icon-only button greys out (`ICON_DISABLED_LOOK`).
+ * as an icon-only button greys out (`ICON_DISABLED_LOOK`). A preview tab has its name in italics
+ * after an eye, and a double click on it asks the app to keep it. A bar with more tabs than fit
+ * scrolls sideways, and a button past its tabs lists them all (`PanelTabsList`). A press on a tab
+ * that the bar cuts off scrolls it into sight, and the click after it never closes the tab.
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
 import { computed, nextTick, useTemplateRef } from 'vue';
+import { leastTabOf } from './panel-tabs.ts';
 import type { PanelTab, TabSide } from './panel-tabs.ts';
+import PanelTabsList from './PanelTabsList.vue';
+import { metrics } from './sizes.ts';
+import { tabCell } from './tab-cell.ts';
+import { heardOf, nameLook, PREVIEW_ICON } from './tab-marks.ts';
 import { useNamesFit } from './useNamesFit.ts';
+import { useScrolledPress } from './useScrolledPress.ts';
+import { useTabsOverflow } from './useTabsOverflow.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import MagiciansPanelCollapse from './MagiciansPanelCollapse.vue';
 
@@ -36,6 +47,8 @@ const props = withDefaults(
     carried?: string;
     /** Whether the place can collapse to a strip. With nothing said, it has no button for it. */
     canCollapse?: boolean;
+    /** The keys that collapse it, as the app writes them, which end that button's tooltip. */
+    collapseKeys?: string | undefined;
     /** Whether a press on a tab shows it. A frame that drags tabs says so itself. */
     showOnPress?: boolean;
     /**
@@ -43,6 +56,12 @@ const props = withDefaults(
      * system's. Otherwise the page's usual right-click menu shows.
      */
     tabMenus?: boolean;
+    /**
+     * Whether the button of a bar whose tabs do not fit asks for the list of tabs, which the app
+     * shows as the system's. An app that draws its panels as views over the page needs this, since
+     * they cover a menu of the page. Otherwise the page's own menu shows.
+     */
+    ownList?: boolean;
     /** Whether the tabs can move among themselves by Shift and an arrow. */
     movable?: boolean;
   }>(),
@@ -50,8 +69,10 @@ const props = withDefaults(
     focused: undefined,
     carried: undefined,
     canCollapse: undefined,
+    collapseKeys: undefined,
     showOnPress: true,
     tabMenus: false,
+    ownList: false,
     movable: false,
   },
 );
@@ -61,16 +82,28 @@ const emit = defineEmits<{
   /** A press on the empty part of the bar, which can carry the whole group. */
   pressBar: [event: PointerEvent];
   close: [panel: string];
+  /** A double click on a preview tab, which asks the app to keep it as a normal tab. */
+  keep: [panel: string];
   collapse: [];
   /** A right click on a tab, which asks for its menu. */
   menu: [panel: string];
+  /**
+   * A press on the button of the list of tabs, which asks for the app's own list, and the lower
+   * left corner of the button in the page, in pixels. The app shows the tab that the person chooses
+   * there, and calls `scrollTo` for it.
+   */
+  list: [at: { x: number; y: number }];
   /** A movable tab put before or after another. */
   move: [panel: string, target: string, side: TabSide];
 }>();
 
 /** How many tabs share the strip, when the frame leaves it to the strip: each between the
- * layout's `minTab` and `maxTab`, 2.75rem and 11.25rem, as `tabsIn` shares it. */
-const shared = computed(() => ({ '--tabs': String(Math.max(1, props.tabs.length)) }));
+ * bar's least width (`leastTabOf`) and the layout's `maxTab`, as `tabsIn` shares it. */
+const shared = computed(() => ({
+  '--tabs': String(Math.max(1, props.tabs.length)),
+  '--tab-least': `${leastTabOf(props.tabs)}rem`,
+  '--tab-most': `${metrics.maxTab}rem`,
+}));
 
 /** Whether a tab can show now: one that the list refuses stays in its place, and says why. */
 const showable = (panel: string) =>
@@ -90,10 +123,35 @@ function clicked(event: MouseEvent, panel: string) {
 }
 
 const list = useTemplateRef<HTMLElement>('list');
+const more = useTemplateRef<HTMLElement>('more');
+const { scrolled, isUnder } = useScrolledPress(list);
+const { overflows, scrollTo } = useTabsOverflow({
+  strip: list,
+  button: more,
+  tabs: () => props.tabs,
+  active: () => props.active,
+  scrolled,
+});
+defineExpose({
+  /** Scrolls the bar as little as it takes to show the whole of a tab, by its panel. */
+  scrollTo,
+});
+/** Asks for the app's own list of tabs, under the button. */
+function askedForList() {
+  const { left, bottom } = more.value!.querySelector('button')!.getBoundingClientRect();
+  emit('list', { x: left, y: bottom });
+}
+/** Shows the tab that the person chose in the list, and scrolls to it, also where it shows now. */
+function chosen(panel: string) {
+  activate(panel);
+  scrollTo(panel);
+}
 
 const namesFit = useNamesFit(list, () => props.tabs.map(({ title }) => title).join('\n'));
 /** Whether the tabs show their symbols, for want of room for their names. */
 const symbols = computed(() => !namesFit.value && props.tabs.every(({ symbol }) => symbol));
+/** A tab's name where its symbol stands for it, which also says that it is a preview. */
+const symbolName = (tab: PanelTab) => (tab.preview ? `${tab.title} (preview)` : tab.title);
 /** A tab's tooltip: why it waits, or what it does. With its symbol alone, its name comes first. */
 function tooltipOf(tab: PanelTab) {
   if (tab.refused !== undefined) {
@@ -102,11 +160,11 @@ function tooltipOf(tab: PanelTab) {
   if (!symbols.value) {
     return tab.says ?? tab.title;
   }
-  return tab.says === undefined ? tab.title : `${tab.title}. ${tab.says}`;
+  return tab.says === undefined ? symbolName(tab) : `${symbolName(tab)}. ${tab.says}`;
 }
 /** The button of a tab, by the panel it shows. */
 const buttonOf = (panel: string) =>
-  list.value!.querySelector<HTMLElement>(`[data-panel-tab="${panel}"] [role=tab]`)!;
+  tabCell(list.value!, panel)!.querySelector<HTMLElement>('[role=tab]')!;
 
 /** Moves a tab a step along, past the one beside it, and keeps the focus on it. */
 async function shift(panel: string, step: -1 | 1) {
@@ -183,45 +241,53 @@ function closed(tab: PanelTab) {
   }
 }
 
+/** A click on a close button, unless the press on the tab put the button under the pointer. */
+const closeClicked = (tab: PanelTab) => !isUnder() && closed(tab);
+/** A double click that ends on that button is one on the tab, which keeps a preview. */
+const closeDoubleClicked = (tab: PanelTab) => isUnder() && kept(tab);
+function kept(tab: PanelTab) {
+  if (tab.preview) {
+    emit('keep', tab.id);
+  }
+}
+
 /** Whether Delete closes a tab now: one that closes, does not wait, and nothing keeps open. */
 const closesByKey = (tab: PanelTab) =>
   tab.closable === true && tab.refused === undefined && tab.closeRefused === undefined;
-/** What a screen reader hears of a tab whose name stands in for a title. */
-const NO_TITLE = 'No title.';
 /**
- * What a screen reader hears of a tab besides its name: that the name stands in for a title, then
- * why it waits, or that Delete closes it.
+ * What a screen reader hears of a tab besides its name: what kind of tab it is, then why it waits,
+ * or that Delete closes it. A symbol's own name says that its tab is a preview.
  */
-function describedAs(tab: PanelTab) {
-  const told = [
-    tab.untitled ? NO_TITLE : undefined,
+const describedAs = (tab: PanelTab) =>
+  heardOf(
+    symbols.value ? { ...tab, preview: false } : tab,
     tab.refused ?? (closesByKey(tab) ? 'Delete closes it.' : undefined),
-  ].filter((said) => said !== undefined);
-  return told.length === 0 ? undefined : told.join(' ');
-}
+  );
 </script>
 
 <template>
-  <section class="flex h-(--windowing-row) shrink-0 border-b border-default bg-muted">
+  <section
+    class="flex h-(--windowing-row) shrink-0 bg-muted shadow-[inset_0_-1px_0_var(--ui-border)]"
+  >
+    <!-- The bar draws the line under it inside itself, so the chosen tab's own fill covers it. A
+      scrollbar would cover half of the tabs, so the bar has none, and the list reaches every tab. -->
     <div
       ref="list"
       role="tablist"
       :aria-label="label"
-      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden"
+      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       @keydown="stepped"
       @pointerdown="barPressed"
     >
       <div
         v-for="tab in tabs"
         :key="tab.id"
-        class="group flex cursor-default items-center gap-1 overflow-hidden border-r border-default pr-1 pl-2 text-xs select-none"
+        class="group flex cursor-default items-center gap-1 overflow-hidden border-r border-muted pr-1 pl-2 text-xs select-none"
         :class="[
           tab.place
             ? 'absolute'
-            : 'relative w-[clamp(2.75rem,calc(100%/var(--tabs)),11.25rem)] shrink-0',
-          tab.id === active
-            ? 'bg-default text-highlighted'
-            : 'bg-muted text-muted hover:text-default',
+            : 'relative w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))] shrink-0',
+          tab.id === active ? 'bg-default text-highlighted' : 'text-muted hover:text-default',
           tab.id === active && tab.id === focused && 'shadow-[inset_0_2px_0_var(--ui-primary)]',
           tab.id === carried && 'opacity-40',
         ]"
@@ -240,7 +306,7 @@ function describedAs(tab: PanelTab) {
           :aria-controls="tab.panelId"
           :tabindex="tab.id === active ? 0 : -1"
           :title="tooltipOf(tab)"
-          :aria-label="symbols ? tab.title : undefined"
+          :aria-label="symbols ? symbolName(tab) : undefined"
           :aria-disabled="tab.refused === undefined ? undefined : 'true'"
           :aria-description="describedAs(tab)"
           :aria-keyshortcuts="closesByKey(tab) ? 'Delete Backspace' : undefined"
@@ -248,6 +314,7 @@ function describedAs(tab: PanelTab) {
           @pointerdown="emit('press', $event, tab.id)"
           @mousedown="shown($event, tab.id)"
           @click="clicked($event, tab.id)"
+          @dblclick="kept(tab)"
           @contextmenu="rightClicked($event, tab.id)"
         >
           <UIcon
@@ -258,13 +325,17 @@ function describedAs(tab: PanelTab) {
           />
           <USkeleton v-if="tab.loading" class="h-3 min-w-0 flex-1" />
           <UIcon v-else-if="symbols" :name="tab.symbol!" class="mx-auto size-4 shrink-0" />
-          <span
-            v-else
-            class="min-w-0 flex-1 truncate"
-            :class="tab.untitled && 'text-muted italic'"
-            data-slot="tab-name"
-            >{{ tab.title }}</span
-          >
+          <template v-else>
+            <UIcon
+              v-if="tab.preview"
+              :name="PREVIEW_ICON"
+              class="size-3 shrink-0"
+              data-slot="preview-mark"
+            />
+            <span class="min-w-0 flex-1 truncate" :class="nameLook(tab)" data-slot="tab-name">{{
+              tab.title
+            }}</span>
+          </template>
         </button>
         <button
           v-if="tab.closable"
@@ -277,17 +348,38 @@ function describedAs(tab: PanelTab) {
           aria-hidden="true"
           tabindex="-1"
           @mousedown.prevent
-          @click.stop="closed(tab)"
+          @click.stop="closeClicked(tab)"
+          @dblclick="closeDoubleClicked(tab)"
         >
           <UIcon name="i-lucide-x" class="block size-3" />
         </button>
       </div>
     </div>
-    <div class="flex shrink-0 items-center gap-0.5 bg-muted px-1 text-muted">
+    <div
+      v-if="overflows"
+      ref="more"
+      class="relative -ml-px flex shrink-0 items-center border-l border-muted pl-1 text-muted"
+      data-slot="tabs-list"
+    >
+      <PanelTabsList
+        :tabs="tabs"
+        :active="active"
+        :own="ownList"
+        @choose="chosen"
+        @ask="askedForList"
+      />
+    </div>
+    <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
+    <div
+      class="relative flex shrink-0 items-center gap-0.5 px-1 text-muted empty:hidden"
+      :class="!overflows && '-ml-px border-l border-muted'"
+      data-slot="bar-buttons"
+    >
       <slot name="controls" />
       <MagiciansPanelCollapse
         v-if="canCollapse !== undefined"
         :can-collapse="canCollapse"
+        :keys="collapseKeys"
         @collapse="emit('collapse')"
       />
     </div>

@@ -4,10 +4,13 @@ import { UModal } from '#components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
-import { TOOLTIP_GAP } from './place.ts';
+import { tooltipGap } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
 import { mountInApp } from '../../test/in-app.ts';
 import { paintsOver } from '../../test/painted.ts';
+import { BASE_REM } from '../windowing/sizes.ts';
+
+const TOOLTIP_GAP = tooltipGap(BASE_REM);
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 

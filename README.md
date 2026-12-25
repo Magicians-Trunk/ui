@@ -2,6 +2,11 @@
 A Nuxt layer with The Magicians Trunk's shared look and components. It brings Nuxt UI, The Trunk's theme and base styles, and the components that The Trunk's dashboards and desktop apps share. GrimSpec uses it too.
 
 ## Install @magicians/ui
+Run each command in the folder of your Nuxt app. To make a new app first, run this command, and then go to the folder `my-app`:
+```
+pnpm create nuxt@latest my-app
+```
+The install of the new app can stop with `ERR_PNPM_IGNORED_BUILDS`, which names esbuild. The steps below allow that build and finish the install.
 Two of the package's dependencies, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
 ```
@@ -9,23 +14,77 @@ allowBuilds:
   esbuild: true
   vue-demi: true
 ```
-Then install the package:
+Then install the package, and the icons that its components use:
 ```
-pnpm add @magicians/ui
+pnpm add @magicians/ui @iconify-json/lucide
 ```
-Your app also needs `nuxt` and `vue`. The parts for a desktop app also need `electron`.
+The package does not install the icons. In an app without `@iconify-json/lucide`, your app's server gets the icons from Iconify's public server.
+pnpm can also list vue-router as a package that waits for your approval. The layer works without that approval.
+Your app also needs `nuxt` and `vue`, which a new Nuxt app has. The parts for a desktop app also need `electron` (see: Desktop apps).
 
 ## Use the layer
 
-1. Install the package.
-2. Add the layer to your app's `nuxt.config.ts`:
+1. Install the package and the icons.
+2. Add the layer to your app's `nuxt.config.ts`. A new Nuxt app has settings of its own there, which can stay:
 
 ```
 export default defineNuxtConfig({
   extends: ['@magicians/ui'],
 });
 ```
-Your app's pages then use the theme. A page imports each component that it uses by its path, as each Nuxt app imports its components (see: Frontend / Backend Nuxt, Our Nuxt Standards). For the node editor, that is `import MagiciansNodeEditor from '@magicians/ui/app/node-editor/MagiciansNodeEditor.vue'`. A component of Nuxt UI comes by its path in `@nuxt/ui/components/` the same way.
+
+3. Put a first page in your app's `app/app.vue`, in place of all that is there:
+
+```
+<script setup lang="ts">
+import { ref } from 'vue';
+import { UButton } from '#components';
+import MagiciansApp from '@magicians/ui/app/shell/MagiciansApp.vue';
+import MagiciansReasonButton from '@magicians/ui/app/tooltip/MagiciansReasonButton.vue';
+import MagiciansTooltip from '@magicians/ui/app/tooltip/MagiciansTooltip.vue';
+import { useMagiciansUnavailable } from '@magicians/ui/app/tooltip/useMagiciansUnavailable.ts';
+
+useMagiciansUnavailable();
+const cards = ref(0);
+</script>
+
+<template>
+  <MagiciansApp>
+    <main class="flex items-center gap-4 p-8">
+      <MagiciansReasonButton
+        icon="i-lucide-plus"
+        label="Add a card"
+        says="Puts one more card on the table"
+        :reason="cards === 3 ? 'The table holds 3 cards' : undefined"
+        @click="cards += 1"
+      />
+      <UButton
+        icon="i-lucide-minus"
+        label="Take a card"
+        :aria-disabled="cards === 0"
+        :title="cards === 0 ? 'The table has no cards' : 'Takes one card off the table'"
+        @click="cards -= 1"
+      />
+      <p>Cards: {{ cards }}</p>
+    </main>
+    <MagiciansTooltip />
+  </MagiciansApp>
+</template>
+```
+
+4. Start the app, and open the address that it prints:
+
+```
+pnpm dev
+```
+
+The page shows two buttons and a count. Rest the pointer on a button, or go to it with Tab, and its tooltip shows. While the table has no cards, Take a card is in grey. A press on it does nothing, and its tooltip says why.
+
+MagiciansApp is the root of the page. Use it once per app. MagiciansTooltip shows the `title` of each control. Mount it once per page.
+useMagiciansUnavailable drops each press on a control that is `aria-disabled`. Call it once per page. Without it, Take a card still acts while it is in grey.
+A page in the dashboard frame, MagiciansDashboardShell, has the tooltip and drops such presses already. It needs neither of the two.
+
+Your app's pages then use the theme. A page imports each component that it uses by its path. For the node editor, that is `import MagiciansNodeEditor from '@magicians/ui/app/node-editor/MagiciansNodeEditor.vue'`. A component of Nuxt UI comes by its path in `@nuxt/ui/components/` the same way.
 An app imports each other module of the layer by its path too, such as `@magicians/ui/app/windowing/layout.ts`. The layer registers none of its components, composables or utils for auto-import, so an app imports each one, with its own auto-imports on or off. Each feature has one folder under `app/`, such as `app/tree/` for the tree, with its components, code and types together. The [reference](https://magicianstrunk.org/ui/reference/api) gives each module, from its TSDoc. The playground in a checkout shows each component (see: Develop @magicians/ui).
 
 ## Develop @magicians/ui
@@ -42,7 +101,7 @@ vp run storybook
 ```
 
 * Stories - each component has a main story. Its controls change the component's props.
-* Examples - eight groups of components have an example: Forms, Native controls, Windowing, Menus, Tooltips, Cards, Dashboard frame, and Tree and reader. Each one does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
+* Examples - eight groups of components have an example: Forms, Native controls, Windowing, Menus, Tooltips, Cards, Dashboard frame, and Tree and reader. Windowing has a second one, for preview tabs. Each one does one task with made-up data, and answers each click and key. The Code panel shows its code, which can start a page of your app.
 * Light and dark - the toolbar switches the stories between Light, Dark and System.
 
 The static build of the playground also works under a path of a site, such as `/ui/playground/`. To check this, run these commands. The first one installs a headless Chromium in the checkout's `.scratch/` folder. The last one serves the build under that path, and opens it in that browser. CI does not run this check.
@@ -55,29 +114,32 @@ vp run live:check
 ## Cards
 
 * MagiciansCatalogCard - something that The Trunk can install or set up, with its name, its description, and its icon and version where it has them. Its button says what it does, Install unless the card names another action. Once it is installed, an Installed badge shows in place of the button. A panel with buttons of its own puts them in the card's `actions` slot.
-* MagiciansServiceCard - a SERVICE in a PROJECT, with its state. A SERVICE whose processor or memory is near its limit says so. The card links to the SERVICE's dashboard, and to each of its other apps in a new tab. A link that The Trunk can't open safely does nothing, and its tooltip says why.
+* MagiciansAppCard and MagiciansPackageCard - an app and a package of a catalog. Each is a MagiciansCatalogCard with marks under its name and version. One mark says where the work comes from, Open Source Package or Our Package. Includes Payments and Includes AI Features show where they apply. The app that shows the catalog decides the state and the marks of each card. A card with no icon of its own shows one for an app or for a package.
+* MagiciansServiceCard - a SERVICE in a PROJECT, with its state. A SERVICE that provides a widget has it on its card, with the widget's title and body. The widget has a link of its own only where that leads somewhere else than the dashboard. A SERVICE whose processor or memory is near its limit says so. The card links to the SERVICE's dashboard, and to each of its other apps in a new tab. A link that The Trunk can't open safely does nothing, and its tooltip says why.
 * MagiciansServiceList - every SERVICE, in groups by PROJECT. A summary line counts the SERVICEs running and broken, and All and Running filter the list. Each PROJECT has its own heading, with a MagiciansServiceCard for each of its SERVICEs. A PROJECT with no SERVICEs still shows, and says so. While the list loads, skeletons stand in for the summary and the cards.
 * MagiciansWidgetCard - a SERVICE's widget, with its title and a button to the SERVICE's dashboard. Its body shows one of five kinds, each a component of its own. MagiciansWidgetStat is one big value, with its unit and label. MagiciansWidgetList is rows of a label, each with a value and a link where it has them. MagiciansWidgetLink is one button to somewhere. MagiciansWidgetStatus is OK, Warning, Error or Not known, with a message where it has one. MagiciansWidgetChart is a line or bars for each series, with the series named under it. A link that The Trunk can't open safely does nothing, and its tooltip says why.
 * MagiciansTodoPanel - the Launcher's to-do panel: changes that wait for approval, onboarding steps, and what someone asks of the person. Each to-do, a MagiciansTodoItem, links to where it is done and names its PROJECT. A to-do whose link The Trunk can't open safely shows its title alone. With no to-dos, the panel says "Nothing waits for you."
 
 ## "Trunk" UI
 
-* dashboard frame - the frame of every dashboard and the Launcher.
+* MagiciansDashboardShell - the dashboard frame, which is the frame of every dashboard and the Launcher. Its wizards are in a column on the left of the page, which starts collapsed to a strip that brings it back. Once the person opens or collapses the column, it keeps that choice, as it keeps its size. On a narrow screen, the column is a drawer.
 * windowing - the one layout of editor groups, splits and drawers. See Windowing.
 * MagiciansAiToggle - the AI switch: a light beside an on and off switch. The light is green while AI is on and red while it is off. It is yellow while AI is on its way on or off, broken or not known. A person who can't flip the switch still reaches it with the keyboard, and its tooltip says why.
 * MagicError - an error from a SERVICE, with its message as its title. Its Details show the error's status and data, where it has them.
-* MagiciansAiSpendPanel - the AI spend total, what each group cost, such as each model or each person, and what each day cost. Each key shows against its budget. Its bar turns red from 90 percent and yellow from 70.
+* MagiciansAiSpendPanel - the AI spend total, what each group cost, such as each model or each person, and what each day cost. MagiciansAiSpendDays draws the days as bars. Each key shows against its budget. Its bar turns red from 90 percent and yellow from 70.
 * MagiciansTypewriter - text that types itself out. A page that sets `instant`, as its "Show it all" button does, shows the rest at once. So does a person who asks for less motion. The text still to come keeps its room, so nothing under it moves.
-* tip - "Don't show this tip again" is the default choice, and "Close, and remind me later" is the other.
+* MagiciansTip - says what something will do. "Don't show this tip again" is the default choice, and "Close, and remind me later" is the other.
 * MagiciansAppLinks - a SERVICE's "Open `<app>`" links, in the dashboard frame's footer and on the Launcher's SERVICE cards only. The frame leads back to the Launcher above the dashboard's name. A link that The Trunk can't open safely does nothing, and its tooltip says why.
-* MagiciansFolderPicker - picks a folder that The Trunk can reach, with nothing to type: a browser over the shared root, or the system dialog in the desktop app. It can pick any folder, a PROJECT, or a new folder.
-* MagiciansTooltip - the page's one tooltip, which mounts once per page. With no `groups`, every tooltip shows. An app with tooltip groups passes them in `groups`, and an area marked `data-tooltip-group` then shows its tooltips as its group says. A group that the app doesn't name shows them. While a group is off, an icon-only control's tooltip still shows, unless the group turns icon tooltips off too. Some show whatever the groups say: one marked `data-tooltip="always"`, which explains a term, a disabled control's reason, and the full text of a name cut off to fit. Its text is a little smaller than the `textSize` it is given, and wraps short of the window's edges. The shared theme gives it its frame, and gives Nuxt UI's own tooltips the same frame.
+* MagiciansFolderPicker - picks a folder that The Trunk can reach, with nothing to type: a browser over the shared root, or the system dialog in the desktop app. It can pick any folder, a PROJECT, or a new folder. When the system dialog fails, the picker says why, and keeps the folder that the person chose before.
+* MagiciansTooltip - the page's one tooltip, which mounts once per page. With no `groups`, every tooltip shows. An app with tooltip groups passes them in `groups`, and an area marked `data-tooltip-group` then shows its tooltips as its group says. A group that the app doesn't name shows them. While a group is off, an icon-only control's tooltip still shows, unless the group turns icon tooltips off too. Some show whatever the groups say: one marked `data-tooltip="always"`, which explains a term, a disabled control's reason, and the full text of a name cut off to fit. A menu item that opens a submenu shows no tooltip unless its group turns on `submenus`. The tooltip then sits on the side of the menu away from the submenu. While the item is disabled, its reason always shows. Its text is a little smaller than the `textSize` it is given, and wraps short of the window's edges. The shared theme gives it its frame, and gives Nuxt UI's own tooltips the same frame.
 * MagiciansApp - the root of every app's page, in place of Nuxt UI's `UApp`. It gives every app the same toasts: a person can choose a toast's words to copy them, and its close button has a tooltip.
 * MagiciansReasonButton - a button that says why it can't be used. With a reason it is aria-disabled, not disabled: it stays in the tab order, a press does nothing, and the reason is its tooltip (title) and its screen-reader description. Only a reason disables it, so a disabled one always says why. With no reason it is a plain button.
-* [ICON_DISABLED_LOOK](https://magicianstrunk.org/ui/reference/api/app/theme/disabled-look/variables/ICON_DISABLED_LOOK) - an icon-only button that the person can't use draws its icon in grey at full strength, at 3:1 on the page and on a raised surface, apart from an enabled icon. The theme gives Nuxt UI's icon-only buttons the same look.
+* MagiciansToolButton - an icon action of a toolbar or a tab bar: a bare icon, with a fill under the pointer. Its icon is smaller than a tab's symbol, so a button does not look like a tab. It takes an accessible name, and a tooltip that says what a click does. With a reason it is aria-disabled, as MagiciansReasonButton is.
+* MagiciansToolToggle - an icon toggle of a toolbar or a tab bar. While it is on, the primary colour fills it. While it is off, it is a muted icon. Its accessible name stays the same, and its tooltip says what a click does now, such as "Shows the Minimap" or "Hides the Minimap". With a reason it is aria-disabled, and one that is on keeps its look.
+* [ICON_DISABLED_LOOK](https://magicianstrunk.org/ui/reference/api/app/theme/disabled-look/variables/ICON_DISABLED_LOOK) - an icon-only button that the person can't use draws its icon in grey at full strength, at 3:1 on the page and on a raised surface, apart from an enabled icon. The theme gives Nuxt UI's icon-only buttons the same look. Where the person's computer asks for more contrast, the grey is stronger, and the icon still draws at full strength.
 * MagiciansTitleBar - a window's own title bar, across its top, with the window's name in its centre and the window's own buttons at its end. The name's tooltip says more where there is more, such as where a project is on the computer. In the desktop app on macOS, the bar leaves the window's buttons their room at its start. See Windowing, The window's own bar.
 * MagiciansConfirm - a button that asks first, in a dialog, and acts only when the person says so. The dialog's button is named for the action, and "Not now" closes it and does nothing. The dialog can first read what it shows, with a skeleton while it reads, and it says why when the read fails. While its own command runs, the button says what it is doing and waits. While another command runs on the same thing, or the button can't act yet, a press does nothing, and its tooltip says why. The page runs the action, and shows any failure itself.
-* MagiciansContextMenu and MagiciansDropdownMenu - Nuxt UI's right-click menu and dropdown menu, as every app draws them. An item that the person can't choose shows only its label. Its reason is its tooltip and its screen-reader description, never a line under it.
+* MagiciansContextMenu and MagiciansDropdownMenu - Nuxt UI's right-click menu and dropdown menu, as every app draws them. An item that the person can't choose shows only its label. It opens no submenu, and shows no arrow for one. Any other item that opens a submenu passes on its `title` too, which the page's tooltip shows where its group asks for it (see: MagiciansTooltip). A menu takes the `data-tooltip-group` mark of the area that it opens from, so its tooltips follow that group. The reason of an item that the person can't choose is its tooltip and its screen-reader description, never a line under it.
 * Native controls - MagiciansNativeCheckbox, MagiciansNativeRadios, MagiciansNativeSelect and MagiciansNativeNumber are the system's own tick box, radios, select and number field, in the theme. Each shows the value that the page gives it, so a change that the page doesn't take goes back. A tick box can be a switch to a screen reader. Radios sit under a legend that names what they choose, and can be cards with a description each. A card shows three lines of its description, and the whole of it is its tooltip. A number field takes only the numbers that its limits allow, and an optional one can be left empty. A select in a form field takes the field's label. While the person can't use the tick box, the radios or the number field, it stays in reach of the keyboard, a change does nothing, and its tooltip says why. One radio can be off on its own, with its own reason.
 * MagiciansSelect - a select where some choices can't be chosen now, each with its reason. Such a choice stays in reach of the arrow keys and a screen reader, dimmed, and a choice of it does nothing. Its reason is its screen-reader description, and the select's tooltip lists every reason. A choice can have a note under it instead, can show in grey italic when its value follows from elsewhere, and can have a MagiciansSwatch of its colour. Where every choice can be chosen, the native select serves.
 * MagiciansSwatch - a dot of a colour, before the label that names it. A screen reader reads the label and not the dot, so the colour is never the only signal. A thin ring keeps a pale colour in sight against the page.
@@ -85,31 +147,32 @@ vp run live:check
 * MagiciansSkipLink - a link that skips past the page's chrome. It is the first stop for Tab, and is out of sight until it has the focus. Then it shows at the top of the page, and moves the focus where it says.
 * MagiciansPagePanel - a dashboard page, with its title in the bar along its top and room on the right for the page's buttons.
 * MagiciansPageHeader - a section's heading: its title, what it is for, and its actions on the right.
-* MagiciansLevelStrip - the screen's level, Learning, Tinkering, Working or Professional, as a row of coloured chevrons. A level changes how a screen looks, never what a person can do on it. Each level's tooltip says what it shows, and says so when the page looks the same at every level. In a plain browser, MagiciansLevelBar puts the strip above a dashboard, and the dashboard keeps its own level. The desktop app's frame has its own.
+* MagiciansLevelStrip - the screen's level, Learning, Tinkering, Working or Professional, as a row of coloured chevrons. A level changes how a screen looks, never what a person can do on it. Each level's tooltip says what it shows, and says so when the page looks the same at every level. A page can leave out a level with `levelsNotOffered`, which gives the reason for each such level. That level is disabled, and its reason is its tooltip. A page that does not offer the level that the person chose shows the nearest one that it offers, the simpler on a tie. The choice stays, and comes back on a page that offers it. MagiciansLevelBar and the dashboard frame take the same `levelsNotOffered`. In a plain browser, MagiciansLevelBar puts the strip above a dashboard, and the dashboard keeps its own level. The desktop app's frame has its own.
 * MagiciansLayoutsDialog - Window > Layouts: the app's built-in layouts, Default first, then the saved ones. Restore puts a layout back, and Delete takes a saved one away. A name field saves the window's layout. See Windowing, Layouts.
-* MagiciansTooltipSettings - Settings' rows for an app's tooltip groups. For each area, they say whether its tooltips show, and while they don't, whether its icons' tooltips go too.
+* MagiciansTooltipSettings - Settings' rows for an app's tooltip groups. For each area, they say whether its tooltips show, and while they don't, whether its icons' tooltips go too. Show submenu tooltips says whether the area's menu items that open a submenu show theirs, and it is off at first. A switch that has no effect now is disabled, says why, and keeps its value.
 * MagiciansReader - a window that reads a set of pages, as GrimSpec's Help and a docs site do. Under its title bar, Pages sits beside the page, and a panel of the page's headings can sit on the other side. Each panel folds to its strip, slides over a narrow window, and gives up width at its sash. The page fills the rest.
 * MagiciansTree - a tree of items, as GrimSpec's binder shows it: each item, and under an open one the items it holds. The app draws each row, with a real button or link for each click. Each row has its name for a screen reader, and a tooltip that says what a choice of it does. Each row is a MagiciansTreeRow. It draws again only when its own state changes, such as a change of selection. GrimSpec's binder, Help's Pages and a docs site's Pages use it.
 * MagiciansTreeFold - the button that folds a row of a tree, or opens it, as a chevron that points down while the row is open. A row that holds nothing keeps the button's room, so the titles line up. The tree's own keys fold a row too, so the button takes no focus.
-* [useTreeKeys](https://magicianstrunk.org/ui/reference/api/app/tree/useTreeKeys/functions/useTreeKeys) - one set of keys for every tree: GrimSpec's binder, Help's Pages and a docs site's Pages, which work as GrimSpec's binder does (see: GrimSpec, Binder Keys). By default, Space and Return open the row, and GrimSpec's binder gives Return to Rename instead. A tree with one choice at a time moves where Shift with an arrow would take a selection on. On a Mac, Option-Up and Option-Down go to the first and last row. Home and End scroll the element around the tree that scrolls, or else the page, to its very top and bottom, and leave the focus and the selection where they are. Option with Right or Left works only on a Mac. Off the Mac, Home and End go to the first and last row. Off the Mac, * unfolds every row beside it that holds others, and Alt with Left or Right stays Back and Forward. The app carries out each move, so it decides whether the choice follows the keys or only the focus, and an app whose person can change its keys, as GrimSpec's Settings can, gives the tree its own `actionOf`.
+* [useTreeKeys](https://magicianstrunk.org/ui/reference/api/app/tree/useTreeKeys/functions/useTreeKeys) - one set of keys for every tree: GrimSpec's binder, Help's Pages and a docs site's Pages, which work as GrimSpec's binder does. By default, Space and Return open the row, and GrimSpec's binder gives Return to Rename instead. A tree with one choice at a time moves where Shift with an arrow would take a selection on. On a Mac, Option-Up and Option-Down go to the first and last row. Home and End scroll the element around the tree that scrolls, or else the page, to its very top and bottom, and leave the focus and the selection where they are. Option with Right or Left works only on a Mac. Off the Mac, Home and End go to the first and last row. Off the Mac, * unfolds every row beside it that holds others, and Alt with Left or Right stays Back and Forward. The app carries out each move, so it decides whether the choice follows the keys or only the focus, and an app whose person can change its keys, as GrimSpec's Settings can, gives the tree its own `actionOf`.
 * reading.css - the reading look of a page, as GrimSpec's Preview shows a document and a docs site shows its pages. It gives a page back its headings, lists, code and tables, in the theme's colours, light or dark. An app sets the text's size and the page's width over it.
 * MagiciansJsonForms - a wizard's form, which JSON Forms draws on Nuxt UI from the wizard's schema. In a desktop app it draws the system's own select, tick box and number field, as the native controls do. A SERVICE's dashboard is a web page, and keeps Nuxt UI's. The wizard lines below say what its fields do.
 * MagiciansStepper - a wizard's steps in a row, each one button with its number and its title. Each step's tooltip says where it goes, such as "Goes to Format", or that its step is open. A click on any step shows it, in any order. A JSON Forms Categorization draws its steps with it.
 * MagiciansNodeEditor - a network of nodes, on Vue Flow: each node has its input and output ports, and a wire joins an output to an input. A node can carry a bypass flag, a display flag and a mark. A group node opens to the network it holds, and the path above the network leads back out. Where the app turns it on, a group instead expands in place: its card grows to show the nodes it holds, the nodes right of it and below it move aside, and the same button collapses it. The nodes inside move as the others do, and keep their places from the group's own corner. Tab goes to the group, then through its nodes in the app's order, then on. In the list form, the same button lists the group's nodes under it, indented. A list node holds ordered rows, each with its own bypass. The app gives the nodes, the wires and the kinds of node, and makes each change that the editor asks for. The app hears which node the person chose, so an inspector beside it can show that node. Under a node's own body, past a rule, the app can add contents of its own, such as the documents that the node holds. A drag or the wheel there stays with those contents and leaves the network still. A node whose body the app draws in full shows none. Each node, port, flag and row takes the keyboard. A press on an output port starts a wire, and a press on an input port ends it. Where the app gives a reason, each control stays, disabled, with the reason in its tooltip. A node can take a width of its own. The app can give a node an action, with the sentence that its tooltip says, and Enter or the node's button runs it. Where the app asks, scroll pans the network, and a pinch or Command-scroll, Ctrl-scroll off the Mac, zooms it. Tab moves through the nodes in an order that the app gives. In a network that the person can't change, Tab skips the ports. Below a width that the app gives, the network shows as a list of its nodes in that order, each with its group and action buttons.
 * Wizard options - a field can be a folder, with the picker, and can take its value from another field. A wizard sets what it says once it is done, and what its button says while the command runs, such as `Adding...`. A form locks while it sends. A wizard can also ask for a field only when it needs it. A read-only query, which takes the fields that it names, says whether to ask for it and why. While the query runs, the field is a skeleton and Submit waits. When the wizard asks for the field, its explanation is the query's reason, or why the query failed. A field that the wizard does not ask for sends no value. A field that a link fills in with an id can show the name of what it refers to. A read-only query that its `labelFrom` option names gives that name, and the id is in the tooltip. While the query runs, the field is a skeleton. When the query fails, the field shows the id, and its tooltip says why. The page that renders the wizard supplies the query call, as it does for the folder browser. A text field with a limit counts what it holds. A `maxLength` counts code points, as JSON Schema does. An `x-trunk-length` names a count that the SERVICE's app provides, so the form counts and refuses text as the SERVICE does.
 * Wizard choices - a field with an `enum`, or a `oneOf` of constants with titles, is a select. With both, the select shows the titles. A value that the form opens with and that is no choice, such as one that a link fills in, shows read only. The form sends nothing for it until the person chooses a listed value. A `oneOf` entry marked `readOnly` gives that value its label, and the entry's `description` is the select's tooltip while it shows.
+* Wizard names and values - a field that takes free names, such as settings, is rows of a name and a value. Each name can be used once. A later row with the name of an earlier row shows an error, and so does a value with no name. The value of such a row stays out of what the form sends. The form reports the error too, so a page that waits on it holds Submit back. The rows stay as typed while another step of the wizard shows. A field that a rule hides reports no error.
 * Wizard facts - a read-only field is a fact of the form: one labelled line, such as `SERVICE: notes`, in place of a greyed control. A field is read-only when its schema says `readOnly`, or when its `fixedWhenGiven` option is on and a link fills it in. A `fixedWhenGiven` field that opens empty is a field to fill in. A secret fact shows only that it is set. A Label's `factFrom` option names a read-only query that gives a fact, such as the version that a delete removes. While the query runs, the fact is a skeleton and Submit waits. When the query fails, the fact says why.
 * Choices from a query - a field's `choicesFrom` option names a read-only query that lists what the field can take, such as a PROJECT's SERVICEs. Once the fields that the query reads have values, the field is a select of the rows. While the query runs, the field is a skeleton. When the query fails or lists nothing, the person types the value, and the field's explanation says why.
 * Wizard tooltips - a select, a switch and a number field have the field's `description` as their tooltip. A number field's buttons say how much each one adds or takes away, and say so when the field is at its `maximum` or `minimum`. A disabled control's tooltip says why. In a desktop app's form, the system's own controls stay in the tab order while they are disabled, with the reason as their description.
 
 ## Windowing
-Every app uses this package's one windowing model (see: Frontend Standards, One windowing model). The Trunk's shell uses all of it (see: The Trunk's Shell, Panels). GrimSpec's window uses it too (see: GrimSpec, Tabs and Windows).
+Every app uses this package's one windowing model. The Trunk's shell uses all of it. GrimSpec's window uses it too.
 The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/interfaces/Layout) is a tree of every view and editor in a window. It is plain data, so a save, a restore and a test all read the same thing.
 
 * View - one page or tool, such as a dashboard, the Binder or the Inspector. What it is never decides where it can go.
 * Editor - a document open in a tab. Editors and views mix in any group, and move the same way.
 * Editor group - a place with a tab bar, which holds editors and views. One tab shows at a time. The active editor group is the one with the focus.
-* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end.
+* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end. Each tab has a cell of its own, with a divider. The chosen tab has the colour of its panel, and no line parts the two. In the group with the focus, a bar in the primary colour runs along the top of the chosen tab too. A line sets the tabs apart from the buttons, Move into New Window and Collapse to a strip. Their icons are smaller than a tab's symbol. Each one's tooltip says what it does, with its keys where the app gives them.
 * Split - editor groups or splits, side by side or one over another, with a sash between each two. A split holds splits of its own, with no limit.
 * Sash - the edge between two parts of a split, which resizes them.
 * Strip - what a folded editor group or split leaves in its place: a bar with a button for each of its tabs.
@@ -117,6 +180,23 @@ The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/in
 * A window of its own - an editor group out of the main window, with its own tab bar.
 
 > **Note:** Coming from VS Code - the names and the ways of work are VS Code's workbench's. VS Code keeps its views in side bars and its editors in the editor area. Here a view and an editor share any group, since an app such as GrimSpec is one workspace across every part of its work. A drawer is The Trunk's own, for an outside page that slides over the work.
+
+### The parts that draw it
+
+* useSplitWindow - a window of editor groups and splits. It works out where each group, sash and strip goes, and folds groups to fit.
+* usePanelDrag - carries a tab or a whole editor group, and drops it where it lands.
+* MagiciansPanelPlace - an editor group in its place, as its strip while it is folded, or as a drawer in a narrow window.
+* MagiciansPanelTabs - a tab bar. It measures its tabs with useNamesFit, useTabsOverflow, useStripSize and useScrolledPress.
+* MagiciansPanelControls - the Move into New Window button of a tab bar.
+* MagiciansPanelCollapse - the Collapse to a strip button of a tab bar.
+* MagiciansPanelStrip - the strip of a folded group or split.
+* MagiciansPaneEdge - a sash in a window that useSplitWindow draws. It draws MagiciansPanelGutter, the sash itself, which a frame of your own can use.
+* MagiciansPanelDrop - shows where a carried tab lands, and says what the drop does.
+* MagiciansPoppedPlaces - draws each tab that is in a window of its own into that window.
+* MagiciansPoppedBar - the top row of a window of its own, for a view that has no row of its own.
+* MagiciansPoppedBack - the button that brings a tab back to the main window.
+
+The functions that read and change a layout are in the same folder, `app/windowing/`. The reference gives each one.
 
 ### Names of the places
 An app names the places of its first layout as VS Code names them:
@@ -146,18 +226,37 @@ A tab also moves with no drag, from its right-click menu and the Window menu:
 * Move to Group - the tab goes to another group, which the menu lists by name.
 * Move into New Window - the tab goes to a window of its own. Move into Main Window brings it back to the group it left.
 
+### Tabs that do not fit
+
+* Scroll - the tabs of a bar share its width. A tab that shows its name takes 6rem at least. Where every tab of the bar has a symbol, a tab takes 2.75rem at least, and the symbols can stand for the names. A bar with more tabs than fit then scrolls sideways. The tab that shows scrolls into sight, and stays there as the bar changes size. A click that follows a press on a cut-off tab never closes the tab, since the scroll can put the close button under the pointer.
+* List of tabs - while the tabs do not fit, a "..." button at the end of the bar lists every open tab of the group. A choice there shows the tab, and scrolls the bar to it. The keyboard and a screen reader reach the button and its list. A tab that can't show now stays in the list, and its tooltip says why.
+* A list of the app's own - a menu of the page is under any view that an app draws over the page. With `ownList`, the button gives a `list` event instead, with the button's place in the page. The app then shows its own menu, such as the system's, shows the tab that the person chooses, and calls the bar's `scrollTo` for it.
+* A frame that places its tabs - an app whose own frame places each tab gives the least width to its layout, as `leastTab`. `useSplitWindow` takes it too. `leastTabOf` works it out from the tabs.
+* A drag that the main process follows - `createDrag` finds a drop by the tabs as the layout puts them. An app gives it `drawn`, the tabs as the page draws them, so a drop on a scrolled bar lands where the person sees it.
+
+### Preview tabs
+
+A preview tab shows an item until the next preview takes its place. A group has at most one. Its name is in italics after an eye, and a screen reader hears "Preview." A bar that shows symbols in place of names says it in the tab's name and tooltip. A name that stands in for a title is in grey italics, with no eye.
+
+* Open a preview - `openPreview` puts an item in the place of the group's preview, or beside the tab that shows. An item that is open already only shows.
+* Keep a preview - a double click on the tab asks the app to keep it, as a normal tab, and `keepTab` does so. The app can also keep it by itself, such as on the first edit. A move of the tab keeps it too.
+* From the keyboard - the double click is for the pointer alone. So an app gives a menu item and a key that keep the preview, such as Keep Open in the tab's right-click menu. The playground's Preview tabs example has both.
+
 ### Fold and size
 
 * Fold - every editor group and every split folds to its strip with its tab bar's Collapse to a strip button. A fold of the last open part of a split folds the split. The last thing open in the window can't fold. Its button stays, disabled, and its tooltip says why.
 * Strip - each tab on a strip is a button of its own, which brings the group back on that tab, at its old size. Each group of a folded split shows on its share of the split's strip, in the split's order. A group that comes back brings back each folded split round it.
 * Sizes - every size is in rem, so each follows the text size. No group is drawn narrower than 10rem. A group is drawn no shorter than 10rem, or than its tab bar and its fixed rows where those need more. So an editor's footer always shows. Each group grows until the groups beside it reach their least.
 * Sashes - a drag moves a sash. With the focus on it, an arrow key moves it 1rem, and Home and End move it as far as it goes. Enter folds the group that it names, and Enter again brings it back. A double-click, or the = key, shares the room evenly among the parts of its split.
+* Cancel a drag of a sash - Escape, or a loss of the pointer, puts back the sizes and the folds of the split from before the drag. Every other change made during the drag stays, such as a tab that closed.
+* Open a folded group with a drag - drag the sash beside a folded group away from it. The group opens once the drag gives it room for its least size, and then follows the pointer. Until then, nothing moves. A drag back in the same press folds it again. The arrow keys never open a folded group. They resize the open groups on each side of it.
+* Too little room for a drag - in a window with no room for both groups, the group that gives the room folds to its strip, and the other opens in its place. The active editor group never folds for a drag, so there nothing moves.
 * Sash names - each sash takes its name from what it resizes. Beside the active editor group, it takes the name of the other side, such as Secondary Side Bar width. Between two other groups, it names both, such as Sash between History and Proposed Changes.
 * Fold to fit - a window too small for every group at its least folds groups to strips by themselves, the active editor group last. They open again as the window grows. An app can turn this off, as GrimSpec's Settings do.
 * Maximize - Toggle Maximize Group gives the active editor group the whole window, and every other group folds to its strip. The same command puts them back as they were.
 * Even Group Widths - shares the room evenly among the groups an app names, such as GrimSpec's groups of documents, in each split. Every other group, and a folded one, keeps its size.
 
-> **Note:** Coming from VS Code - a fold leaves a strip with a button for each tab, as JetBrains' tool window bars do, where VS Code hides the part. So a folded group stays one click away, and the person sees what it holds.
+> **Note:** Coming from VS Code - a fold leaves a strip with a button for each tab, as JetBrains' tool window bars do, where VS Code hides the part. So a folded group stays one click away, and the person sees what it holds. VS Code opens a hidden part once a drag passes half of its least size. Here a group opens at its least size, since no group is drawn smaller.
 
 ### Focus
 
@@ -182,12 +281,43 @@ A tab also moves with no drag, from its right-click menu and the Window menu:
 ### Narrow windows
 
 * In GrimSpec, a window less than 64rem wide gives the whole window to the active editor group. Every other group leaves a strip on the window's edge nearest it, and slides over as a drawer, one at a time.
+* The active editor group - it shows in a narrow window even where it was folded, or where the window has less room than its least size.
+* Drawers - a drawer from the left or the right keeps its own width. A drawer from the top or the bottom fills the width of the window. Each leaves the thickness of one strip of the window beside it, and a click there sends the drawer away.
 * Drags - a tab or a group drags only while the main window is at least 64rem wide, since the main window takes the drop. A tab in a window of its own drags at any width of that window.
 
 ### The window's own bar
 
 * Title bar - the window moves only by its own title bar, along its top. A tab bar never moves the window, since a drag there moves a tab or a group.
 * One drag rule - every app's title bar takes this package's one rule for the bars that drag a window. The controls in a bar, and whatever opens over it, take a press as their own.
+
+## Composables and helpers
+
+* useMagiciansUnavailable - drops each press on an `aria-disabled` control, for a page without the dashboard frame (see: Use the layer). `useMagiciansUnavailableTabs` marks the tabs of a row that can't be chosen now.
+* useTooltip - says which tooltip shows, and when. MagiciansTooltip uses it.
+* MagiciansTooltipBubble - draws one tooltip, for a page that decides by itself when it shows.
+* useScreenLevel - the level that a dashboard keeps for itself in a plain browser.
+* usePresentation - the level that the page shows now, for a page that draws itself by it.
+* useScrollEdges - whether a row that scrolls sideways has more past each edge. `edgeFade` gives the style that fades those edges.
+* useTreeFolds - which rows of a tree are folded. It can keep them through a reload.
+* Links - `safeLink` gives a link only where a page can follow it safely. `serviceTab` names the browser tab that a SERVICE's page opens in.
+* Words - `stateWord` gives a state in the person's words, `uptime` says how long something has run, and `usd` writes an amount of dollars.
+* Looks - `native-look.ts` and `disabled-look.ts` give an app's own controls the look of the native controls and of a disabled control. `LAYERS` gives the order in which the toasts and the tooltip paint over the page.
+* `onMac` - whether the page is on a Mac.
+* Text counts - `text-counts.ts` takes the counts that a SERVICE's app gives its forms (see: "Trunk" UI, Wizard options).
+* `paintsOver` - for your app's tests, in `test/painted.ts`. It says which of two open surfaces, such as a menu and the tooltip, the browser paints on top.
+
+## Desktop apps
+
+The folder `desktop/` has the modules for the main process of an Electron app. The app imports each one by its path, such as `@magicians/ui/desktop/context-menu.ts`. They are TypeScript, so the build of your app compiles them into its main process.
+
+* The right-click menu, in `context-menu.ts` - `offerNativeMenus` gives every window the system's own right-click menu, with spelling suggestions, Copy Link and the editing items. On a Mac it also has Look Up and Speech. An app can add its own items. `buildMenu` builds any other native menu, and `chooseFrom` shows a list of choices at the pointer and gives the one chosen.
+* The reasons in a menu, in `menu-reason.ts` - `withReason` puts why an item is off in its tooltip, and never in the menu's text. `unreasonedItems` lists each item that is off with no reason, for a test of the app's menus.
+* The JSON file, in `json-file.ts` - `jsonFile` keeps a value in a file, such as where the windows were. A crash or a full disk never leaves half a file. When saves overlap, the newest lands last.
+* The layout files, in `layout-files.ts` - `layoutFiles` keeps each saved layout as a file of its own in a folder. `namedFiles` does so for any other thing with a name.
+* The windows of their own, in `popped-window.ts` - `poppedOptions` gives the options that such a window opens with, and `placedOver` gives its first place. `onScreen` gives its last place, if that place still shows on a screen. `followPopped` follows the window until it closes, and closes it with the window that it came from.
+* The window's colours, in `window-colours.ts` - the background of a page and of the frame, light or dark. A window shows it before its page paints.
+* The first paint, in `window-paint.ts` - `unpainted` opens a window hidden, in its page's colour. `showWhenPainted` shows it once the page has painted, or after 2 seconds.
+* [sizeText](https://magicianstrunk.org/ui/reference/api/desktop/text-size/functions/sizeText), in `text-size.ts` - the text size of a desktop window. It takes a page and a scale, such as 1.25, and scales the size that the theme gives the page's root. At a scale of 1, the page keeps that size. An app calls it for each page of the window's frame, and for each panel. A page that loads again takes its size again, as soon as its document is there. A scale that is not a finite number above 0 is an error. The page's zoom stays as it is. `remAt` gives the size of one rem at a scale, in pixels, for an app that places views by the pixel.
 
 ## License
 Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/ui/blob/main/LICENSE).

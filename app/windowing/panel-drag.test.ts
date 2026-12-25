@@ -4,12 +4,13 @@ import { ref, toRaw } from 'vue';
 import { usePanelDrag } from './usePanelDrag.ts';
 import type { Layout } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
-import { groupOf } from './split-window.ts';
+import { groupOf, paneId } from './split-window.ts';
 import { groupsOf } from './layout.ts';
-import { BASE_REM } from './sizes.ts';
+import { BASE_REM, pixels } from './sizes.ts';
 import { first } from '../../test/split-app.ts';
 
 const box = { x: 0, y: 0, w: 1200, h: 800 };
+const MARKER = pixels().markerWidth;
 
 const wide = (matches: boolean) =>
   vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, matches));
@@ -103,6 +104,26 @@ describe('usePanelDrag', () => {
     expect(chosen).toEqual(['b']);
   });
 
+  it('lands among the tabs of a scrolled bar where the person sees them', () => {
+    wide(true);
+    const { held, at } = dragging();
+    const right = computeRects(first(), box).groups.find(({ id }) => id === 'right')!;
+    const [tab] = right.tabs;
+    const pane = document.createElement('div');
+    pane.id = paneId('right');
+    const cell = document.createElement('div');
+    cell.dataset.panelTab = tab!.panel;
+    const { x, y, w, h } = tab!.rect;
+    cell.getBoundingClientRect = () => new DOMRect(x - w, y, w, h);
+    pane.append(cell);
+    document.body.append(pane);
+    // Its first tab is out of sight, so the start of the bar is past that tab.
+    at('pointerdown', 10, 10);
+    at('pointermove', tab!.rect.x + 1, right.strip.y + 5);
+    at('pointerup', tab!.rect.x + 1, right.strip.y + 5);
+    expect(groupOf(held.value, 'b')!.panels.indexOf('b')).toBe(1);
+  });
+
   it('marks the place among a group’s tabs it joins, and says where nothing takes it', () => {
     wide(true);
     const { drag, at } = dragging();
@@ -110,10 +131,13 @@ describe('usePanelDrag', () => {
     const [one] = right.tabs;
     at('pointerdown', 10, 10);
     at('pointermove', one!.rect.x + 1, one!.rect.y + 2);
-    expect(drag.picture.value!.marker).toMatchObject({ x: one!.rect.x - 2, w: 4 });
+    expect(drag.picture.value!.marker).toMatchObject({
+      x: one!.rect.x - MARKER / 2,
+      w: MARKER,
+    });
     at('pointermove', right.tabs.at(-1)!.rect.x + right.tabs.at(-1)!.rect.w - 1, one!.rect.y + 2);
     const last = right.tabs.at(-1)!.rect;
-    expect(drag.picture.value!.marker!.x).toBe(last.x + last.w - 2);
+    expect(drag.picture.value!.marker!.x).toBe(last.x + last.w - MARKER / 2);
     const { x, y, w, h } = centre();
     at('pointermove', x + w / 2, y + h / 2);
     expect(drag.picture.value).toMatchObject({ says: 'Joins <page> as a tab' });

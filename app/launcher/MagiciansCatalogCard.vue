@@ -3,7 +3,8 @@
  * A SERVICE the Trunk can install, or something it can set up. `action` names what the button
  * does (Install by default).
  * A panel with buttons of its own, such as an uninstall or a consent page, puts them in the
- * `actions` slot, in place of the Install button and the state badge.
+ * `actions` slot, in place of the Install button and the state badge. What the card is marked with
+ * goes in the `marks` slot, under the name and version.
  */
 import { UCard, UIcon, UButton, UBadge } from '#components';
 
@@ -28,6 +29,7 @@ const emit = defineEmits<{ install: [] }>();
       <div class="min-w-0 flex-1">
         <h3 class="font-semibold wrap-break-word">{{ name }}</h3>
         <p v-if="version" class="text-xs text-muted">{{ version }}</p>
+        <slot name="marks" />
         <p class="mt-1 text-sm text-muted">{{ description }}</p>
       </div>
     </div>

@@ -203,6 +203,7 @@ const remove = (name: string) => (saved.value = withoutLayout(saved.value, name)
         @start="edge.start(each.splitId, each.index)"
         @move="edge.move"
         @end="edge.end"
+        @by="edge.by(each.splitId, each.index, $event)"
         @fold="edge.fold"
         @even="edge.even"
       />

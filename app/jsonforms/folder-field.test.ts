@@ -2,7 +2,7 @@ import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BrowseFolders } from '../folder-picker/folders.ts';
 import { browse, buttons, cleanUp, click, mount, mounted, settle } from '../../test/folders.ts';
-import { nativeFolderDialog, slug } from './folder-browser.ts';
+import { LONGEST_SHORT_NAME, nativeFolderDialog, slug } from './folder-browser.ts';
 import MagiciansJsonForms from './MagiciansJsonForms.vue';
 
 afterEach(cleanUp);
@@ -10,6 +10,12 @@ afterEach(cleanUp);
 describe('the folder browser helpers', () => {
   it('makes a short name', () => {
     expect(slug('  My Home!! 2 ')).toBe('my-home-2');
+  });
+
+  it('cuts a long name to the longest length, and leaves no dash at the cut', () => {
+    expect(slug('a'.repeat(LONGEST_SHORT_NAME + 1))).toBe('a'.repeat(LONGEST_SHORT_NAME));
+    const upToTheDash = 'a'.repeat(LONGEST_SHORT_NAME - 1);
+    expect(slug(`${upToTheDash} b`)).toBe(upToTheDash);
   });
 
   it("finds the desktop app's dialog only when the page is in the app", async () => {

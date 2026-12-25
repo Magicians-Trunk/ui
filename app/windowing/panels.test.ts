@@ -7,6 +7,10 @@ import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { keyedEdge, placed, pressEdge } from './press.ts';
+import { computeRects } from './layout-rects.ts';
+import { createLayout } from './layout.ts';
+import { BASE_REM, metrics } from './sizes.ts';
+import { leastTabOf } from './panel-tabs.ts';
 import type { PanelTab } from './panel-tabs.ts';
 
 // Each strip listens on the page, so nothing a test mounts outlives it, even when it fails.
@@ -31,6 +35,35 @@ function key(wrapper: Awaited<ReturnType<typeof mountTabs>>, name: string, press
   tabOf(wrapper, name).element.dispatchEvent(event);
   return event;
 }
+
+describe("MagiciansPanelTabs' widths", () => {
+  it.each([
+    { bar: 'names', least: metrics.minNamedTab, symbol: undefined },
+    { bar: 'symbols', least: metrics.minTab, symbol: 'i-lucide-info' },
+  ])('are at least the same in the bar and in the layout, for $bar', async ({ least, symbol }) => {
+    const full = Array.from({ length: 40 }, (_, at) => ({ id: `t${at}`, title: 'Tab', symbol }));
+    const wrapper = await mountTabs({ tabs: full, active: 't0' });
+    const drawn = wrapper.get<HTMLElement>('[data-panel-tab]').element.style;
+    expect(drawn.getPropertyValue('--tab-least')).toBe(`${least}rem`);
+    const { groups } = computeRects(
+      createLayout(full.map(({ id }) => id)),
+      { x: 0, y: 0, w: 800, h: 600 },
+      { leastTab: () => leastTabOf(full) },
+    );
+    expect(groups[0]!.tabs[1]!.rect.w).toBe(least * BASE_REM);
+  });
+
+  it('come from the windowing sizes, for tabs that the frame gives no place', async () => {
+    const wrapper = await mountTabs();
+    const tab = wrapper.get<HTMLElement>('[data-panel-tab]');
+    const set = (name: string) => tab.element.style.getPropertyValue(name);
+    expect(set('--tab-most')).toBe(`${metrics.maxTab}rem`);
+    expect(tab.classes()).toContain(
+      'w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))]',
+    );
+    wrapper.unmount();
+  });
+});
 
 const rightClick = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 
@@ -126,6 +159,36 @@ describe('MagiciansPanelTabs', () => {
     wrapper.unmount();
   });
 
+  it('joins the chosen tab to its panel, and draws the line under the bar past every other', async () => {
+    const wrapper = await mountTabs({
+      tabs: tabs.map((tab) => ({ ...tab, symbol: 'i-lucide-info' })),
+    });
+    // The bar draws the line inside itself, so a cell with a fill of its own covers it.
+    expect(wrapper.classes()).toContain('shadow-[inset_0_-1px_0_var(--ui-border)]');
+    expect(wrapper.classes()).not.toContain('border-b');
+    const fills = (name: string) =>
+      [...tabOf(wrapper, name).element.parentElement!.classList].filter((each) =>
+        each.startsWith('bg-'),
+      );
+    expect(fills('Inspector')).toEqual(['bg-default']);
+    expect(fills('History')).toEqual([]);
+    // With no focus in the group, the chosen tab has no primary bar.
+    expect(wrapper.html()).not.toContain('--ui-primary');
+    wrapper.unmount();
+  });
+
+  it('sets its buttons apart from its tabs with a line, only where it has buttons', async () => {
+    const wrapper = await mountTabs({ canCollapse: true });
+    const end = wrapper.get('[data-slot=bar-buttons]');
+    expect(end.classes()).toEqual(
+      expect.arrayContaining(['border-l', 'border-muted', 'empty:hidden']),
+    );
+    expect(end.classes().filter((each) => each.startsWith('bg-'))).toEqual([]);
+    await wrapper.setProps({ canCollapse: undefined });
+    expect(end.element.matches(':empty')).toBe(true);
+    wrapper.unmount();
+  });
+
   it('marks a tab with its icon, and shows a skeleton while its page loads', async () => {
     const wrapper = await mountTabs({
       tabs: [
@@ -201,6 +264,8 @@ describe('MagiciansPanelTabs', () => {
     const wrapper = await mountTabs({ canCollapse: true });
     const button = () => wrapper.find('button[aria-label="Collapse to a strip"]');
     expect(button().attributes('title')).toBe('Collapses this to a strip');
+    await wrapper.setProps({ collapseKeys: '⌥⌘B' });
+    expect(button().attributes('title')).toBe('Collapses this to a strip (⌥⌘B)');
     await button().trigger('click');
     expect(wrapper.emitted('collapse')).toHaveLength(1);
     await wrapper.setProps({ canCollapse: false });
@@ -413,7 +478,7 @@ describe('MagiciansPanelGutter', () => {
     const wrapper = await mountGutter();
     keyOn(wrapper, 'ArrowRight');
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(wrapper.emitted('move')).toEqual([[rem]]);
+    expect(wrapper.emitted('by')).toEqual([[rem]]);
   });
 
   it('moves by a step in rem for each arrow across it, and all the way for Home and End', async () => {
@@ -423,9 +488,9 @@ describe('MagiciansPanelGutter', () => {
       expect(keyOn(wrapper, pressed).defaultPrevented).toBe(true);
     }
     expect(keyOn(wrapper, 'ArrowUp').defaultPrevented).toBe(false);
-    expect(wrapper.emitted('move')).toEqual([[10], [-10], [-100_000], [100_000]]);
-    expect(wrapper.emitted('start')).toHaveLength(4);
-    expect(wrapper.emitted('end')).toHaveLength(4);
+    expect(wrapper.emitted('by')).toEqual([[10], [-10], [-100_000], [100_000]]);
+    // Its keys are no drag.
+    expect(wrapper.emitted('start')).toBeUndefined();
   });
 
   it('follows a drag from where it started', async () => {
@@ -435,12 +500,48 @@ describe('MagiciansPanelGutter', () => {
     await wrapper.trigger('pointermove', { clientX: 130 });
     await wrapper.trigger('pointerup');
     expect(wrapper.emitted('move')).toEqual([[30]]);
-    expect(wrapper.emitted('end')).toHaveLength(1);
+    expect(wrapper.emitted('end')).toEqual([[false]]);
     const down = await mountGutter({ dir: 'column' });
     down.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
     await down.trigger('pointerdown', { clientY: 100 });
     await down.trigger('pointermove', { clientY: 90 });
     expect(down.emitted('move')).toEqual([[-10]]);
+    down.unmount();
+  });
+
+  it('says that a cancelled drag is cancelled', async () => {
+    const wrapper = await mountGutter();
+    wrapper.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+    await wrapper.trigger('pointerdown', { clientX: 100 });
+    await wrapper.trigger('pointercancel');
+    expect(wrapper.emitted('end')).toEqual([[true]]);
+  });
+
+  it('opens a folded group by a drag alone, where it has no two open ones to resize', async () => {
+    const wrapper = await mountGutter({ enabled: false, opens: true });
+    wrapper.element.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+    expect(wrapper.attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-keyshortcuts': 'Enter',
+      title:
+        'Opens the folded panel beside it when dragged. The arrow keys move it once the panel is open',
+    });
+    expect(wrapper.classes()).toContain('cursor-col-resize');
+    keyOn(wrapper, 'ArrowRight');
+    keyOn(wrapper, '=');
+    expect(wrapper.emitted('by')).toBeUndefined();
+    await wrapper.trigger('pointerdown', { clientX: 100 });
+    await wrapper.trigger('pointermove', { clientX: 300 });
+    await wrapper.trigger('pointerup');
+    expect(wrapper.emitted('move')).toEqual([[200]]);
+  });
+
+  it('says that a drag opens the folded group, and that the keys resize the open ones', async () => {
+    const wrapper = await mountGutter({ opens: true });
+    expect(wrapper.attributes('title')).toBe(
+      'Opens the folded panel beside it when dragged. Resizes the panels with the arrow keys. Shares the room evenly on a double-click or the = key',
+    );
+    expect(wrapper.attributes('aria-disabled')).toBeUndefined();
   });
 
   it('stays put beside a collapsed group, saying why, and Enter still brings the group back', async () => {
@@ -647,6 +748,26 @@ describe("MagiciansPanelStrip's clicks", () => {
   });
 });
 
+/** A press on an edge of the page, and what it reports. */
+function pressOn(pointerId: number) {
+  const edge = document.createElement('div');
+  edge.setPointerCapture = vi.fn<HTMLElement['setPointerCapture']>();
+  document.body.append(edge);
+  const moved = vi.fn<(delta: number) => void>();
+  const done = vi.fn<(cancelled: boolean) => void>();
+  const down = new PointerEvent('pointerdown', { clientX: 50, pointerId });
+  Object.defineProperty(down, 'currentTarget', { value: edge });
+  pressEdge(down, (e) => e.clientX, moved, done);
+  return { edge, moved, done };
+}
+
+/** Presses a key on the page, and says whether something took it. */
+function typed(pressed: string) {
+  const event = new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 describe('the edge helpers', () => {
   it("place from the view's corner", () => {
     expect(placed({ x: 10, y: 20, w: 30, h: 40 }, { x: 5, y: 5 })).toEqual({
@@ -679,5 +800,47 @@ describe('the edge helpers', () => {
     expect(done).toHaveBeenCalledOnce();
     pressEdge(new PointerEvent('pointerdown'), (e) => e.clientX, moved, done);
     expect(moved).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['pointerup', false],
+    ['pointercancel', true],
+    ['lostpointercapture', true],
+  ])('end a press on %s, once, and follow no later move: cancelled %s', (ending, cancelled) => {
+    const { edge, moved, done } = pressOn(7);
+    edge.dispatchEvent(new PointerEvent(ending, { pointerId: 7, bubbles: true }));
+    expect(done.mock.calls).toEqual([[cancelled]]);
+    edge.dispatchEvent(new PointerEvent('pointermove', { clientX: 90, pointerId: 7 }));
+    for (const after of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      edge.dispatchEvent(new PointerEvent(after, { pointerId: 7, bubbles: true }));
+    }
+    expect(moved).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledOnce();
+    edge.remove();
+  });
+
+  it('cancel a press on Escape, which goes no further, and on no other key', () => {
+    const { edge, done } = pressOn(7);
+    expect(typed('a')).toBe(false);
+    expect(done).not.toHaveBeenCalled();
+    expect(typed('Escape')).toBe(true);
+    expect(done.mock.calls).toEqual([[true]]);
+    // The next Escape is the page's again.
+    expect(typed('Escape')).toBe(false);
+    edge.remove();
+  });
+
+  it('end a press whose edge leaves the page, and none for the capture of another', () => {
+    const { edge, done } = pressOn(7);
+    const other = document.createElement('div');
+    edge.after(other);
+    other.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 7, bubbles: true }));
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 8 }));
+    expect(done).not.toHaveBeenCalled();
+    edge.remove();
+    // The browser reports the capture of an element that has gone at the document.
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 7 }));
+    expect(done).toHaveBeenCalledOnce();
+    other.remove();
   });
 });

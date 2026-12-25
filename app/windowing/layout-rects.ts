@@ -1,8 +1,8 @@
 import { edges, groupsOf, must } from './layout.ts';
 import { canCollapse } from './layout-fold.ts';
 import type { Direction, Edge, Group, Layout, LayoutNode, Rect, Split } from './layout.ts';
-import { lengths, openIn, squeezed } from './layout-lengths.ts';
-import { BASE_REM, pixels } from './sizes.ts';
+import { lengths, openIn, openingAt, squeezed } from './layout-lengths.ts';
+import { BASE_REM, metrics, pixels } from './sizes.ts';
 import type { Metrics } from './sizes.ts';
 
 /**
@@ -49,6 +49,8 @@ export interface GutterRects {
   index: number;
   dir: Direction;
   enabled: boolean;
+  /** Whether a drag of it can open a folded part beside it. */
+  opens: boolean;
   rect: Rect;
   /** How far along its split the edge sits, as a percentage, for a screen reader to say. */
   share: number;
@@ -103,10 +105,10 @@ export interface Rects {
   rem: number;
 }
 
-function tabsIn(strip: Rect, panels: string[], px: Metrics): TabRect[] {
+function tabsIn(strip: Rect, panels: string[], { px, leastTab }: Sizing): TabRect[] {
   const room = Math.max(0, strip.w - px.rowControls);
   const width = Math.round(
-    Math.min(px.maxTab, Math.max(px.minTab, room / Math.max(1, panels.length))),
+    Math.min(px.maxTab, Math.max(leastTab(panels), room / Math.max(1, panels.length))),
   );
   return panels.map((panel, i) => ({
     panel,
@@ -120,8 +122,9 @@ function tabbed(
   panels: string[],
   active: string | null,
   bars: ReadonlySet<string>,
-  px: Metrics,
+  sizing: Sizing,
 ) {
+  const { px } = sizing;
   const strip = { ...rect, h: px.row };
   const body = { ...rect, y: rect.y + px.row, h: Math.max(0, rect.h - px.row) };
   const page = (panel: string): Rect =>
@@ -129,7 +132,7 @@ function tabbed(
       ? { ...body, y: body.y + px.browserBar, h: Math.max(0, body.h - px.browserBar) }
       : body;
   const bar = active !== null && bars.has(active) ? { ...body, h: px.browserBar } : undefined;
-  return { strip, body, bar, page, tabs: tabsIn(strip, panels, px) };
+  return { strip, body, bar, page, tabs: tabsIn(strip, panels, sizing) };
 }
 
 /** What the window does when it has too little room for every group at its least. */
@@ -153,6 +156,11 @@ export interface Fit {
    * modes, toolbar and footer. The group is never drawn shorter than its tab row and these.
    */
   rows?: (group: Group) => number;
+  /**
+   * The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it for their
+   * tabs. With nothing said, `minTab`.
+   */
+  leastTab?: (panels: readonly string[]) => number;
 }
 
 /** What the geometry measures by: the sizes in pixels, and the height each group's rows need. */
@@ -160,11 +168,17 @@ export interface Sizing {
   px: Metrics;
   /** The height, in pixels, that a group's fixed rows under its tab bar need. */
   rows: (group: Group) => number;
+  /** The least width, in pixels, of a tab in a bar of these panels. */
+  leastTab: (panels: readonly string[]) => number;
 }
 
 /** The pixels a fit measures by. */
-export function sizingOf({ rem = BASE_REM, rows }: Fit = {}): Sizing {
-  return { px: pixels(rem), rows: (group) => (rows?.(group) ?? 0) * rem };
+export function sizingOf({ rem = BASE_REM, rows, leastTab }: Fit = {}): Sizing {
+  return {
+    px: pixels(rem),
+    rows: (group) => (rows?.(group) ?? 0) * rem,
+    leastTab: (panels) => (leastTab?.(panels) ?? metrics.minTab) * rem,
+  };
 }
 
 interface Placing {
@@ -194,7 +208,7 @@ function stripOf(node: LayoutNode, rect: Rect, context: Placing, squeeze: boolea
 
 function placeGroup(node: Group, rect: Rect, context: Placing): void {
   const { out, parent, state, bars, sizing } = context;
-  const { strip, body, bar, page, tabs } = tabbed(rect, node.panels, node.active, bars, sizing.px);
+  const { strip, body, bar, page, tabs } = tabbed(rect, node.panels, node.active, bars, sizing);
   out.groups.push({
     id: node.id,
     strip,
@@ -231,6 +245,13 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
   const strips = (count - shown.length) * px.row;
   const free = Math.max(0, total - (count - 1) * px.gutter - strips);
   const sized = lengths(node, shown, free, sizing);
+  const drawnNow = {
+    node,
+    lengthOf: (i: number) => sized[shown.indexOf(i)],
+    total,
+    room: context.room,
+    sizing,
+  };
   const start = row ? rect.x : rect.y;
   const end = start + total;
   let at = start;
@@ -252,6 +273,7 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
         dir: node.dir,
         // It gives room from one open part to another, past any folded ones between them.
         enabled: shown.some((each) => each <= i) && shown.some((each) => each > i),
+        opens: [-total, total].some((delta) => openingAt(drawnNow, i, delta) !== undefined),
         share: total > 0 ? Math.round((100 * (at - start)) / total) : 0,
         rect: row ? { ...rect, x: at, w: width } : { ...rect, y: at, h: width },
       });
@@ -344,7 +366,13 @@ export function computeRects(state: Layout, box: Rect, fit: Fit = {}): Rects {
     const limit = (edge === 'bottom' ? area.h : area.w) - px.least;
     const size = Math.max(px.minDrawer, Math.min(drawer.size * out.rem, limit));
     const rect = drawerRect(edge, size, area);
-    const { strip, body, bar, page, tabs } = tabbed(rect, drawer.panels, drawer.active, bars, px);
+    const { strip, body, bar, page, tabs } = tabbed(
+      rect,
+      drawer.panels,
+      drawer.active,
+      bars,
+      sizing,
+    );
     out.drawers[edge] = {
       edge,
       rect,

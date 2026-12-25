@@ -30,6 +30,7 @@ export const Main: StoryObj<typeof MagiciansPaneEdge> = {
       index: 0,
       dir: 'row',
       enabled: true,
+      opens: false,
       rect: { x: 128, y: 0, w: 6, h: 160 },
       share: 33,
     },

@@ -19,9 +19,12 @@
  * tooltip and one with the mark `data-tooltip="always"`, which explains a term, show all the same.
  * An icon's tooltip also goes, but only while its group also asks to hide its icons' tooltips.
  * The tooltip of a name cut off to fit also shows, such as a long title in a list, a tab or a
- * select's value. It gives the whole name before what the control says, when that doesn't already
- * name it. The tooltip only shows the whole name: the control's description stays its `title`,
+ * select's value. It gives the whole name before what the control says, unless that already starts
+ * with the name as a sentence of its own. The tooltip only shows the whole name: the control's description stays its `title`,
  * since its name always shows whole.
+ * A menu item that opens a submenu shows none, as it would cover the submenu, unless its group is on
+ * and asks for these tooltips. Its reason shows all the same while it is disabled. The tooltip then
+ * waits for its whole delay, so the submenu is open and it sits on the side away from it.
  * The groups are the app's own: an area in a group the app does not name shows its tooltips.
  *
  * While a menu is open, only its own items' tooltips show, beside it. A tooltip of a control
@@ -30,8 +33,9 @@
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
-import { heldIn, toldOf, tooltipAt } from './place.ts';
+import { heldIn, submenuItem, toldOf, tooltipAt } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
+import { wholeName } from './whole-name.ts';
 import { CARRYING } from '../windowing/follow-press.ts';
 
 /** How long the pointer rests on a control before its tooltip shows, near the system's own. */
@@ -50,10 +54,14 @@ function describe(element: HTMLElement, id: string, on: boolean) {
   }
 }
 
-/** Whether a group's tooltips show, and, while they do not, whether its icons' tooltips go too. */
+/** What a group of tooltips shows. */
 export interface TooltipGroupChoice {
+  /** Whether its tooltips show. */
   shown: boolean;
+  /** Whether its icons' tooltips go too, while its tooltips do not show. */
   hideIcons: boolean;
+  /** Whether a menu item that opens a submenu shows its tooltip too, while its tooltips show. */
+  submenus?: boolean;
 }
 
 /** An app's tooltip groups by the name its areas carry in `data-tooltip-group`. */
@@ -74,52 +82,6 @@ const DISABLED = '[aria-disabled=true], :disabled';
 /** What cuts its text off with an ellipsis where it runs out of room. */
 const CUT = '.truncate';
 
-/** What starts or ends a run of text with a space of its own. */
-const SPACE_FIRST = /^\s/u;
-const SPACE_LAST = /\s$/u;
-
-/** Whether the page draws a gap between two parts that meet, with a margin on either. */
-function drawnApart(before: Element, after: Element) {
-  const end = Number.parseFloat(getComputedStyle(before).marginInlineEnd);
-  const start = Number.parseFloat(getComputedStyle(after).marginInlineStart);
-  return end > 0 || start > 0;
-}
-
-/** What a node of a name reads as: a part's text or a run of text, and a comment as nothing. */
-function textOf(node: ChildNode) {
-  if (node instanceof Element) {
-    return node.textContent;
-  }
-  return node instanceof Text ? node.data : '';
-}
-
-/**
- * The whole of a name as it reads. A name in parts that sit side by side, such as a search result's
- * path, title and text, can keep them apart by their margins, not by a space. A space goes where
- * the page draws that gap, unless a space is already there. Parts that meet with no gap, such as
- * the highlights in a word, read as one word. A comment the page left in place of a part reads as
- * nothing.
- */
-function wholeName(box: HTMLElement) {
-  let name = '';
-  let before: Element | undefined;
-  for (const node of box.childNodes) {
-    const part = node instanceof Element ? node : undefined;
-    const text = textOf(node);
-    if (text !== '') {
-      const gap =
-        before !== undefined &&
-        part !== undefined &&
-        drawnApart(before, part) &&
-        !SPACE_LAST.test(name) &&
-        !SPACE_FIRST.test(text);
-      name += gap ? ` ${text}` : text;
-      before = part;
-    }
-  }
-  return name.trim();
-}
-
 /** The names cut off to fit in a control or in what shows its tooltip, each whole. */
 function cutIn({ told, anchor }: Tooltip) {
   const boxes = new Set(
@@ -136,27 +98,50 @@ function cutIn({ told, anchor }: Tooltip) {
 /** What already ends a sentence, so that a name that ends in it takes no period of its own. */
 const ENDED = /[.?!…]$/u;
 
-/** What a control's tooltip shows before its `title`: the whole of each name cut off to fit. */
+/** A name as the sentence that starts a tooltip. */
+const sentenceOf = (name: string) => (ENDED.test(name) ? name : `${name}.`);
+
+/** Whether what a control says starts with a name, as a line or a sentence of its own. */
+const startsWith = (said: string, name: string) =>
+  [`${name}\n`, `${sentenceOf(name)}\n`, `${sentenceOf(name)} `].some((start) =>
+    `${said}\n`.startsWith(start),
+  );
+
+/**
+ * What a control's tooltip shows before its `title`: the whole of each name cut off to fit, unless
+ * the `title` starts with it.
+ */
 const leadOf = (found: Tooltip, said: string) =>
   cutIn(found)
-    .filter((name) => !said.includes(name))
-    .map((name) => `${ENDED.test(name) ? name : `${name}.`} `)
+    .filter((name) => !startsWith(said, name))
+    .map((name) => `${sentenceOf(name)} `)
     .join('');
 
 /** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */
 const saidOf = (found: Tooltip, said: string) => ({ lead: leadOf(found, said), text: said });
 
+/** What the app chose for the group that a control is in, if it is in one that the app names. */
+function choiceFor({ anchor }: Tooltip, groups: TooltipGroups) {
+  const group = anchor.closest<HTMLElement>('[data-tooltip-group]')?.dataset.tooltipGroup;
+  return group !== undefined && Object.hasOwn(groups, group) ? groups[group] : undefined;
+}
+
 /** Whether a control's tooltip shows, as the app has its group's tooltips. */
 function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
   const marked = (selector: string) => told.closest(selector) ?? anchor.closest(selector);
-  if (marked('[data-tooltip=always]') || marked(DISABLED)) {
+  if (marked(DISABLED)) {
+    return true;
+  }
+  const choice = choiceFor({ told, anchor }, groups);
+  if (submenuItem(anchor)) {
+    return choice?.shown === true && choice.submenus === true;
+  }
+  if (marked('[data-tooltip=always]')) {
     return true;
   }
   if (cutIn({ told, anchor }).length > 0) {
     return true;
   }
-  const group = anchor.closest<HTMLElement>('[data-tooltip-group]')?.dataset.tooltipGroup;
-  const choice = group !== undefined && Object.hasOwn(groups, group) ? groups[group] : undefined;
   if (!choice || choice.shown) {
     return true;
   }
@@ -167,11 +152,11 @@ function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
 const within = (into: EventTarget | null, ...held: (HTMLElement | null | undefined)[]) =>
   into instanceof Node && held.some((each) => each?.contains(into));
 
-/** What the page's changes to a held control's `title` do to its tooltip. */
+/** What the page's changes to a held control do to its tooltip. */
 interface TitleHeard {
   /** The page gave the control this `title`, which the tooltip now says. */
   said(now: string): void;
-  /** The page took the `title` away. */
+  /** The page took the `title` or the control away. */
   gone(): void;
 }
 
@@ -194,16 +179,27 @@ function retitled(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
 
 /**
  * Holds a control's `title` for its tooltip, empty while it is under the pointer, and hears the page
- * change it, to show the new text and keep it held.
+ * change it, to show the new text and keep it held. Hears the control, or what says its
+ * tooltip, leave the page too. Gives back
+ * what stops hearing.
  */
-function holdTitle(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
+function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHeard) {
   told.dataset.heldTitle = toldOf(told);
   if (emptied) {
     told.setAttribute('title', '');
   }
-  const watcher = new MutationObserver(() => retitled(told, emptied, heard));
-  watcher.observe(told, { attributes: true, attributeFilter: ['title'] });
-  return watcher;
+  const titles = new MutationObserver(() => retitled(told, emptied, heard));
+  titles.observe(told, { attributes: true, attributeFilter: ['title'] });
+  const page = new MutationObserver(() => {
+    if (!told.isConnected || !anchor.isConnected) {
+      heard.gone();
+    }
+  });
+  page.observe(document, { childList: true, subtree: true });
+  return () => {
+    titles.disconnect();
+    page.disconnect();
+  };
 }
 
 /** Gives a held control its `title` back, as the page last set it. */
@@ -230,11 +226,11 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
   let closedAt = Number.NEGATIVE_INFINITY;
   /** Whether the held `title` is empty, as it is under the pointer. */
   let emptied = false;
-  let watcher: MutationObserver | undefined;
+  let stopHearing: (() => void) | undefined;
 
   /** Lets the control go: its `title` back as the page last set it, and its description its own. */
   function release() {
-    watcher?.disconnect();
+    stopHearing?.();
     if (held) {
       giveTitle(held, emptied);
     }
@@ -266,7 +262,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     held = told;
     target.value = anchor;
     emptied = underPointer;
-    watcher = holdTitle(told, emptied, {
+    stopHearing = holdTitle({ told, anchor }, emptied, {
       said: (now) => {
         said.value = saidOf({ told, anchor }, now);
       },
@@ -274,7 +270,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     });
     said.value = saidOf({ told, anchor }, toldOf(told));
     const show = () => {
-      if (!anchor.isConnected || besideOpenMenu({ told, anchor })) {
+      if (besideOpenMenu({ told, anchor })) {
         close();
         return;
       }
@@ -285,7 +281,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     if (!tooltipShows({ told, anchor }, toValue(groups))) {
       return;
     }
-    if (moving) {
+    if (moving && !submenuItem(anchor)) {
       show();
     } else {
       waiting = setTimeout(show, TOOLTIP_DELAY_MS);
@@ -301,7 +297,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
     left: (into) => emptied && !within(into, heldIn(target.value!), document.getElementById(id)),
     heldByKeys: () => !emptied,
   });
-  return { id, open, target, said, pointer };
+  return { id, open, target, said, pointer, close };
 }
 
 /** Hears the page while the tooltip is mounted, and closes the tooltip as it goes. */

@@ -7,12 +7,17 @@ import MagiciansPanelTabs from '../windowing/MagiciansPanelTabs.vue';
 import MagiciansSelect from '../select/MagiciansSelect.vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
 import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagiciansUnavailable.ts';
-import { CURSOR_HEIGHT, TOOLTIP_GAP, tooltipAt } from './place.ts';
+import { CURSOR_HEIGHT, tooltipAt, tooltipGap } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
-import type { TooltipGroups } from './useTooltip.ts';
+import type { TooltipGroupChoice, TooltipGroups } from './useTooltip.ts';
 import { pass } from '../../test/clock.ts';
 import { cutOff } from '../../test/cut-off.ts';
 import { mountInApp } from '../../test/in-app.ts';
+import { BASE_REM } from '../windowing/sizes.ts';
+
+const TOOLTIP_GAP = tooltipGap(BASE_REM);
+/** The most that the faked clock takes to reach the next frame. */
+const FRAME_MS = 16;
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 
@@ -41,6 +46,63 @@ async function mounted(textSize?: string, groups?: MaybeRefOrGetter<TooltipGroup
   const page = await mountInApp(MagiciansTooltip, { props: { textSize, groups } });
   pages.push(page);
   return page;
+}
+
+/** A turn of the wheel as browsers have it, which is a mouse event. The test page's is none. */
+class TurnedWheel extends MouseEvent {
+  static readonly DOM_DELTA_LINE = 1;
+  static readonly DOM_DELTA_PAGE = 2;
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaMode: number;
+  constructor(type: string, by: WheelEventInit) {
+    super(type, by);
+    this.deltaX = by.deltaX ?? 0;
+    this.deltaY = by.deltaY ?? 0;
+    this.deltaMode = by.deltaMode ?? 0;
+  }
+}
+
+/** Lets a box scroll down by `room` pixels at most, as a real one stops at its end. */
+function scrolls(box: Element, room: number) {
+  box.scrollBy = vi.fn<(by?: ScrollToOptions | number) => void>((by) => {
+    const { top = 0, left = 0 } = Object(by);
+    box.scrollTop = Math.min(room, Math.max(0, box.scrollTop + top));
+    box.scrollLeft = Math.min(room, Math.max(0, box.scrollLeft + left));
+  });
+}
+
+/** A list in a page, with a tooltip over one of its rows, and where each of them scrolls to. */
+async function covered() {
+  await mounted();
+  const holder = placed(
+    '<div id="outer" style="overflow-y: scroll"><ul style="overflow-y: auto">' +
+      '<li style="overflow: hidden"><button class="truncate" title="Opens it">A row</button>' +
+      '</li></ul></div>',
+  );
+  cutOff(holder.querySelector('button')!);
+  const [row, list, outer] = ['li', 'ul', '#outer'].map((each) =>
+    holder.querySelector<HTMLElement>(each)!,
+  );
+  scrolls(row!, 500);
+  scrolls(list!, 50);
+  scrolls(outer!, 500);
+  scrolls(document.documentElement, 500);
+  pointerOver(holder.querySelector('button'));
+  await pass(TOOLTIP_DELAY_MS);
+  const bubble = tooltip()!;
+  document.elementsFromPoint = () => [
+    bubble.querySelector('span')!,
+    bubble,
+    row!,
+    list!,
+    outer!,
+    document.documentElement,
+  ];
+  /** Turns the wheel on the tooltip, and says whether the browser may act on it too. */
+  const wheel = (by: WheelEventInit) =>
+    bubble.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...by }));
+  return { row: row!, list: list!, outer: outer!, wheel };
 }
 
 beforeEach(() => {
@@ -294,12 +356,167 @@ describe('the tooltip, for every way in and out', () => {
     expect(tooltip()).toBeNull();
   });
 
+  describe('under the wheel', () => {
+    beforeEach(() => {
+      vi.stubGlobal('WheelEvent', TurnedWheel);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+      Reflect.deleteProperty(document.documentElement, 'scrollBy');
+      document.documentElement.scrollTop = 0;
+      document.documentElement.scrollLeft = 0;
+      document.documentElement.style.overflowX = '';
+      document.body.style.overflowX = '';
+    });
+
+    it('scrolls the list that it covers, and then what holds the list', async () => {
+      const { row, list, outer, wheel } = await covered();
+      expect(wheel({ deltaY: 50 })).toBe(false);
+      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 0]);
+      wheel({ deltaY: 30 });
+      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 30]);
+    });
+
+    it('scrolls the page where nothing else scrolls that way', async () => {
+      const { list, outer, wheel } = await covered();
+      wheel({ deltaX: 20 });
+      expect([list.scrollLeft, outer.scrollLeft]).toEqual([0, 0]);
+      expect(document.documentElement.scrollLeft).toBe(20);
+    });
+
+    it('gives the wheel to what is under it, which may use it for itself', async () => {
+      const { row, list, wheel } = await covered();
+      const heard = vi.fn<(event: WheelEvent) => void>((event) => event.preventDefault());
+      row.addEventListener('wheel', heard);
+      expect(wheel({ deltaY: 50, clientX: 7 })).toBe(false);
+      expect(heard.mock.lastCall![0]).toMatchObject({ deltaY: 50, clientX: 7 });
+      expect(list.scrollTop).toBe(0);
+      // What it covers has moved by its own means, with no scroll for the page to hear.
+      await pass();
+      expect(tooltip()).toBeNull();
+    });
+
+    it.each([
+      ['html', 'hidden'],
+      ['html', 'clip'],
+      ['body', 'hidden'],
+      ['body', 'clip'],
+    ] as const)('leaves the page where it is while its %s is %s', async (locked, overflow) => {
+      const { wheel } = await covered();
+      const box = locked === 'html' ? document.documentElement : document.body;
+      box.style.overflowX = overflow;
+      wheel({ deltaX: 20 });
+      expect(document.documentElement.scrollLeft).toBe(0);
+    });
+
+    it.each(['contain', 'none'])(
+      'goes no further than a box whose overscroll is %s',
+      async (is) => {
+        const { list, outer, wheel } = await covered();
+        list.style.setProperty('overscroll-behavior-y', is);
+        wheel({ deltaY: 50 });
+        wheel({ deltaY: 30 });
+        expect([list.scrollTop, outer.scrollTop]).toEqual([50, 0]);
+      },
+    );
+
+    it('goes past a box that asks for the same and scrolls nothing', async () => {
+      const { row, outer, list, wheel } = await covered();
+      list.style.overflowY = 'visible';
+      list.style.setProperty('overscroll-behavior-y', 'contain');
+      row.style.overflowY = 'visible';
+      wheel({ deltaY: 30 });
+      expect(outer.scrollTop).toBe(30);
+    });
+
+    it('scrolls by lines and by pages where the wheel turns in them', async () => {
+      const { list, outer, wheel } = await covered();
+      list.style.lineHeight = '18px';
+      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
+      expect(list.scrollTop).toBe(36);
+      list.scrollTop = 0;
+      list.style.lineHeight = 'normal';
+      list.style.fontSize = '10px';
+      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
+      expect(list.scrollTop).toBe(24);
+      list.style.overflowY = 'visible';
+      Object.defineProperty(outer, 'clientHeight', { value: 200 });
+      Object.defineProperty(outer, 'clientWidth', { value: 90 });
+      wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+      expect(outer.scrollTop).toBe(200);
+      outer.style.overflowX = 'auto';
+      wheel({ deltaX: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+      expect(outer.scrollLeft).toBe(90);
+    });
+
+    it('lets what holds the page hear each turn once', async () => {
+      const { wheel } = await covered();
+      const heard = vi.fn<(event: Event) => void>();
+      const stops = [document.body, document, window].flatMap((at) =>
+        [true, false].map((capture) => {
+          at.addEventListener('wheel', heard, capture);
+          return () => at.removeEventListener('wheel', heard, capture);
+        }),
+      );
+      wheel({ deltaY: 10 });
+      expect(heard).toHaveBeenCalledTimes(stops.length);
+      for (const stop of stops) {
+        stop();
+      }
+    });
+
+    it('leaves a turn elsewhere on the page alone, and every turn once the tooltip is gone', async () => {
+      const { list, outer, wheel } = await covered();
+      const turn = { bubbles: true, cancelable: true, deltaY: 10 };
+      expect(outer.dispatchEvent(new WheelEvent('wheel', turn))).toBe(true);
+      expect(outer.scrollTop).toBe(0);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await pass();
+      expect(wheel(turn)).toBe(true);
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it('leaves a zoom to the browser', async () => {
+      const { list, wheel } = await covered();
+      expect(wheel({ deltaY: 50, ctrlKey: true })).toBe(true);
+      expect(list.scrollTop).toBe(0);
+    });
+  });
+
   it('shows nothing for a control taken away before its delay', async () => {
     await mounted();
     const holder = placed('<button title="Soon gone">x</button>');
     pointerOver(holder.querySelector('button'));
     holder.remove();
     await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()).toBeNull();
+  });
+
+  it('goes once its control leaves the page, and not as something else does', async () => {
+    await mounted();
+    const holder = placed('<button title="Closes it">x</button><p>Other</p>');
+    pointerOver(holder.querySelector('button'));
+    await pass(TOOLTIP_DELAY_MS);
+    holder.querySelector('p')!.remove();
+    await pass();
+    expect(tooltip()!.textContent).toBe('Closes it');
+    holder.remove();
+    await pass();
+    expect(tooltip()).toBeNull();
+  });
+
+  it('goes once the label that says it leaves the page, though its control stays', async () => {
+    await mounted();
+    const holder = placed(
+      '<input id="one" type="radio" /><label for="one" title="Said">One</label>',
+    );
+    pointerOver(holder.querySelector('input'));
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()!.textContent).toBe('Said');
+    holder.querySelector('label')!.remove();
+    await pass();
     expect(tooltip()).toBeNull();
   });
 
@@ -609,9 +826,93 @@ describe('tooltips by group', () => {
     cutOff(tab!);
     cutOff(described!);
     expect(await restOn(row!)).toBe('A long name. Opens it.');
-    expect(await restOn(tab!)).toBe('Show First');
+    expect(await restOn(tab!)).toBe('First. Show First');
     expect(await restOn(described!)).toBe('First. Opens the first one');
     expect(described!.title).toBe('Opens the first one');
+  });
+});
+
+/** A menu of a group, whose first item opens a submenu, which shows. */
+function menuWithSubmenu() {
+  const holder = placed(
+    '<div role="menu" id="actions" data-tooltip-group="list">' +
+      '<button role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="folders">' +
+      '<span class="truncate" title="Moves it to a folder">Move to</span></button>' +
+      '<button role="menuitem" title="Opens it">Open</button></div>' +
+      '<div role="menu" id="folders"><button role="menuitem">Drafts</button></div>',
+  );
+  const [moveTo, open] = holder.querySelectorAll<HTMLElement>('#actions [role=menuitem]');
+  return { moveTo: moveTo!, open: open! };
+}
+
+describe('the tooltip of a menu item that opens a submenu', () => {
+  it('shows only where its group asks for it, whatever its title is on, and never by itself', async () => {
+    const groups = reactive<{ list: TooltipGroupChoice }>({
+      list: { shown: true, hideIcons: false },
+    });
+    await mounted(undefined, groups);
+    const { moveTo, open } = menuWithSubmenu();
+    const label = moveTo.querySelector('span')!;
+    cutOff(label);
+    expect(await restOn(moveTo)).toBeUndefined();
+    expect(await restOn(label)).toBeUndefined();
+    expect(await restOn(open)).toBe('Opens it');
+    groups.list.submenus = true;
+    expect(await restOn(moveTo)).toBe('Move to. Moves it to a folder');
+    expect(await restOn(label)).toBe('Move to. Moves it to a folder');
+    groups.list.shown = false;
+    expect(await restOn(moveTo)).toBeUndefined();
+  });
+
+  it('shows none on a page with no groups', async () => {
+    await mounted();
+    expect(await restOn(menuWithSubmenu().moveTo)).toBeUndefined();
+  });
+
+  it('always says why the item cannot be used', async () => {
+    await mounted(undefined, { list: { shown: false, hideIcons: true } });
+    const { moveTo } = menuWithSubmenu();
+    moveTo.setAttribute('aria-disabled', 'true');
+    expect(await restOn(moveTo)).toBe('Moves it to a folder');
+  });
+
+  it('waits its whole delay as the pointer moves on to it, so the submenu is open by then', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false, submenus: true } });
+    const { moveTo, open } = menuWithSubmenu();
+    pointerOver(open);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()?.textContent).toBe('Opens it');
+    pointerOver(moveTo);
+    await pass();
+    expect(tooltip()).toBeNull();
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()?.textContent).toBe('Moves it to a folder');
+  });
+});
+
+const boxed = (element: Element, left: number) =>
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 100, 150, 24));
+const leftOfTooltip = () => tooltip()!.parentElement!.style.left;
+
+describe('the tooltip of a menu item whose submenu opens under it', () => {
+  it('moves to the side away from the submenu, and back as the submenu closes', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false, submenus: true } });
+    const { moveTo } = menuWithSubmenu();
+    boxed(document.querySelector('#actions')!, 300);
+    boxed(document.querySelector('#folders')!, 450);
+    boxed(moveTo, 300);
+    const turn = async (expanded: boolean) => {
+      moveTo.setAttribute('aria-expanded', String(expanded));
+      await pass(FRAME_MS);
+    };
+    await turn(false);
+    pointerOver(moveTo);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
+    await turn(true);
+    expect(leftOfTooltip()).toBe(`${300 - TOOLTIP_GAP}px`);
+    await turn(false);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
   });
 });
 
@@ -671,6 +972,46 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     ]);
   });
 
+  it('starts with the whole name, also when what it says has the name in it', async () => {
+    await mounted();
+    const titles = placed(
+      [
+        ['page', 'Opens the page'],
+        ['page', 'pages of the draft'],
+        ['page', 'page'],
+        ['page', 'page. Opens it'],
+        ['Done?', 'Done? Asks first'],
+        ['page', 'page.'],
+        ['page', 'page\nOpens it'],
+        ['page', 'page.\nOpens it'],
+        ['Done?', 'Done?'],
+        ['page', 'page.html opens'],
+      ]
+        .map(
+          ([name, says]) =>
+            `<button title="${says}"><span class="truncate">${name}</span></button>`,
+        )
+        .join(''),
+    ).querySelectorAll('button');
+    const shown = [];
+    for (const title of titles) {
+      cutOff(title.querySelector('.truncate')!);
+      shown.push(await restOn(title));
+    }
+    expect(shown).toStrictEqual([
+      'page. Opens the page',
+      'page. pages of the draft',
+      'page',
+      'page. Opens it',
+      'Done? Asks first',
+      'page.',
+      'page\nOpens it',
+      'page.\nOpens it',
+      'Done?',
+      'page. page.html opens',
+    ]);
+  });
+
   it('keeps the whole name before a title the page changes while it shows', async () => {
     await mounted();
     const tab = placed(
@@ -679,7 +1020,7 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     cutOff(tab.querySelector('.truncate')!);
     pointerOver(tab);
     await pass(TOOLTIP_DELAY_MS);
-    expect(tooltip()!.textContent).toBe('Show Inspector');
+    expect(tooltip()!.textContent).toBe('Inspector. Show Inspector');
     tab.title = "Show the open document's details";
     await pass();
     expect(tooltip()!.textContent).toBe("Inspector. Show the open document's details");

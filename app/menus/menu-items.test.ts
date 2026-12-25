@@ -40,6 +40,19 @@ describe('withoutInlineReasons()', () => {
     ]);
   });
 
+  it('draws an off item that opens a submenu as any other off item, with no submenu', () => {
+    const children = [{ label: 'Body', title: 'Makes it body text' }];
+    expect(
+      withoutInlineReasons([
+        { label: 'Style', 'aria-disabled': true, title: REASON, children },
+        { label: 'Layout', disabled: true, description: REASON, children },
+      ]),
+    ).toEqual([
+      { label: 'Style', 'aria-disabled': true, title: REASON, 'aria-description': REASON },
+      { label: 'Layout', disabled: true, title: REASON, 'aria-description': REASON },
+    ]);
+  });
+
   it('gives an off item with no reason no tooltip', () => {
     expect(withoutInlineReasons([{ label: 'Merge', disabled: true }])).toEqual([
       { label: 'Merge', disabled: true },

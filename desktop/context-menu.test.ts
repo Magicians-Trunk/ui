@@ -296,6 +296,18 @@ describe('every window', () => {
     expect(named(shown())).not.toContain('Unlearn Spelling');
   });
 
+  it('shows the menu with no Unlearn Spelling when the dictionary cannot be read', async () => {
+    const contents = opened();
+    const learned = Promise.withResolvers<string[]>();
+    contents.session.listWordsInSpellCheckerDictionary.mockReturnValueOnce(learned.promise);
+    contents.emit('context-menu', {}, { ...nothing, isEditable: true, selectionText: 'GrimSpec' });
+    learned.reject(new Error('unreadable'));
+    await expect(learned.promise).rejects.toThrow('unreadable');
+    expect(popup).toHaveBeenCalledOnce();
+    expect(named(shown())).toContain('paste');
+    expect(named(shown())).not.toContain('Unlearn Spelling');
+  });
+
   it.each([
     ['outside text that can be edited', { selectionText: 'GrimSpec' }],
     ['for several words', { isEditable: true, selectionText: 'Grim Spec' }],

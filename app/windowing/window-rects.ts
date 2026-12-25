@@ -9,7 +9,7 @@ import { find, groupsOf, must } from './layout.ts';
 import type { Group, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects, StripRects } from './layout-rects.ts';
-import { resizeEdge, showGroupRoom, showRoom } from './layout-drag.ts';
+import { showGroupRoom, showRoom } from './layout-drag.ts';
 
 /** What the code works out a wide window's geometry from. */
 export interface WindowFit {
@@ -22,29 +22,21 @@ export interface WindowFit {
   rem: number;
   /** The height, in rem, that a group's fixed rows under its tab row need. */
   rows?: (group: Group) => number;
+  /** The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it. */
+  leastTab?: Fit['leastTab'];
 }
 
 /** What the layout draws a wide window by. */
-export const fitOf = ({ keep, fold, rem, rows }: WindowFit): Fit => ({
+export const fitOf = ({ keep, fold, rem, rows, leastTab }: WindowFit): Fit => ({
   room: { keep, fold },
   rem,
   rows,
+  leastTab,
 });
 
 /** Everything a wide window draws, where it draws it. */
 export function windowRects(layout: Layout, fit: WindowFit): Rects {
   return computeRects(layout, fit.box, fitOf(fit));
-}
-
-/** Moves an edge between panels, as `resizeEdge` does, in the window's geometry. */
-export function moveEdge(
-  from: Layout,
-  splitId: string,
-  index: number,
-  delta: number,
-  fit: WindowFit,
-): Layout {
-  return resizeEdge(from, splitId, index, delta, fit.box, fitOf(fit));
 }
 
 /** Shows a panel beside a wide window, and makes room for its group as `showRoom` does. */

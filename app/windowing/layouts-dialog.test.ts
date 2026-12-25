@@ -63,6 +63,16 @@ describe('MagiciansLayoutsDialog', () => {
     dialog.unmount();
   });
 
+  it('deletes no built-in layout on a click, and says why in its tooltip', async () => {
+    const dialog = await dialogOf();
+    await flushPromises();
+    const [keptDefault] = inDialog('[data-testid=layout-delete]');
+    keptDefault!.click();
+    expect(dialog.emitted('delete')).toBeUndefined();
+    expect(keptDefault!.title).toBe("Default comes with Notebook, so you can't delete it.");
+    dialog.unmount();
+  });
+
   it('closes by Escape, saying it has', async () => {
     const dialog = await dialogOf();
     await flushPromises();

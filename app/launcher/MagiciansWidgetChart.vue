@@ -10,22 +10,21 @@ const props = defineProps<{ data: ChartData }>();
 const labels = computed(() => [
   ...new Set(props.data.series.flatMap((series) => series.points.map((point) => String(point.x)))),
 ]);
+/** A place on the x axis, and each series' value there, in the order of the series. */
+interface Row {
+  index: number;
+  values: (number | undefined)[];
+}
 const rows = computed(() =>
-  labels.value.map((label, index) => {
-    const row: Record<string, number> = { index };
-    for (const series of props.data.series) {
-      const point = series.points.find((candidate) => String(candidate.x) === label);
-      if (point) {
-        row[series.name] = point.y;
-      }
-    }
-    return row;
-  }),
+  labels.value.map((label, index): Row => ({
+    index,
+    values: props.data.series.map(
+      ({ points }) => points.find((point) => String(point.x) === label)?.y,
+    ),
+  })),
 );
-const y = computed(() =>
-  props.data.series.map((series) => (row: Record<string, number>) => row[series.name]!),
-);
-const x = (row: Record<string, number>) => row.index!;
+const y = computed(() => props.data.series.map((_, at) => (row: Row) => row.values[at]));
+const x = (row: Row) => row.index;
 const tick = (index: number) => labels.value[index] ?? '';
 </script>
 
@@ -44,7 +43,7 @@ const tick = (index: number) => labels.value[index] ?? '';
       </VisXYContainer>
     </ClientOnly>
     <ul class="mt-2 flex flex-wrap gap-3 text-xs text-muted">
-      <li v-for="series in data.series" :key="series.name">{{ series.name }}</li>
+      <li v-for="(series, at) in data.series" :key="at">{{ series.name }}</li>
     </ul>
   </div>
 </template>

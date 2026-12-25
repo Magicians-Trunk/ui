@@ -31,7 +31,13 @@ export const metrics = {
   gutter: 0.375,
   /** Room at the end of a tab row for its buttons. */
   rowControls: 4.5,
+  /**
+   * The least and the most width of a tab, which share their row alike between the two. A tab that
+   * shows its name takes `minNamedTab` at least, so the name reads. One in a bar that can show
+   * symbols in place of names takes `minTab`.
+   */
   minTab: 2.75,
+  minNamedTab: 6,
   maxTab: 11.25,
   /** The least that the layout draws any group at, across and along. */
   least: 10,
@@ -47,6 +53,12 @@ export const metrics = {
   step: 1,
   /** How far a press moves before it carries what it pressed, rather than click it. */
   carryAfter: 0.25,
+  /** The width of the marker between tabs, where a drop joins them. */
+  markerWidth: 0.25,
+  /** How far the marker stays in from the top and the bottom of its tab row. */
+  markerInset: 0.25,
+  /** How far right of the pointer, and below it, the words of a drop show. */
+  dropWords: 0.75,
 };
 
 /** The windowing's sizes, each in the unit that its use says: rem in `metrics`, pixels from `pixels`. */
@@ -54,6 +66,9 @@ export type Metrics = typeof metrics;
 
 /** A rem, in pixels, where the page sets no other size: the browser's own. */
 export const BASE_REM = 16;
+
+/** How many times `BASE_REM` the theme makes a page's root, as `main.css` sets it. */
+export const ROOT_SCALE = 1.125;
 
 /** The sizes in pixels, at `rem` pixels to the rem, as the geometry works in them. */
 export function pixels(rem: number = BASE_REM): Metrics {
@@ -64,6 +79,7 @@ export function pixels(rem: number = BASE_REM): Metrics {
     gutter: px(metrics.gutter),
     rowControls: px(metrics.rowControls),
     minTab: px(metrics.minTab),
+    minNamedTab: px(metrics.minNamedTab),
     maxTab: px(metrics.maxTab),
     least: px(metrics.least),
     sideZone: metrics.sideZone,
@@ -73,5 +89,8 @@ export function pixels(rem: number = BASE_REM): Metrics {
     defaultDrawer: px(metrics.defaultDrawer),
     step: px(metrics.step),
     carryAfter: px(metrics.carryAfter),
+    markerWidth: px(metrics.markerWidth),
+    markerInset: px(metrics.markerInset),
+    dropWords: px(metrics.dropWords),
   };
 }
