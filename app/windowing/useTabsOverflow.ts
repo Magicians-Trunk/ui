@@ -10,7 +10,9 @@ export interface OverflowOptions {
   strip: Ref<HTMLElement | null>;
   /** What holds the button of the list of tabs, while the button shows. */
   button: Ref<HTMLElement | null>;
+  /** The tabs of the strip. */
   tabs: () => readonly PanelTab[];
+  /** The panel of the tab that shows, or null when none does. */
   active: () => string | null;
   /** Hears of each scroll that brings a tab into sight. */
   scrolled: () => void;
@@ -63,5 +65,9 @@ export function useTabsOverflow({ strip, button, tabs, active, scrolled }: Overf
   });
   watch(tabs, measure, { flush: 'post' });
   watch([active, overflows], () => scrollTo(active()), { flush: 'post' });
-  return { overflows, scrollTo };
+  return {
+    overflows,
+    /** Scrolls the strip as little as it takes to show the whole of a tab. */
+    scrollTo,
+  };
 }

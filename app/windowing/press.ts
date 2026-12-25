@@ -4,6 +4,8 @@
  */
 import type { Direction, Rect } from './layout.ts';
 
+export { remIn } from '../theme/rem.ts';
+
 /** The style that puts an element at `rect`, from a view's corner at `origin`. */
 export const placed = (rect: Rect, origin: { x: number; y: number } = { x: 0, y: 0 }) => ({
   left: `${rect.x - origin.x}px`,
