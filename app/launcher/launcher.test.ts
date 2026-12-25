@@ -530,6 +530,14 @@ describe('MagiciansCatalogCard', () => {
     expect(card.emitted('install')).toHaveLength(1);
   });
 
+  it('shows no icon where it is given none, and no marks', async () => {
+    const card = await mountSuspended(MagiciansCatalogCard, {
+      props: { name: 'Ai@Home', description: 'Host models', status: 'available' },
+    });
+    expect(card.find('.iconify').exists()).toBe(false);
+    expect(card.find('ul').exists()).toBe(false);
+  });
+
   it('names what its button does', async () => {
     const card = await mountSuspended(MagiciansCatalogCard, {
       props: { ...props, status: 'available', action: 'Set it up' },

@@ -1,3 +1,5 @@
+import { metrics } from './sizes.ts';
+
 /** Which side of another tab a moved one goes. */
 export type TabSide = 'before' | 'after';
 
@@ -12,6 +14,11 @@ export interface PanelTab {
    * document's first line. The name shows in grey italic, and a screen reader hears "No title."
    */
   untitled?: boolean;
+  /**
+   * Whether it is a preview, which the next preview in its group takes the place of. The name shows
+   * in italics after an eye, and a screen reader hears "Preview." A group has one at most.
+   */
+  preview?: boolean;
   /** Where the tab goes in the strip, when the frame has worked it out. */
   place?: Record<string, string>;
   /** Whether its page still loads, which shows a skeleton for its name. */
@@ -39,3 +46,11 @@ export interface PanelTab {
   says?: string;
   always?: boolean;
 }
+
+/**
+ * The least width of a tab in a bar of `tabs`, in rem, before the bar scrolls: narrow where every
+ * tab has a symbol to show in place of its name, and else wide enough for a name. A frame that
+ * places its tabs itself gives this to its layout, as `leastTab` of `Fit`.
+ */
+export const leastTabOf = (tabs: readonly Pick<PanelTab, 'symbol'>[]): number =>
+  tabs.every(({ symbol }) => symbol) ? metrics.minTab : metrics.minNamedTab;

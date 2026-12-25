@@ -7,7 +7,10 @@ import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { keyedEdge, placed, pressEdge } from './press.ts';
-import { metrics } from './sizes.ts';
+import { computeRects } from './layout-rects.ts';
+import { createLayout } from './layout.ts';
+import { BASE_REM, metrics } from './sizes.ts';
+import { leastTabOf } from './panel-tabs.ts';
 import type { PanelTab } from './panel-tabs.ts';
 
 // Each strip listens on the page, so nothing a test mounts outlives it, even when it fails.
@@ -34,11 +37,26 @@ function key(wrapper: Awaited<ReturnType<typeof mountTabs>>, name: string, press
 }
 
 describe("MagiciansPanelTabs' widths", () => {
+  it.each([
+    { bar: 'names', least: metrics.minNamedTab, symbol: undefined },
+    { bar: 'symbols', least: metrics.minTab, symbol: 'i-lucide-info' },
+  ])('are at least the same in the bar and in the layout, for $bar', async ({ least, symbol }) => {
+    const full = Array.from({ length: 40 }, (_, at) => ({ id: `t${at}`, title: 'Tab', symbol }));
+    const wrapper = await mountTabs({ tabs: full, active: 't0' });
+    const drawn = wrapper.get<HTMLElement>('[data-panel-tab]').element.style;
+    expect(drawn.getPropertyValue('--tab-least')).toBe(`${least}rem`);
+    const { groups } = computeRects(
+      createLayout(full.map(({ id }) => id)),
+      { x: 0, y: 0, w: 800, h: 600 },
+      { leastTab: () => leastTabOf(full) },
+    );
+    expect(groups[0]!.tabs[1]!.rect.w).toBe(least * BASE_REM);
+  });
+
   it('come from the windowing sizes, for tabs that the frame gives no place', async () => {
     const wrapper = await mountTabs();
     const tab = wrapper.get<HTMLElement>('[data-panel-tab]');
     const set = (name: string) => tab.element.style.getPropertyValue(name);
-    expect(set('--tab-least')).toBe(`${metrics.minTab}rem`);
     expect(set('--tab-most')).toBe(`${metrics.maxTab}rem`);
     expect(tab.classes()).toContain(
       'w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))]',

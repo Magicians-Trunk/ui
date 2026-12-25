@@ -45,6 +45,12 @@ export interface DragHost {
   carrying: (panel: string | undefined) => void;
   /** What the frame draws the layout by besides its box and bars: its rem, and its room. */
   fit?: () => Omit<Fit, 'bars'>;
+  /**
+   * The rects with each group's tabs where the page draws them now, as `drawnTabs` gives them in
+   * the page. A drop on a scrolled tab bar then lands where the person sees it land. With nothing
+   * said, the tabs are where the layout puts them.
+   */
+  drawn?: (rects: Rects) => Rects;
   /** Where a carried panel may land, if not everywhere. */
   rules?: (panel: string) => DropRules;
   /**
@@ -92,7 +98,8 @@ function groupName(rects: Rects, title: (panel: string) => string) {
  */
 function dropNow(host: DragHost, panel: string, x: number, y: number) {
   const state = host.layout();
-  const rects = computeRects(state, host.box(), fitOf(host));
+  const laid = computeRects(state, host.box(), fitOf(host));
+  const rects = host.drawn?.(laid) ?? laid;
   const here = locate(state, panel) !== undefined || poppedOf(state, panel) !== undefined;
   const hit = here ? dropTargetAt(state, rects, panel, x, y, host.rules?.(panel)) : undefined;
   return { state, rects, hit };

@@ -11,13 +11,16 @@ import type { Layout, LayoutNode } from './layout.ts';
 const common = { id: z.string(), collapsed: z.boolean() };
 const Node: z.ZodType<LayoutNode> = z.lazy(() =>
   z.discriminatedUnion('type', [
-    z.object({
-      ...common,
-      type: z.literal('group'),
-      panels: z.array(z.string()),
-      active: z.string().nullable(),
-      lasting: z.boolean().optional(),
-    }),
+    z
+      .object({
+        ...common,
+        type: z.literal('group'),
+        panels: z.array(z.string()),
+        active: z.string().nullable(),
+        lasting: z.boolean().optional(),
+        preview: z.string().optional(),
+      })
+      .refine(({ panels, preview }) => preview === undefined || panels.includes(preview)),
     z.object({
       ...common,
       type: z.literal('split'),
