@@ -32,7 +32,7 @@
  * that shows.
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId } from 'vue';
-import type { MaybeRefOrGetter } from 'vue';
+import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
 import { heldIn, submenuItem, toldOf, tooltipAt } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
 import { wholeName } from './whole-name.ts';
@@ -210,8 +210,24 @@ function giveTitle(told: HTMLElement, emptied: boolean) {
   delete told.dataset.heldTitle;
 }
 
+/** A page's tooltip, as {@link useTooltip} gives it. */
+export interface PageTooltip {
+  /** The tooltip's id, which the control that it describes names. */
+  id: string;
+  /** Whether the tooltip shows. */
+  open: Ref<boolean>;
+  /** What the tooltip sits beside. */
+  target: ShallowRef<HTMLElement | undefined>;
+  /** What it says: a control's `title`, as `text`, and what shows before it, as `lead`. */
+  said: Ref<{ lead: string; text: string }>;
+  /** Where the pointer was as the tooltip showed, while the pointer brought it. */
+  pointer: ShallowRef<Point | undefined>;
+  /** Closes the tooltip, and lets its control go. */
+  close: () => void;
+}
+
 /** The page's tooltip, for the controls whose tooltip the app's `groups` show: all, with none. */
-export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}) {
+export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTooltip {
   const id = useId();
   /** What the tooltip sits beside. */
   const target = shallowRef<HTMLElement>();

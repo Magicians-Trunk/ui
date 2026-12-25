@@ -6,7 +6,7 @@ import { get } from '@nuxt/ui/utils';
 import type { MenuItemShape } from './menu-items.ts';
 
 /** What of an item, or of a menu's group of items, names the slot of its label. */
-type Titled = MenuItemShape & { slot?: string };
+export type Titled = MenuItemShape & { slot?: string };
 
 /** The `title` of an item that opens a submenu, if it has one. */
 const submenuTitle = (item: MenuItemShape) => (item.children?.length ? item.title : undefined);
