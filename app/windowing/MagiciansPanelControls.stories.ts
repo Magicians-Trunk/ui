@@ -9,5 +9,5 @@ export default meta;
 
 /** With a `reason`, the tab stays in the window, and the button says why. */
 export const Main: StoryObj<typeof MagiciansPanelControls> = {
-  args: { name: 'History', canPopOut: true, reason: undefined },
+  args: { canPopOut: true, reason: undefined, keys: undefined },
 };

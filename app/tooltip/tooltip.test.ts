@@ -9,13 +9,15 @@ import MagiciansTooltip from './MagiciansTooltip.vue';
 import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagiciansUnavailable.ts';
 import { CURSOR_HEIGHT, tooltipAt, tooltipGap } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
-import type { TooltipGroups } from './useTooltip.ts';
+import type { TooltipGroupChoice, TooltipGroups } from './useTooltip.ts';
 import { pass } from '../../test/clock.ts';
 import { cutOff } from '../../test/cut-off.ts';
 import { mountInApp } from '../../test/in-app.ts';
 import { BASE_REM } from '../windowing/sizes.ts';
 
 const TOOLTIP_GAP = tooltipGap(BASE_REM);
+/** The most that the faked clock takes to reach the next frame. */
+const FRAME_MS = 16;
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid=tooltip]');
 
@@ -827,6 +829,90 @@ describe('tooltips by group', () => {
     expect(await restOn(tab!)).toBe('First. Show First');
     expect(await restOn(described!)).toBe('First. Opens the first one');
     expect(described!.title).toBe('Opens the first one');
+  });
+});
+
+/** A menu of a group, whose first item opens a submenu, which shows. */
+function menuWithSubmenu() {
+  const holder = placed(
+    '<div role="menu" id="actions" data-tooltip-group="list">' +
+      '<button role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="folders">' +
+      '<span class="truncate" title="Moves it to a folder">Move to</span></button>' +
+      '<button role="menuitem" title="Opens it">Open</button></div>' +
+      '<div role="menu" id="folders"><button role="menuitem">Drafts</button></div>',
+  );
+  const [moveTo, open] = holder.querySelectorAll<HTMLElement>('#actions [role=menuitem]');
+  return { moveTo: moveTo!, open: open! };
+}
+
+describe('the tooltip of a menu item that opens a submenu', () => {
+  it('shows only where its group asks for it, whatever its title is on, and never by itself', async () => {
+    const groups = reactive<{ list: TooltipGroupChoice }>({
+      list: { shown: true, hideIcons: false },
+    });
+    await mounted(undefined, groups);
+    const { moveTo, open } = menuWithSubmenu();
+    const label = moveTo.querySelector('span')!;
+    cutOff(label);
+    expect(await restOn(moveTo)).toBeUndefined();
+    expect(await restOn(label)).toBeUndefined();
+    expect(await restOn(open)).toBe('Opens it');
+    groups.list.submenus = true;
+    expect(await restOn(moveTo)).toBe('Move to. Moves it to a folder');
+    expect(await restOn(label)).toBe('Move to. Moves it to a folder');
+    groups.list.shown = false;
+    expect(await restOn(moveTo)).toBeUndefined();
+  });
+
+  it('shows none on a page with no groups', async () => {
+    await mounted();
+    expect(await restOn(menuWithSubmenu().moveTo)).toBeUndefined();
+  });
+
+  it('always says why the item cannot be used', async () => {
+    await mounted(undefined, { list: { shown: false, hideIcons: true } });
+    const { moveTo } = menuWithSubmenu();
+    moveTo.setAttribute('aria-disabled', 'true');
+    expect(await restOn(moveTo)).toBe('Moves it to a folder');
+  });
+
+  it('waits its whole delay as the pointer moves on to it, so the submenu is open by then', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false, submenus: true } });
+    const { moveTo, open } = menuWithSubmenu();
+    pointerOver(open);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()?.textContent).toBe('Opens it');
+    pointerOver(moveTo);
+    await pass();
+    expect(tooltip()).toBeNull();
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()?.textContent).toBe('Moves it to a folder');
+  });
+});
+
+const boxed = (element: Element, left: number) =>
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 100, 150, 24));
+const leftOfTooltip = () => tooltip()!.parentElement!.style.left;
+
+describe('the tooltip of a menu item whose submenu opens under it', () => {
+  it('moves to the side away from the submenu, and back as the submenu closes', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false, submenus: true } });
+    const { moveTo } = menuWithSubmenu();
+    boxed(document.querySelector('#actions')!, 300);
+    boxed(document.querySelector('#folders')!, 450);
+    boxed(moveTo, 300);
+    const turn = async (expanded: boolean) => {
+      moveTo.setAttribute('aria-expanded', String(expanded));
+      await pass(FRAME_MS);
+    };
+    await turn(false);
+    pointerOver(moveTo);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
+    await turn(true);
+    expect(leftOfTooltip()).toBe(`${300 - TOOLTIP_GAP}px`);
+    await turn(false);
+    expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
   });
 });
 

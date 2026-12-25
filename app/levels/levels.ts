@@ -4,6 +4,12 @@ export const levelIds = ['learning', 'tinkering', 'working', 'professional'] as 
 /** One of the four levels, by its id. */
 export type Level = (typeof levelIds)[number];
 
+/**
+ * The levels that a page does not offer, each with the page's reason, which the strip shows as the
+ * level's tooltip and description. A page offers every level that is not in it.
+ */
+export type LevelsNotOffered = Readonly<Partial<Record<Level, string>>>;
+
 /** Each level as the coloured strip shows it, simplest first, with what it shows. */
 export const levels: { id: Level; label: string; shows: string }[] = [
   { id: 'learning', label: 'Learning', shows: 'summaries, expanded lists and guided learn-mores' },

@@ -141,6 +141,36 @@ describe('MagiciansPanelTabs', () => {
     wrapper.unmount();
   });
 
+  it('joins the chosen tab to its panel, and draws the line under the bar past every other', async () => {
+    const wrapper = await mountTabs({
+      tabs: tabs.map((tab) => ({ ...tab, symbol: 'i-lucide-info' })),
+    });
+    // The bar draws the line inside itself, so a cell with a fill of its own covers it.
+    expect(wrapper.classes()).toContain('shadow-[inset_0_-1px_0_var(--ui-border)]');
+    expect(wrapper.classes()).not.toContain('border-b');
+    const fills = (name: string) =>
+      [...tabOf(wrapper, name).element.parentElement!.classList].filter((each) =>
+        each.startsWith('bg-'),
+      );
+    expect(fills('Inspector')).toEqual(['bg-default']);
+    expect(fills('History')).toEqual([]);
+    // With no focus in the group, the chosen tab has no primary bar.
+    expect(wrapper.html()).not.toContain('--ui-primary');
+    wrapper.unmount();
+  });
+
+  it('sets its buttons apart from its tabs with a line, only where it has buttons', async () => {
+    const wrapper = await mountTabs({ canCollapse: true });
+    const end = wrapper.get('[data-slot=bar-buttons]');
+    expect(end.classes()).toEqual(
+      expect.arrayContaining(['border-l', 'border-muted', 'empty:hidden']),
+    );
+    expect(end.classes().filter((each) => each.startsWith('bg-'))).toEqual([]);
+    await wrapper.setProps({ canCollapse: undefined });
+    expect(end.element.matches(':empty')).toBe(true);
+    wrapper.unmount();
+  });
+
   it('marks a tab with its icon, and shows a skeleton while its page loads', async () => {
     const wrapper = await mountTabs({
       tabs: [
@@ -216,6 +246,8 @@ describe('MagiciansPanelTabs', () => {
     const wrapper = await mountTabs({ canCollapse: true });
     const button = () => wrapper.find('button[aria-label="Collapse to a strip"]');
     expect(button().attributes('title')).toBe('Collapses this to a strip');
+    await wrapper.setProps({ collapseKeys: '⌥⌘B' });
+    expect(button().attributes('title')).toBe('Collapses this to a strip (⌥⌘B)');
     await button().trigger('click');
     expect(wrapper.emitted('collapse')).toHaveLength(1);
     await wrapper.setProps({ canCollapse: false });

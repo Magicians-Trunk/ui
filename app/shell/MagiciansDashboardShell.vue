@@ -3,6 +3,7 @@ import type { NavigationMenuItem } from '@nuxt/ui';
 import { useLocale } from '@nuxt/ui/composables';
 import MagiciansAppLinks from '../launcher/MagiciansAppLinks.vue';
 import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
+import type { LevelsNotOffered } from '../levels/levels.ts';
 import MagiciansPanelCollapse from '../windowing/MagiciansPanelCollapse.vue';
 import MagiciansPanelStrip from '../windowing/MagiciansPanelStrip.vue';
 import { inTheApp } from '../levels/useScreenLevel.ts';
@@ -32,12 +33,14 @@ import { useColorMode } from '#imports';
  * than the room left scrolls across, with a fade at each edge it has more past. On a narrow screen
  * the menu opens from a button there. Inside the desktop app the page is dark or light as the
  * app's Settings say, so the toggle is the plain browser's alone. Under the header come the
- * screen's level, then the page, in the default slot. Its `wizards` go in a column on the left of
- * the page, each by its whole title, which wraps. A person can widen the column, or collapse it to
- * a strip that brings it back. On a narrow screen the column is a drawer, which slides out from the
- * same strip on the left edge. A wizard that cannot run now is `aria-disabled`, with its reason as
- * its tooltip and accessible description. The apps its SERVICE routes go in the footer. `null`
- * while they are not known yet keeps the footer's space with a skeleton row, and none leaves the
+ * screen's level, with those that the page does not offer (`levelsNotOffered`) disabled, each with
+ * its reason. Then comes the page, in the default slot. Its `wizards` go in a column on the left of
+ * the page, each by its whole title, which wraps. The column starts collapsed to a strip that brings
+ * it back. A person can open, widen and collapse it, and it keeps that choice. On a narrow screen
+ * the column is a drawer, which slides out from the same strip on the left edge. A wizard that
+ * cannot run now is `aria-disabled`, with its reason as its tooltip and accessible description. The
+ * apps its SERVICE routes go in the footer. `null` while they are not known yet keeps the footer's
+ * space with a skeleton row, and none leaves the
  * footer out. A menu entry that the person cannot use now is `aria-disabled`, with its reason as
  * its `title`. It holds the page's one tooltip, read from each control's `title`, and drops presses
  * on controls that are `aria-disabled`, so they can still say why.
@@ -49,13 +52,16 @@ const props = withDefaults(
     wizards?: NavigationMenuItem[];
     links?: { title: string; url: string }[] | null;
     launcher?: string;
+    levelsNotOffered?: LevelsNotOffered;
   }>(),
-  { wizards: () => [], links: () => [], launcher: undefined },
+  { wizards: () => [], links: () => [], launcher: undefined, levelsNotOffered: () => ({}) },
 );
 /** The wizards as the column draws them: an unavailable one says why only in its tooltip. */
 const shownWizards = computed(() => withoutInlineReasons(props.wizards));
 /** Whether the wizards' drawer is out, on a narrow screen. */
 const wizardsOut = ref(false);
+/** Whether the wizards' column is collapsed, until the person's own choice, which it keeps. */
+const wizardsCollapsed = ref(true);
 const colorMode = useColorMode();
 /** Whether the desktop app holds the page, which the server cannot tell. */
 const inApp = ref<boolean>();
@@ -143,7 +149,7 @@ const menuFade = computed(() => {
         />
       </template>
     </UHeader>
-    <MagiciansLevelBar />
+    <MagiciansLevelBar :levels-not-offered="levelsNotOffered" />
     <div class="flex min-h-0 flex-1">
       <template v-if="wizards.length">
         <!-- On a narrow screen the column is a drawer, and this strip on its edge slides it out. -->
@@ -159,6 +165,7 @@ const menuFade = computed(() => {
         <UDashboardSidebar
           id="wizards"
           v-model:open="wizardsOut"
+          v-model:collapsed="wizardsCollapsed"
           aria-label="Wizards"
           resizable
           collapsible

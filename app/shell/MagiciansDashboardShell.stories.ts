@@ -12,7 +12,7 @@ const meta: Meta<typeof MagiciansDashboardShell> = {
 };
 export default meta;
 
-/** The wizards are in the column on the left. One that can't run now says why. */
+/** The wizards are in the column on the left, which starts collapsed to its strip. One that can't run now says why. */
 export const Main: StoryObj<typeof MagiciansDashboardShell> = {
   args: {
     title: 'Workgraph Service',

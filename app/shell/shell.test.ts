@@ -1,18 +1,20 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSSRApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import MagicError from './MagicError.vue';
 import MagiciansDashboardShell from './MagiciansDashboardShell.vue';
 import MagiciansLevelBar from '../levels/MagiciansLevelBar.vue';
+import { levelIds } from '../levels/levels.ts';
 import MagiciansLevelStrip from '../levels/MagiciansLevelStrip.vue';
 import MagiciansPagePanel from './MagiciansPagePanel.vue';
 import { edgeFade, useScrollEdges } from './useScrollEdges.ts';
+import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { TOOLTIP_DELAY_MS } from '../tooltip/useTooltip.ts';
 import { serviceTab } from '../launcher/service-tab.ts';
 import { mountInApp } from '../../test/in-app.ts';
-import { useColorMode, useRouter } from '#imports';
+import { useColorMode, useCookie, useRouter } from '#imports';
 
 describe('MagicError', () => {
   it('titles itself with the message, and keeps the status and data under a closed Details', async () => {
@@ -405,6 +407,12 @@ describe("MagiciansDashboardShell's menu entry that cannot be used now", () => {
   });
 });
 
+/** Forgets the choice that the page keeps in its cookie. */
+async function forget() {
+  useCookie('dashboard-sidebar-wizards').value = undefined;
+  await nextTick();
+}
+
 describe("MagiciansDashboardShell's column of wizards", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -416,11 +424,20 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     { label: "Change a node's label, kind, issue, milestone, state or clarity", to: '/wizards/b' },
   ];
 
+  /** Opens the column from its strip, as it starts collapsed. */
+  async function bringBack(shell: Awaited<ReturnType<typeof mountInApp>>) {
+    await shell.find(`${column} button[title="Brings back the wizards"]`).trigger('click');
+    await nextTick();
+  }
+  beforeEach(forget);
+  afterEach(forget);
+
   it('lists each wizard by its whole title on the left of the page, wrapping, in a column a person can widen', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [[{ label: 'Initiatives', to: '/' }]], wizards },
       slots: { default: () => 'page-body' },
     });
+    await bringBack(shell);
     const entries = shell.findAll(`${column} nav a`);
     expect(entries.map((entry) => [entry.text(), entry.attributes('href')])).toEqual([
       ['Create an initiative', '/wizards/a'],
@@ -434,31 +451,52 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     expect(shell.findAll('header nav a').map((a) => a.text())).toEqual(['Initiatives']);
     expect(shell.find(`${column} + [data-slot="handle"]`).exists()).toBe(true);
     expect(shell.find(column).attributes('style')).toContain('--width: 16rem');
+    shell.unmount();
   });
 
-  it('collapses to a strip that brings it back, each saying what it does', async () => {
+  it('starts collapsed to a strip that brings it back, each saying what it does', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [], wizards },
     });
+    const collapsed = () => {
+      expect(shell.find(column).attributes('data-collapsed')).toBe('true');
+      expect(shell.findAll(`${column} nav a`)).toHaveLength(0);
+      expect(shell.find(`${column} button[title="Brings back the wizards"]`).text()).toBe(
+        'Wizards',
+      );
+    };
+    collapsed();
+    await bringBack(shell);
+    expect(shell.find(column).attributes('data-collapsed')).toBe('false');
+    expect(shell.findAll(`${column} nav a`)).toHaveLength(2);
     const collapse = shell.find(`${column} button[aria-label="Collapse to a strip"]`);
     expect(collapse.attributes('title')).toBe('Collapses this to a strip');
     await collapse.trigger('click');
     await nextTick();
-    expect(shell.find(column).attributes('data-collapsed')).toBe('true');
-    expect(shell.findAll(`${column} nav a`)).toHaveLength(0);
-    const strip = shell.find(`${column} button[title="Brings back the wizards"]`);
-    expect(strip.text()).toBe('Wizards');
-    await strip.trigger('click');
-    await nextTick();
-    expect(shell.find(column).attributes('data-collapsed')).toBe('false');
-    expect(shell.findAll(`${column} nav a`)).toHaveLength(2);
+    collapsed();
     shell.unmount();
+  });
+
+  it('keeps the choice to open or collapse it for the next page', async () => {
+    const page = { props: { title: 'Workgraph Service', items: [], wizards } };
+    const first = await mountInApp(MagiciansDashboardShell, page);
+    await bringBack(first);
+    first.unmount();
+    const second = await mountInApp(MagiciansDashboardShell, page);
+    expect(second.find(column).attributes('data-collapsed')).toBe('false');
+    await second.find(`${column} button[aria-label="Collapse to a strip"]`).trigger('click');
+    await nextTick();
+    second.unmount();
+    const third = await mountInApp(MagiciansDashboardShell, page);
+    expect(third.find(column).attributes('data-collapsed')).toBe('true');
+    third.unmount();
   });
 
   it('slides out as a drawer from the strip on its edge, on a narrow screen, and away again', async () => {
     const shell = await mountInApp(MagiciansDashboardShell, {
       props: { title: 'Workgraph Service', items: [], wizards },
     });
+    expect(drawer()).toBeNull();
     const strip = shell.find('[data-wizards-strip]');
     expect(strip.text()).toBe('Wizards');
     expect(strip.attributes('title')).toBe('Brings back the wizards');
@@ -501,6 +539,7 @@ describe("MagiciansDashboardShell's column of wizards", () => {
         ],
       },
     });
+    await bringBack(shell);
     const entry = shell.find<HTMLElement>(`${column} nav [title="The notebook is full"]`);
     expect(entry.attributes('aria-description')).toBe('The notebook is full');
     expect(shell.find(column).text()).not.toContain('The notebook is full');
@@ -509,6 +548,10 @@ describe("MagiciansDashboardShell's column of wizards", () => {
     shell.unmount();
   });
 });
+
+const shown = () => document.documentElement.getAttribute('data-magicians-level');
+/** A page's reason for the one level that it does not offer. */
+const NOT_OFFERED = { tinkering: 'This page has the same steps as at Learning.' };
 
 describe('MagiciansLevelStrip', () => {
   it('shows four levels and marks the one picked', async () => {
@@ -523,10 +566,35 @@ describe('MagiciansLevelStrip', () => {
     expect(buttons[2]?.attributes('aria-checked')).toBe('true');
     await buttons[0]?.trigger('click');
     expect(strip.emitted('pick')?.[0]).toEqual(['learning']);
+    for (const button of buttons) {
+      expect(button.attributes()).not.toHaveProperty('aria-disabled');
+      expect(button.attributes()).not.toHaveProperty('aria-description');
+    }
+  });
+
+  it('disables a level that the page does not offer, with its reason, and drops a click on it', async () => {
+    const strip = await mountSuspended(MagiciansLevelStrip, {
+      props: { level: 'learning', levelsNotOffered: NOT_OFFERED },
+    });
+    const tinkering = strip.findAll('button')[1]!;
+    expect(tinkering.attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-description': NOT_OFFERED.tinkering,
+      title: NOT_OFFERED.tinkering,
+    });
+    expect(tinkering.attributes()).not.toHaveProperty('disabled');
+    expect(tinkering.classes()).toEqual(expect.arrayContaining(DISABLED_LOOK.split(' ')));
+    await tinkering.trigger('click');
+    expect(strip.emitted('pick')).toBeUndefined();
+    await strip.findAll('button')[2]!.trigger('click');
+    expect(strip.emitted('pick')).toEqual([['working']]);
+    // The level that the page has now still looks it, also where the page does not offer it.
+    await strip.setProps({ level: 'tinkering' });
+    expect(tinkering.attributes('aria-checked')).toBe('true');
+    expect(tinkering.classes()).not.toContain('aria-disabled:opacity-75');
   });
 });
 
-const shown = () => document.documentElement.getAttribute('data-magicians-level');
 function declare(content: string) {
   const meta = document.createElement('meta');
   meta.name = 'magicians-levels';
@@ -571,6 +639,48 @@ describe('MagiciansLevelBar', () => {
     localStorage.setItem('magicians-level', 'building');
     const bar = await mounted();
     expect(bar.findAll('button')[0]?.attributes('aria-checked')).toBe('true');
+  });
+
+  it('shows the nearest level that the page offers, and keeps the choice for a page that offers it', async () => {
+    localStorage.setItem('magicians-level', 'professional');
+    const reason = 'This page has no Professional view.';
+    const bar = await mountSuspended(MagiciansLevelBar, {
+      props: { levelsNotOffered: { professional: reason } },
+    });
+    await nextTick();
+    const chosen = () =>
+      bar
+        .findAll('button[role="radio"]')
+        .map((level) => level.attributes('aria-checked'))
+        .indexOf('true');
+    expect(chosen()).toBe(2);
+    expect(localStorage.getItem('magicians-level')).toBe('professional');
+    await bar.setProps({ levelsNotOffered: { professional: reason, working: reason } });
+    expect(chosen()).toBe(1);
+    expect(shown()).toBe('learning');
+    await bar.setProps({ levelsNotOffered: {} });
+    expect(chosen()).toBe(3);
+    expect(shown()).toBe('professional');
+  });
+
+  it('starts at the simpler of two levels as near, where the page does not offer its own', async () => {
+    localStorage.setItem('magicians-level', 'tinkering');
+    const bar = await mountInApp(MagiciansDashboardShell, {
+      props: { title: 'Notes', items: [], levelsNotOffered: NOT_OFFERED },
+    });
+    await nextTick();
+    expect(bar.findAll('button[role="radio"]')[0]!.attributes('aria-checked')).toBe('true');
+    expect(shown()).toBe('learning');
+    bar.unmount();
+  });
+
+  it('shows the level that the person chose where the page offers none', async () => {
+    localStorage.setItem('magicians-level', 'working');
+    const none = Object.fromEntries(levelIds.map((id) => [id, 'This page has one view.']));
+    const bar = await mountSuspended(MagiciansLevelBar, { props: { levelsNotOffered: none } });
+    await nextTick();
+    expect(bar.findAll('button')[2]!.attributes('aria-checked')).toBe('true');
+    expect(shown()).toBe('professional');
   });
 
   it('works for the visit, and keeps no choice, when the browser blocks storage', async () => {

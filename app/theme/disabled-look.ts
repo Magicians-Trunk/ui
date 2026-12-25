@@ -9,10 +9,12 @@ export const DISABLED_LOOK = 'aria-disabled:cursor-not-allowed aria-disabled:opa
  * How the app draws an icon-only button that the person cannot use, with the `aria-disabled`
  * mark: its icon greyed out in the theme's disabled icon colour, at full strength, so it reads
  * at 3:1 and stays apart from an enabled icon. An app's own icon buttons take it from here, and
- * the theme gives Nuxt UI's icon-only buttons the same look.
+ * the theme gives Nuxt UI's icon-only buttons the same look. Where the person asks for more
+ * contrast, the colour is stronger, and `--disabled-opacity` keeps the icon from the dim that other
+ * disabled controls take there.
  */
 export const ICON_DISABLED_LOOK =
-  'aria-disabled:cursor-not-allowed aria-disabled:text-(--ui-icon-disabled)';
+  'aria-disabled:cursor-not-allowed aria-disabled:text-(--ui-icon-disabled) aria-disabled:[--disabled-opacity:1]';
 
 /**
  * How the app draws a filled icon button that the person cannot use, such as a pressed toggle,
