@@ -6,7 +6,7 @@
 import type { Dimensions, Edge, GraphNode, Node, Position, Rect, XYPosition } from '@vue-flow/core';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 import type { SizeOfNode } from './editor-context.ts';
 import { inOrder, positionOf, toFlow } from './network.ts';
 import type { DrawnNode, Network } from './network.ts';
