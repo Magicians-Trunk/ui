@@ -5,6 +5,7 @@
     "type": "git",
     "url": "git+https://github.com/Magicians-Trunk/ui.git"
   },
+  "homepage": "https://magicianstrunk.org/ui",
   "license": "Apache-2.0",
   "packageManager": "pnpm@11.13.1",
   "type": "module",

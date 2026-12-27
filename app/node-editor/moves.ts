@@ -8,7 +8,7 @@ import { useVueFlow } from '@vue-flow/core';
 import type { Rect, XYPosition } from '@vue-flow/core';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 import type { Carrying } from './edge-pan.ts';
 import type { PlacedMove } from './move-place.ts';
 import { saysLifted, saysMoved, saysPlace, saysStayed, saysTakenBack } from './move-words.ts';

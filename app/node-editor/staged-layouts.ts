@@ -2,7 +2,7 @@
 import type { Dimensions, Rect } from '@vue-flow/core';
 import { computed, onMounted } from 'vue';
 import type { Ref } from 'vue';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 import type { LaidOutNetwork, StagedLook } from './expand.ts';
 import { heldStill, nodesById, withPlace } from './move-place.ts';
 import type { PlacedMove } from './move-place.ts';

@@ -3,7 +3,7 @@ import { useVueFlow } from '@vue-flow/core';
 import type { XYPosition } from '@vue-flow/core';
 import { onBeforeUnmount } from 'vue';
 import type { Ref } from 'vue';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 
 /** How near the edge the view starts to move, in rem. */
 const EDGE_REACH = 3;

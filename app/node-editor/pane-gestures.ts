@@ -3,7 +3,7 @@ import { useVueFlow } from '@vue-flow/core';
 import type { XYPosition } from '@vue-flow/core';
 import type { Ref } from 'vue';
 import { onMac } from '../platform/on-mac.ts';
-import { remIn } from '../windowing/press.ts';
+import { remIn } from '../theme/rem.ts';
 import { pinchedAt } from './network.ts';
 
 /** The least that a stretch moves to show in another, from its start where it is the longer one. */
