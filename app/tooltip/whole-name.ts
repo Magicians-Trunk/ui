@@ -1,3 +1,5 @@
+import { isElement } from '../windowing/follow-press.ts';
+
 /** What starts or ends a run of text with a space of its own. */
 const SPACE_FIRST = /^\s/u;
 const SPACE_LAST = /\s$/u;
@@ -11,10 +13,7 @@ function drawnApart(before: Element, after: Element) {
 
 /** What a node of a name reads as: a part's text or a run of text, and a comment as nothing. */
 function textOf(node: ChildNode) {
-  if (node instanceof Element) {
-    return node.textContent;
-  }
-  return node instanceof Text ? node.data : '';
+  return node.nodeType === Node.COMMENT_NODE ? '' : node.textContent!;
 }
 
 /**
@@ -28,7 +27,7 @@ export function wholeName(box: HTMLElement) {
   let name = '';
   let before: Element | undefined;
   for (const node of box.childNodes) {
-    const part = node instanceof Element ? node : undefined;
+    const part = isElement(node) ? node : undefined;
     const text = textOf(node);
     if (text !== '') {
       const gap =

@@ -16,7 +16,8 @@ import {
 import type { Page } from '../../test/staged-editor.ts';
 import { EDGE_SPEED } from './edge-pan.ts';
 import { CARRIED_NODE } from './move-place.ts';
-import { placeNow } from './moves.ts';
+import { FOCUS_FRAMES, placeNow } from './moves.ts';
+import { TIED_ON_SCREEN, TIED_STEP } from './move-spots.ts';
 import { topsOf } from './row-move.ts';
 import { STAGE_ROOM } from './stage-layout.ts';
 import type { EditorNode, EditorWire, MovePlace, NodeKind } from './types.ts';
@@ -131,7 +132,7 @@ describe('a grip moves a step', () => {
     const page = await editor();
     await keys(page, 'Label a', ' ');
     expect(line(page)).toBe(
-      'Lifted Label a. The arrow keys move it, Space puts it down, and Escape takes it back.',
+      'Lifted Label a. The arrow keys move it, Space or a press on a place puts it down, and Escape takes it back.',
     );
     expect(grip(page, 'Label a').attributes('aria-pressed')).toBe('true');
     expect(page.findAll('[data-move-slot]')).toHaveLength(1);
@@ -208,6 +209,73 @@ describe('a grip moves a step', () => {
     expect(page.emitted('place')).toEqual([['a', 'first 1']]);
     expect(carriedBy(page, 'a')).toEqual(['', '']);
     expect(drawnNode(page, 'a').class).toBeUndefined();
+  });
+
+  describe('with places that would land in one spot', () => {
+    /** The step a has the third of these places now. All of them draw it first in its stage. */
+    const [there] = placesIn(ORDER, 'a');
+    const tied: MovePlace[] = [
+      { ...there!, id: 'refused', says: 'after e', now: false, refused: 'The step e is gone.' },
+      { ...there!, id: 'start', says: 'the start of a chain', now: false },
+      { ...there!, id: 'works', says: 'after b, if it works', now: false },
+      { ...there!, id: 'fails', says: 'after b, if it fails', now: true },
+      ...placesIn(ORDER, 'a').slice(1),
+    ];
+    const apart = TIED_STEP * REM;
+
+    it('keeps the place that it has where a drag ends near its start', async () => {
+      const page = await editor({ placesOf: () => tied });
+      const { down, move, up } = pointer(page, 'Label a');
+      await down();
+      await move(apart / 2 - 1, 6);
+      await move(3, 3);
+      await up();
+      expect(line(page)).toBe('Label a stays where it was.');
+      expect(page.emitted('place')).toBeUndefined();
+    });
+
+    it('gives each of them a spot that the pointer reaches, with its slot and its words', async () => {
+      const page = await editor({ placesOf: () => tied });
+      const { x } = drawnNode(page, 'a').position;
+      const { down, move, up } = pointer(page, 'Label a');
+      await down();
+      await move(apart, 4);
+      expect(line(page)).toBe('Label a: the start of a chain');
+      expect(drawnNode(page, 'a').position.x).toBe(x + apart);
+      expect(carriedBy(page, 'a')).toEqual(['0px', '4px']);
+      await move(2 * apart, 0);
+      expect(line(page)).toBe('Label a: after b, if it works');
+      expect(drawnNode(page, 'a').position.x).toBe(x + 2 * apart);
+      await up();
+      expect(page.emitted('place')).toEqual([['a', 'works']]);
+    });
+
+    it('keeps them as far apart for the pointer where the whole network shows', async () => {
+      const page = await editor({ placesOf: () => tied });
+      while (page.vm.zoomEnd === undefined) {
+        page.vm.zoomOut();
+        await drawn();
+      }
+      const least = TIED_ON_SCREEN * REM;
+      const { down, move, up } = pointer(page, 'Label a');
+      await down();
+      await move(least, 4);
+      expect(line(page)).toBe('Label a: the start of a chain');
+      await move(least / 2 - 1, 4);
+      await up();
+      expect(line(page)).toBe('Label a stays where it was.');
+      expect(page.emitted('place')).toBeUndefined();
+    });
+
+    it('leaves a refused place to the keys, which say why', async () => {
+      const page = await editor({ placesOf: () => tied });
+      await keys(page, 'Label a', ' ', 'ArrowUp');
+      expect(line(page)).toBe('Label a: after b, if it works');
+      await keys(page, 'Label a', 'ArrowUp', 'ArrowUp');
+      expect(line(page)).toBe('Label a: after e. The step e is gone.');
+      await keys(page, 'Label a', ' ');
+      expect(page.emitted('place')).toEqual([['a', 'refused']]);
+    });
   });
 
   it('takes it back on Escape during a drag', async () => {
@@ -329,6 +397,37 @@ describe('a grip moves a step', () => {
     expect(document.activeElement).toBe(element);
   });
 
+  it('tries the focus on a box that Vue Flow hides, until it shows or a few frames have gone', async () => {
+    const page = await editor();
+    const { element } = grip(page, 'Label a');
+    element.focus();
+    await page.setProps({ nodes: nodesOf({ first: ['b', 'c'], second: ['d', 'a'] }) });
+    element.blur();
+    // A browser refuses the focus of a hidden element, and says nothing.
+    const focus = vi.spyOn(element, 'focus').mockImplementation(() => undefined);
+    vi.advanceTimersByTime(FOCUS_FRAMES * 2 * 16);
+    expect(focus).toHaveBeenCalledTimes(FOCUS_FRAMES);
+    expect(document.activeElement).toBe(document.body);
+    focus.mockRestore();
+    element.focus();
+    await page.setProps({ nodes: nodesOf(ORDER) });
+    element.blur();
+    const later = vi.spyOn(element, 'focus').mockImplementationOnce(() => undefined);
+    vi.advanceTimersByTime(2 * 16);
+    expect(document.activeElement).toBe(element);
+    later.mockRestore();
+  });
+
+  it('names a step by its spoken name, where its title is not its own', async () => {
+    const page = await editor();
+    const named = nodesOf(ORDER);
+    named[0]!.nodes![0]!.spoken = 'lint';
+    await page.setProps({ nodes: named });
+    await drawn();
+    await keys(page, 'lint', ' ');
+    expect(line(page)).toContain('Lifted lint.');
+  });
+
   it('fails on places of which none is where the step is', () => {
     expect(() => placeNow('a', [])).toThrow(
       'No place that the app gave for the node a is where it is now.',
@@ -379,7 +478,12 @@ describe('a grip moves a row', () => {
 
   it('moves the view along near its edge, and the row with it', async () => {
     showPane();
-    const page = await editor({ nodes: list(), expanded: ['first'] });
+    // The stage beside it is taller than the pane, so the view has somewhere to go.
+    const tall = Array.from({ length: 30 }, (_, at) => step(`t${at}`));
+    const page = await editor({
+      nodes: [...list(), step('second', { kind: 'stage', nodes: tall })],
+      expanded: ['first', 'second'],
+    });
     const { down, move, up } = pointer(page, 'Row one', { x: 250, y: 250 });
     const { y } = viewport(page);
     await down();
@@ -446,6 +550,19 @@ describe('the buttons of a frame and a box', () => {
     expect(page.find('button[aria-label="Own order, Label first"]').exists()).toBe(false);
     expect(page.find('[data-adds]').exists()).toBe(false);
     expect(page.find('[data-out-of-order]').exists()).toBe(true);
+  });
+
+  it('say why one of them does nothing, and leave the others', async () => {
+    const off = { id: 'off', label: 'Add a file', says: 'Adds a file', unavailable: 'No files.' };
+    const page = await editor({
+      nodes: [step('first', { kind: 'stage', adds: [...adds, off], nodes: [] })],
+      expanded: ['first'],
+    });
+    const button = page.find('button[aria-label="Add a file, in Label first"]');
+    expect(button.attributes()).toMatchObject({ 'aria-disabled': 'true', title: 'No files.' });
+    await button.trigger('click');
+    await page.find('button[aria-label="Add a step, in Label first"]').trigger('click');
+    expect(page.emitted('add')).toEqual([['first', 'next']]);
   });
 
   it('say why they do nothing where the network can not change', async () => {

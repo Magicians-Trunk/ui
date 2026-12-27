@@ -7,6 +7,7 @@ import { rowKey } from './row.ts';
 import { describedBy, useNativeControls } from './native.ts';
 import type { ShownOnlyOption } from './shown-only.ts';
 import MagiciansNativeSelect from '../native-controls/MagiciansNativeSelect.vue';
+import MagiciansSelect from '../select/MagiciansSelect.vue';
 import { USelect } from '#components';
 import { computed, inject, onMounted } from 'vue';
 
@@ -16,7 +17,9 @@ import { computed, inject, onMounted } from 'vue';
  * itself in its `title`. The system's own select knows each option by its place, so an option's
  * value can be of any type. Its tooltip is the field's `description`, or why it is disabled, or
  * why it shows a value that is no choice. In a form drawn as rows, a value that is no choice stays
- * as it is until the person chooses another.
+ * as it is until the person chooses another. Where the person can't pick some of the row's choices,
+ * MagiciansSelect takes the place of the system's select, and says why for each. Its choices are
+ * strings, so it knows each by its place too.
  */
 const props = defineProps<{
   id: string;
@@ -69,6 +72,16 @@ const chosenPlace = computed(() => {
   const at = props.options.findIndex((option) => option.value === props.value);
   return at === -1 ? undefined : at;
 });
+/** The choices, where the person can't pick some of them. A row that is off is off as a whole. */
+const partly = computed(() => {
+  const closed = locked.value === undefined ? (row?.value.closed ?? []) : [];
+  const items = props.options.map(({ label, value }, place) => ({
+    label,
+    value: String(place),
+    unavailable: closed.find(([of]) => of === value)?.[1],
+  }));
+  return items.some(({ unavailable }) => unavailable !== undefined) ? items : undefined;
+});
 </script>
 
 <template>
@@ -88,8 +101,20 @@ const chosenPlace = computed(() => {
     :required="required"
     :errors="errors"
   >
+    <MagiciansSelect
+      v-if="partly"
+      :id="id"
+      :aria-required="required"
+      class="w-full"
+      :items="partly"
+      :model-value="chosenPlace?.toString()"
+      :placeholder="showing?.label"
+      size="xs"
+      :title="says"
+      @update:model-value="emit('change', options[Number($event)]!.value)"
+    />
     <MagiciansNativeSelect
-      v-if="native"
+      v-else-if="native"
       :id="id"
       :aria-describedby="describedBy(id)"
       :aria-description="locked"

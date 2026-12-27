@@ -158,15 +158,44 @@ const box = (id: string, label: string, more: Partial<EditorNode> = {}): EditorN
 const frame = (id: string, label: string, nodes: EditorNode[], more: Partial<EditorNode> = {}) =>
   box(id, label, { kind: 'frame', nodes, ...more });
 
+/** The step that runs only when the first step of a chain fails, so it would always run without it. */
+const wouldAlwaysRun = ({ after }: Bakery, id: string) =>
+  after.some((each) => each.id === id && each.up === undefined)
+    ? after.find(({ up, on }) => up === id && on === 'fails')
+    : undefined;
+
+/**
+ * The steps after the bake without one. What came after it follows the step before it: on a failure
+ * where it waited for one, and else as the step that goes did.
+ */
+function afterWithout({ after }: Bakery, id: string): Later[] {
+  const gone = after.find((each) => each.id === id);
+  return after
+    .filter((each) => each.id !== id)
+    .map((each) =>
+      each.up === id
+        ? { ...each, up: gone!.up, on: each.on === 'fails' ? each.on : gone!.on }
+        : each,
+    );
+}
+
 /** A step of the person's own, which moves, and goes on their word. */
-const ownStep = ({ names }: Bakery, id: string, adds: AddButton[], column = 0) =>
-  box(id, names[id]!, {
+function ownStep(bakery: Bakery, id: string, adds: AddButton[], column = 0): EditorNode {
+  const { names } = bakery;
+  const waits = wouldAlwaysRun(bakery, id);
+  return box(id, names[id]!, {
     detail: 'Your own step',
     moves: true,
     removable: true,
+    ...(waits === undefined
+      ? {}
+      : {
+          removeUnavailable: `${names[waits.id]} runs only when this step fails. Remove it first`,
+        }),
     adds,
     column,
   });
+}
 
 /** The oven's own steps, with the mark while they are in another order. */
 const ovenOf = (bakery: Bakery) =>
@@ -295,14 +324,15 @@ function ownPlaces(bakery: Bakery, id: string): { id: string; says: string; to: 
   const before = bakery.before.filter((each) => each !== id);
   const gone = bakery.after.find((each) => each.id === id);
   // What came after a step that leaves the tree follows the step before it.
-  const left = bakery.after.flatMap((each) =>
-    each.id === id ? [] : [each.up === id ? { ...each, up: gone!.up, on: gone!.on } : each],
+  const left = afterWithout(bakery, id);
+  // A step with one after it that waits for its failure has to stay before it.
+  const chained = (wouldAlwaysRun(bakery, id) === undefined ? [...before, id] : []).map(
+    (_, at) => ({
+      id: `before ${at}`,
+      says: `step ${at + 1} of ${before.length + 1} in Before`,
+      to: { ...bakery, before: before.toSpliced(at, 0, id), after: left },
+    }),
   );
-  const chained = [...before, id].map((_, at) => ({
-    id: `before ${at}`,
-    says: `step ${at + 1} of ${before.length + 1} in Before`,
-    to: { ...bakery, before: before.toSpliced(at, 0, id), after: left },
-  }));
   const own = gone === undefined ? [id] : under(bakery.after, id);
   const carried =
     gone === undefined
@@ -400,13 +430,10 @@ function withStep(bakery: Bakery, id: string, at: string, button: string): Baker
 
 /** The story's data without a step. What came after it follows the step before it. */
 function withoutStep(bakery: Bakery, id: string): Bakery {
-  const gone = bakery.after.find((each) => each.id === id);
   return {
     ...bakery,
     before: bakery.before.filter((each) => each !== id),
-    after: bakery.after.flatMap((each) =>
-      each.id === id ? [] : [each.up === id ? { ...each, up: gone!.up, on: gone!.on } : each],
-    ),
+    after: afterWithout(bakery, id),
   };
 }
 

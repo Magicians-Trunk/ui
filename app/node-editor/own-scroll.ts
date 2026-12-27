@@ -1,3 +1,5 @@
+import { isElement } from '../windowing/follow-press.ts';
+
 /** Whether an element can scroll further along one axis, the way that `by` goes. */
 function scrollsOn(element: Element, across: boolean, by: number): boolean {
   const style = getComputedStyle(element);
@@ -22,7 +24,7 @@ export function keepOwnScroll(event: WheelEvent) {
   const by = across ? event.deltaX : event.deltaY;
   const within = event.composedPath();
   const own = within.slice(0, within.indexOf(event.currentTarget!) + 1);
-  if (own.some((each) => each instanceof Element && scrollsOn(each, across, by))) {
+  if (own.some((each) => isElement(each) && scrollsOn(each, across, by))) {
     event.stopPropagation();
   }
 }

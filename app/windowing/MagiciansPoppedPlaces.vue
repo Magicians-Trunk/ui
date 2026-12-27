@@ -5,6 +5,8 @@
  * nothing copied. What each draws is the app's (its slot), given the panel, its place, and where
  * it goes back to.
  */
+import MagiciansPoppedPlace from './MagiciansPoppedPlace.vue';
+
 defineProps<{
   places: readonly { pane: Pane; place: HTMLElement; back: string }[];
 }>();
@@ -12,7 +14,7 @@ defineSlots<{ default?: (props: { pane: Pane; place: HTMLElement; back: string }
 </script>
 
 <template>
-  <Teleport v-for="{ pane, place, back } in places" :key="pane" :to="place">
+  <MagiciansPoppedPlace v-for="{ pane, place, back } in places" :key="pane" :place="place">
     <slot :pane="pane" :place="place" :back="back" />
-  </Teleport>
+  </MagiciansPoppedPlace>
 </template>

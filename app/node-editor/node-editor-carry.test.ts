@@ -1,3 +1,4 @@
+import { VueFlow } from '@vue-flow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BOX,
@@ -62,6 +63,8 @@ const nodesOf = (rows: NodeRow[] | undefined = ROWS): EditorNode[] => [
     kind: 'stage',
     nodes: [step('inner', { kind: 'stage', nodes: [step('deep')] })],
   }),
+  // Taller than the pane, so the view has somewhere to go.
+  step('tall', { kind: 'stage', nodes: Array.from({ length: 30 }, (_, at) => step(`t${at}`)) }),
 ];
 const placesOf = (id: string): MovePlace[] =>
   STEPS.map((_, at) => ({
@@ -87,7 +90,7 @@ async function editor(props: Record<string, unknown> = {}) {
   const page = await stagedEditor({
     nodes: nodesOf(),
     kinds: KINDS,
-    expanded: ['s', 'other', 'inner'],
+    expanded: ['s', 'other', 'inner', 'tall'],
     placesOf,
     'onUpdate:selected': (selected?: string) => page.setProps({ selected }),
     'onUpdate:item': (item?: string) => page.setProps({ item }),
@@ -113,6 +116,36 @@ async function dragToFoot(page: Page, label: string) {
   await press.move(0, PANE.height / 2 - 1);
   await run(100);
   return press;
+}
+/** The box of a step on the page. */
+const boxOf = (page: Page, id: string) =>
+  page.find<HTMLElement>(`[data-network] [data-node="${id}"]`).element;
+/** The middle of a step's box, as a point of the page. */
+function pointOf(page: Page, id: string) {
+  const node = page
+    .findComponent(VueFlow)
+    .props('nodes')!
+    .find((each) => each.id === id)!;
+  const { x, y, zoom } = viewport(page);
+  const parent = page
+    .findComponent(VueFlow)
+    .props('nodes')!
+    .find((each) => each.id === node.parentNode)!;
+  return {
+    x: x + (parent.position.x + node.position.x + BOX.width / 2) * zoom,
+    y: y + (parent.position.y + node.position.y + BOX.height / 2) * zoom,
+  };
+}
+/** Presses an element with the pointer, and lets go at the same point or at another. */
+async function pressAt(element: HTMLElement, from: { x: number; y: number }, to = from) {
+  const init = { bubbles: true, cancelable: true, detail: 1 };
+  const at = ({ x, y }: typeof from) => ({ ...init, clientX: x, clientY: y });
+  element.dispatchEvent(new PointerEvent('pointerdown', at(from)));
+  const down = new MouseEvent('mousedown', at(from));
+  element.dispatchEvent(down);
+  element.dispatchEvent(new MouseEvent('click', at(to)));
+  await drawn();
+  return down;
 }
 /** Whether the view still moves by itself. */
 async function pans(page: Page) {
@@ -316,18 +349,33 @@ describe('the presses that a grip takes', () => {
     }
   });
 
-  it("lifts and puts down on a screen reader's press, and not on a click of the pointer", async () => {
+  it('lifts and puts down on a press, of a pointer or of a screen reader', async () => {
     const page = await editor();
-    const press = async (detail: number) => {
+    const isLifted = () => grip(page, 'Label a').attributes('aria-pressed');
+    const { down, up } = pointer(page, 'Label a');
+    const click = async (detail: number) => {
       grip(page, 'Label a').element.dispatchEvent(
         new MouseEvent('click', { detail, bubbles: true }),
       );
       await drawn();
-      return grip(page, 'Label a').attributes('aria-pressed');
     };
-    expect(await press(1)).toBe('false');
-    expect(await press(0)).toBe('true');
-    expect(await press(0)).toBe('false');
+    const press = async () => {
+      await down();
+      await up();
+      await click(1);
+    };
+    await press();
+    expect(isLifted()).toBe('true');
+    expect(document.activeElement).toBe(grip(page, 'Label a').element);
+    expect(line(page)).toBe(
+      'Lifted Label a. The arrow keys move it, Space or a press on a place puts it down, and Escape takes it back.',
+    );
+    await press();
+    expect(isLifted()).toBe('false');
+    await click(0);
+    expect(isLifted()).toBe('true');
+    await click(0);
+    expect(isLifted()).toBe('false');
     // The browser makes a click of a key that nothing took.
     for (const [type, key] of [
       ['keydown', ' '],
@@ -338,6 +386,47 @@ describe('the presses that a grip takes', () => {
       grip(page, 'Label a').element.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
     }
+  });
+
+  it('puts a lifted step down on a press on a box, and lights nothing', async () => {
+    const page = await editor();
+    await keys(page, 'Label a', ' ');
+    const at = pointOf(page, 'c');
+    const down = await pressAt(boxOf(page, 'c'), at);
+    // The grip keeps the focus, for the keys and for Escape.
+    expect(down.defaultPrevented).toBe(true);
+    expect(page.emitted('place')).toHaveLength(1);
+    expect(page.props('selected')).toBeUndefined();
+    expect(line(page)).toContain('Moved Label a');
+  });
+
+  it('takes a lifted step back on a press on the empty canvas, and leaves it on a pan', async () => {
+    const page = await editor();
+    const canvas = page.find<HTMLElement>('.vue-flow__pane').element;
+    await keys(page, 'Label a', ' ');
+    await pressAt(canvas, { x: 5, y: 5 }, { x: 80, y: 5 });
+    canvas.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    await drawn();
+    expect(grip(page, 'Label a').attributes('aria-pressed')).toBe('true');
+    await pressAt(canvas, { x: 5, y: 5 });
+    expect(line(page)).toBe('Took Label a back to where it was.');
+    expect(page.emitted('place')).toBeUndefined();
+    await keys(page, 'Label a', ' ');
+    // Outside the editor, the page keeps its own press.
+    expect((await pressAt(document.body, { x: 5, y: 5 })).defaultPrevented).toBe(false);
+    expect(grip(page, 'Label a').attributes('aria-pressed')).toBe('false');
+  });
+
+  it('puts a lifted row down on a press in its own list, and nowhere else', async () => {
+    const page = await editor();
+    await keys(page, 'Row 0', ' ');
+    await pressAt(row(page, ROWS[1]!.id).element, { x: 100, y: 5000 });
+    expect(page.emitted('reorder')).toHaveLength(1);
+    await page.setProps({ nodes: nodesOf() });
+    await keys(page, 'Row 0', ' ');
+    await pressAt(boxOf(page, 'c'), pointOf(page, 'c'));
+    expect(line(page)).toBe('Took Row 0 back to where it was.');
+    expect(page.emitted('reorder')).toHaveLength(1);
   });
 
   it('carries one thing at a time', async () => {

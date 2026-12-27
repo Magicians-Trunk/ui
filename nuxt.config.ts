@@ -38,7 +38,8 @@ export default defineNuxtConfig({
   // Iconify's public API. The server serves the installed sets. The scan takes in stories, so
   // Storybook, which has no server, draws each story's icons. It leaves out tests and fixtures,
   // so an icon that only a test names stays out of the bundle. The first seven globs are
-  // @nuxt/icon's own excludes.
+  // @nuxt/icon's own excludes, with node_modules left out at any depth. The module opens every file
+  // it matches at once, so an app's own wide glob would open each installed package's files.
   icon: {
     provider: 'server',
     fallbackToApi: 'server-only',
@@ -46,7 +47,7 @@ export default defineNuxtConfig({
       scan: {
         globInclude: ['app/**/*.{vue,ts}'],
         globExclude: [
-          'node_modules',
+          '**/node_modules',
           'dist',
           'build',
           'coverage',

@@ -3,16 +3,19 @@
  * the nodes beside it and under it move aside. The nodes it holds keep their places from the
  * group's own corner, and follow it in the Tab order.
  */
+import { useVueFlow } from '@vue-flow/core';
 import type { Dimensions, Edge, GraphNode, Node, Position, Rect, XYPosition } from '@vue-flow/core';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import { remIn } from '../theme/rem.ts';
+import { useOnPage } from '../windowing/on-page.ts';
 import type { SizeOfNode } from './editor-context.ts';
 import { inOrder, positionOf, toFlow } from './network.ts';
 import type { DrawnNode, Network } from './network.ts';
 import type { PlacedMove } from './move-place.ts';
 import { useStagedLayouts } from './staged-layouts.ts';
-import type { EditorNode, EditorWire, NodeKind, WireEnd } from './types.ts';
+import { useTakenLayout } from './taken-layout.ts';
+import type { EditorNode, EditorWire, NetworkDirection, NodeKind, WireEnd } from './types.ts';
 
 /** The room around the nodes that a group expanded in place shows, inside its card, in rem. */
 export const GROUP_PAD = 1;
@@ -22,8 +25,8 @@ export interface StagedLook {
   size: Dimensions;
   /** The height of a frame's heading. */
   head: number;
-  /** A rem, as the stages were laid out by it. */
-  rem: number;
+  /** The font size of every title, where the boxes show only those. */
+  title?: number;
   /** The colour of the stage. */
   colour: string | undefined;
   /** Whether the node is a stage's own frame, rather than one inside it. */
@@ -239,7 +242,7 @@ function letGoOf({ selected, item, also, wireFrom }: Choices, hidden: string[]) 
 }
 
 /** The size of each node as it draws before it grows, as the nodes measure themselves. */
-function useHeads() {
+function useHeads(pane: Readonly<Ref<HTMLElement | null>>) {
   /** The size of each node as it draws before it grows, as the nodes measure themselves. */
   const heads = shallowRef<Record<string, Dimensions>>({});
   /** A rem in Vue Flow's pixels, as the page drew it when a node last measured itself. */
@@ -267,7 +270,7 @@ function useHeads() {
       }
     }
     if (changed) {
-      rem.value = remIn(document);
+      rem.value = remIn(pane.value!.ownerDocument);
       heads.value = next;
     }
   }
@@ -275,8 +278,7 @@ function useHeads() {
   /** Measures a node each time its head changes size, until the function it gives back runs. */
   function measure(head: Element, sizeOf: SizeOfNode) {
     read.set(head, sizeOf);
-    observer ??= new ResizeObserver(resized);
-    observer.observe(head);
+    observer?.observe(head);
     return () => {
       read.delete(head);
       observer!.unobserve(head);
@@ -291,6 +293,16 @@ function useHeads() {
     }
   }
 
+  useOnPage(pane, (page) => {
+    rem.value = remIn(page);
+    const its = new page.defaultView!.ResizeObserver(resized);
+    for (const head of read.keys()) {
+      its.observe(head);
+    }
+    observer = its;
+    return () => its.disconnect();
+  });
+
   return { heads, rem, measure, forget };
 }
 
@@ -301,15 +313,23 @@ function useHeads() {
  * their titles.
  */
 export function useExpandInPlace(
-  props: { kinds: NodeKind[]; order: string[]; expandInPlace: boolean; stages: boolean },
+  props: {
+    kinds: NodeKind[];
+    order: string[];
+    expandInPlace: boolean;
+    stages: boolean;
+    direction: NetworkDirection;
+  },
   network: Readonly<Ref<Network>>,
   expanded: Ref<string[]>,
   choices: Choices,
   far: Readonly<Ref<boolean>>,
   placed: Readonly<Ref<PlacedMove | undefined>>,
+  pane: Readonly<Ref<HTMLElement | null>>,
 ) {
-  const { heads, rem, measure, forget } = useHeads();
-  const staged = useStagedLayouts(props, network, expanded, heads, rem, placed);
+  const { dimensions } = useVueFlow();
+  const { heads, rem, measure, forget } = useHeads(pane);
+  const staged = useStagedLayouts(props, network, expanded, heads, rem, placed, dimensions);
   const flow = computed(() => {
     if (props.stages) {
       return (far.value ? staged.far : staged.near).value;
@@ -322,6 +342,8 @@ export function useExpandInPlace(
       pad: GROUP_PAD * rem.value,
     });
   });
+
+  useTakenLayout(flow);
 
   // A selection never holds a node the editor doesn't draw. However a node leaves, as a group
   // collapses or opens, or as the app takes it out, the editor lets go of it.

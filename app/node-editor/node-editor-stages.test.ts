@@ -7,12 +7,15 @@ import {
   PANE,
   REM,
   drawn,
+  resizePane,
   stagedEditor,
   useStagedPages,
   viewport,
 } from '../../test/staged-editor.ts';
 import type { Page } from '../../test/staged-editor.ts';
 import NodeEditorChoose from './NodeEditorChoose.vue';
+import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
+import { ZOOM_STEP } from './network.ts';
 import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
 import { TITLE_LINE, headingSize, titleSize } from './title-fit.ts';
 import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
@@ -65,6 +68,8 @@ const STAGES: EditorNode[] = [
   }),
   step('third', { kind: 'stage', colour: 'green', nodes: [step('d')] }),
 ];
+/** A pane that holds every stage zoomed out. */
+const WIDE = { width: 1200, height: 500 };
 const OPEN = ['first', 'second', 'general', 'third'];
 
 /** Tells a size observer that these elements have a size. */
@@ -143,7 +148,7 @@ describe('MagiciansNodeEditor over stages', () => {
     });
   });
 
-  it('counts the marks under the title of a box zoomed out, each as large as fits', async () => {
+  it('counts the marks under the title of a box zoomed out, at a size to read', async () => {
     const settings: NodeSettings = {
       schema: { type: 'object', properties: { salt: { title: 'Salt', type: 'boolean' } } },
       data: {},
@@ -156,8 +161,6 @@ describe('MagiciansNodeEditor over stages', () => {
     const page = await editor({
       nodes: [step('first', { kind: 'stage', nodes: [step('a', { settings }), step('b')] })],
       expanded: ['first'],
-      minZoom: FAR_ZOOM / 2,
-      maxZoom: FAR_ZOOM / 2,
       marked: 'not full',
     });
     const title = page.find('[data-node="a"] > [data-choose]');
@@ -165,7 +168,7 @@ describe('MagiciansNodeEditor over stages', () => {
     const [shown] = page
       .findAllComponents(NodeEditorChoose)
       .filter((each) => each.props('countSize'));
-    expect(shown!.props('countSize')).toMatch(/^min\(.*, \d+px\)$/);
+    expect(shown!.props('countSize')).toBe('calc(0.75rem / var(--zoom))');
     expect(page.find('[data-node="b"] > [data-choose] [data-count]').exists()).toBe(false);
   });
 
@@ -251,7 +254,7 @@ describe('MagiciansNodeEditor over stages', () => {
     const a = () => page.find('[data-node="a"]');
     expect(a().find('[data-node-head]').classes()).toContain('invisible');
     expect(choose(page, 'a').text()).toBe('Label a, Step');
-    expect(a().attributes('style')).toContain(`height: ${STAGE_ROOM.far.box * REM}px`);
+    expect(a().attributes('style')).toContain(`height: ${STAGE_ROOM.title.height * REM}px`);
     await menuButton(page, 'Label first').trigger('click');
     await drawn();
     expect(a().find('[data-node-head]').classes()).not.toContain('invisible');
@@ -289,26 +292,28 @@ describe('MagiciansNodeEditor over stages', () => {
     const page = await editor();
     const corner = shownAt(page, 'c');
     const pinch = { ctrlKey: true, clientX: corner.x, clientY: corner.y };
-    const before = viewport(page).zoom;
-    const event = await wheel(page, { ...pinch, deltaY: -1 });
-    expect(event.defaultPrevented).toBe(true);
-    expect(viewport(page).zoom).toBeGreaterThan(before);
     const still = () => {
       const now = shownAt(page, 'c');
       expect(now.x).toBeCloseTo(corner.x);
       expect(now.y).toBeCloseTo(corner.y);
     };
+    const event = await wheel(page, { ...pinch, deltaY: -60 });
+    expect(event.defaultPrevented).toBe(true);
+    const { zoom } = viewport(page);
+    expect(zoom).toBeGreaterThan(FAR_ZOOM);
     still();
-    await wheel(page, { ...pinch, deltaY: -60 });
-    expect(viewport(page).zoom).toBeGreaterThan(FAR_ZOOM);
+    await wheel(page, { ...pinch, deltaY: -1 });
+    expect(viewport(page).zoom).toBeGreaterThan(zoom);
     still();
-    await wheel(page, { ...pinch, deltaY: 60 });
-    expect(viewport(page).zoom).toBeLessThan(FAR_ZOOM);
+    // One event zooms by so much at most, so it takes two to come back.
+    await wheel(page, { ...pinch, deltaY: 90 });
+    await wheel(page, { ...pinch, deltaY: 90 });
+    expect(viewport(page).zoom).toBe(EVERY_ZOOM);
     still();
   });
 
   it('zooms one notch of a mouse wheel with Ctrl no further than one press of a button', async () => {
-    const page = await editor();
+    const page = await editor({ opensOn: 'first' });
     const before = viewport(page).zoom;
     await wheel(page, { ctrlKey: true, deltaY: 100 });
     expect(viewport(page).zoom).toBeCloseTo(before / 1.2);
@@ -327,14 +332,218 @@ describe('MagiciansNodeEditor over stages', () => {
   });
 
   it('zooms with its buttons about the middle of the view, inside the range', async () => {
-    const page = await editor({ maxZoom: 0.4 });
+    const page = await editor({ opensOn: 'first', maxZoom: 1.1 });
     const { zoom } = viewport(page);
     await button(page, 'Zoom out').trigger('click');
     expect(viewport(page).zoom).toBeCloseTo(zoom / 1.2);
     for (let press = 0; press < 6; press += 1) {
       await button(page, 'Zoom in').trigger('click');
     }
-    expect(viewport(page).zoom).toBe(0.4);
+    expect(viewport(page).zoom).toBe(1.1);
+  });
+
+  it('zooms out no further than every stage, and the button says why', async () => {
+    const page = await editor({ opensOn: 'first' });
+    await resizePane(WIDE);
+    const out = () => button(page, 'Zoom out');
+    expect(page.vm.zoomEnd).toBeUndefined();
+    expect(out().attributes()).toMatchObject({ title: 'Zooms out of the network' });
+    for (let press = 0; press < 6; press += 1) {
+      await out().trigger('click');
+      await drawn();
+    }
+    expect(viewport(page).zoom).toBe(EVERY_ZOOM);
+    expect(page.vm.zoomEnd).toBe('whole');
+    expect(out().attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      title: 'Every stage shows already.',
+    });
+    await wheel(page, { ctrlKey: true, deltaY: 100 });
+    expect(viewport(page).zoom).toBe(EVERY_ZOOM);
+  });
+
+  it('shows every stage on the last step out, as Everything does, wherever the view stood', async () => {
+    const page = await editor({ opensOn: 'third' });
+    await resizePane(WIDE);
+    for (let press = 0; press < 6; press += 1) {
+      await button(page, 'Zoom out').trigger('click');
+      await drawn();
+    }
+    const every = { x: EVERY_MARGIN * REM, y: EVERY_MARGIN * REM, zoom: EVERY_ZOOM };
+    expect(viewport(page)).toEqual(every);
+    expect(page.emitted('update:stagesPlace')!.at(-1)).toEqual(['every']);
+    // A pan takes stages out of view, so the button acts again.
+    await wheel(page, { deltaX: 400 });
+    expect(viewport(page).x).toBeLessThan(0);
+    expect(page.vm.zoomEnd).toBeUndefined();
+    await button(page, 'Zoom out').trigger('click');
+    await drawn();
+    expect(viewport(page)).toEqual(every);
+    expect(page.vm.zoomEnd).toBe('whole');
+  });
+
+  it('draws a node that no longer counts apart, with no see-through text, near and zoomed out', async () => {
+    const gone = [
+      step('a', { muted: true }),
+      step('b'),
+      step('g', { kind: 'part', muted: true, nodes: [step('c')] }),
+    ];
+    const page = await editor({
+      nodes: [step('first', { kind: 'stage', colour: 'red', nodes: gone })],
+      expanded: ['first', 'g'],
+    });
+    const card = (id: string) => page.find<HTMLElement>(`[data-node="${id}"]`).element;
+    const title = (id: string) => choose(page, id).find('span').classes();
+    const look = () => [card('a').style.borderTopColor, card('b').style.borderTopColor];
+    const isWeak = () => [title('a').includes('font-normal'), title('b').includes('font-normal')];
+    expect(look()).toEqual(['var(--ui-border-accented)', 'red']);
+    expect(isWeak()).toEqual([true, false]);
+    expect(frame(page, 'g').attributes('style')).toContain('--stage: var(--ui-border-accented)');
+    expect(card('a').closest('.vue-flow__node')!.className).not.toContain('opacity');
+    await menuButton(page, 'Everything').trigger('click');
+    await drawn();
+    expect(viewport(page).zoom).toBeLessThan(FAR_ZOOM);
+    expect(look()).toEqual(['var(--ui-border-accented)', 'red']);
+    expect(isWeak()).toEqual([true, false]);
+  });
+
+  it('says that the titles get no smaller where some stages are still past the edge', async () => {
+    const page = await editor({ opensOn: 'first' });
+    await resizePane({ width: 120, height: 500 });
+    await menuButton(page, 'Everything').trigger('click');
+    await drawn();
+    expect(page.vm.zoomEnd).toBe('least');
+    expect(button(page, 'Zoom out').attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      title: 'The titles would be too small to read. Scroll to see the other stages.',
+    });
+  });
+
+  it("zooms from a bar of the app's own, which stands in for its buttons", async () => {
+    const page = await editor(
+      { opensOn: 'first', zoomButtons: false },
+      { controls: () => h('button', 'Extra') },
+    );
+    expect(button(page, 'Zoom in').exists()).toBe(false);
+    expect(button(page, 'Zoom out').exists()).toBe(false);
+    expect(page.find('[data-network]').text()).toContain('Extra');
+    const { zoom } = viewport(page);
+    page.vm.zoomIn();
+    await drawn();
+    expect(viewport(page).zoom).toBeCloseTo(zoom * ZOOM_STEP);
+    page.vm.zoomOut();
+    await drawn();
+    expect(viewport(page).zoom).toBeCloseTo(zoom);
+  });
+
+  it('goes to a box that the app names at a size to read, and leaves the focus and the choice', async () => {
+    const page = await editor();
+    const beside = document.body.appendChild(document.createElement('button'));
+    beside.focus();
+    const { zoom } = viewport(page);
+    page.vm.showBox('d');
+    await drawn();
+    expect(viewport(page).zoom).toBeGreaterThan(zoom);
+    expect(document.activeElement).toBe(beside);
+    expect(page.emitted('update:selected')).toBeUndefined();
+  });
+
+  it('goes to a box that the app names as the network opens, once the box has a size', async () => {
+    const page = await editor({ nodes: [] });
+    page.vm.showBox('d');
+    await page.setProps({ nodes: STAGES });
+    await drawn();
+    const opened = viewport(page);
+    page.vm.showBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(opened);
+    expect(opened.zoom).toBeGreaterThan(0.5);
+  });
+
+  it('leaves the view where the box that the app names has gone', async () => {
+    const page = await editor({ nodes: [] });
+    page.vm.showBox('d');
+    await page.setProps({ nodes: STAGES.filter(({ id }) => id !== 'third') });
+    await drawn();
+    const opened = viewport(page);
+    page.vm.showBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(opened);
+  });
+
+  it('leaves the view where the network shows as a list', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    const page = await editor({ listBelow: 40 });
+    const before = viewport(page);
+    page.vm.showBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(before);
+  });
+
+  it('makes the stages as wide as the pane again as it changes size', async () => {
+    const page = await editor();
+    /** Where the last stage ends on the screen. */
+    const end = () => {
+      const { width } = page
+        .findComponent(VueFlow)
+        .props('nodes')!
+        .find(({ id }) => id === 'third')!.data.staged.size;
+      return shownAt(page, 'third').x + width * viewport(page).zoom;
+    };
+    for (const width of [900, 1890]) {
+      await resizePane({ width, height: 400 });
+      expect(shownAt(page, 'first').x).toBeCloseTo(EVERY_MARGIN * REM);
+      expect(end()).toBeCloseTo(width - EVERY_MARGIN * REM);
+      expect(current(page)).toEqual(['Everything']);
+    }
+  });
+
+  it('opens on the top of a stage, at a size to read, and marks it', async () => {
+    const page = await editor({ opensOn: 'second' });
+    expect(viewport(page).zoom).toBeGreaterThan(0.85);
+    expect(shownAt(page, 'second').y).toBe(REM);
+    expect(current(page)).toEqual(['Label second']);
+    const before = shownAt(page, 'second').x;
+    await resizePane({ width: 900, height: 400 });
+    expect(shownAt(page, 'second').x).toBeGreaterThan(before);
+    expect(page.emitted('update:stagesPlace')).toBeUndefined();
+  });
+
+  it('opens on every stage where the one that it opens on has gone', async () => {
+    const page = await editor({ opensOn: 'gone' });
+    expect(current(page)).toEqual(['Everything']);
+  });
+
+  it('keeps the view where the person moved it, and tells the app where that is', async () => {
+    const page = await editor({ opensOn: 'second' });
+    await wheel(page, { deltaY: 90 });
+    const moved = viewport(page);
+    expect(page.emitted('update:stagesPlace')!.at(-1)).toEqual([moved]);
+    await resizePane({ width: 900, height: 400 });
+    expect(viewport(page)).toEqual(moved);
+    await menuButton(page, 'Everything').trigger('click');
+    await drawn();
+    expect(page.emitted('update:stagesPlace')!.at(-1)).toEqual(['every']);
+    expect(current(page)).toEqual(['Everything']);
+  });
+
+  it('opens again at the place that the app kept', async () => {
+    const place = { x: -40, y: -90, zoom: 1.25 };
+    const page = await editor({ opensOn: 'second', stagesPlace: place });
+    expect(viewport(page)).toEqual(place);
+    await resizePane({ width: 900, height: 400 });
+    expect(viewport(page)).toEqual(place);
+    const every = await editor({ opensOn: 'second', stagesPlace: 'every' });
+    expect(current(every)).toEqual(['Everything']);
+  });
+
+  it('keeps the stage that the person went to as the pane changes size', async () => {
+    const page = await editor();
+    await menuButton(page, 'Label third').trigger('click');
+    await drawn();
+    const there = viewport(page);
+    await resizePane({ width: 900, height: 400 });
+    expect(viewport(page)).toEqual(there);
   });
 
   it('pans by the least that shows what Tab gave the focus', async () => {
@@ -360,6 +569,29 @@ describe('MagiciansNodeEditor over stages', () => {
     // What is wider than the pane shows from its start.
     expect(await tabTo(200, 100, 900)).toEqual([REM - 200, 0]);
     expect(viewport(page).zoom).toBe(before.zoom);
+  });
+
+  it('pans by the least that shows what any key gave the focus, and not a press', async () => {
+    const page = await editor();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this === document.activeElement
+        ? new DOMRect(100, PANE.height + 1700, 100, 50)
+        : new DOMRect(0, 0, PANE.width, PANE.height);
+    });
+    const row = page.find<HTMLElement>('[data-node="a"] [data-choose]');
+    const focusBy = async (type: 'keydown' | 'pointerdown') => {
+      const from = viewport(page);
+      row.element.blur();
+      row.element.dispatchEvent(new Event(type, { bubbles: true }));
+      row.element.focus();
+      await drawn();
+      return Math.round(viewport(page).y - from.y);
+    };
+    expect(await focusBy('pointerdown')).toBe(0);
+    expect(await focusBy('keydown')).toBe(-1750 - REM);
+    expect(await focusBy('pointerdown')).toBe(0);
   });
 
   it('pans over the contents of a box, unless what is under the pointer scrolls that way', async () => {
@@ -473,23 +705,23 @@ describe('MagiciansNodeEditor over stages', () => {
   });
 
   it('draws a box as wide as the layout has it, where the app draws its body', async () => {
-    const page = await editor({}, { node: () => h('p', 'Body') });
+    const page = await editor({ opensOn: 'first' }, { node: () => h('p', 'Body') });
     expect(page.find('[data-node="a"]').attributes('style')).toContain(`width: ${BOX.width}px`);
   });
 
-  it('keeps the margin round a title in rem, so it fits at a larger text size', async () => {
-    const rem = 2 * REM;
-    document.documentElement.style.fontSize = `${rem}px`;
+  it('gives every title one size, the names of the frames too', async () => {
     const page = await editor();
-    document.documentElement.style.fontSize = '';
-    const margin = 1.25 * rem;
-    const fits = titleSize('Label a', {
-      width: STAGE_ROOM.box * rem - margin,
-      height: STAGE_ROOM.far.box * rem - margin,
+    const sizes = page.findAllComponents(NodeEditorChoose).flatMap((each) => {
+      const size: unknown = each.props('titleSize');
+      return size === undefined ? [] : [size];
     });
-    // happy-dom leaves out a font size that a function gives, so the test reads the one passed on.
-    const title = page.find('[data-node="a"]').findComponent(NodeEditorChoose);
-    expect(title.props('titleSize')).toContain(`${fits}px`);
+    const { title } = page.findComponent(VueFlow).props('nodes')![0]!.data.staged;
+    expect(title * EVERY_ZOOM).toBeGreaterThanOrEqual(0.75 * REM);
+    expect(new Set(sizes)).toEqual(new Set([`${title}px`]));
+    for (const heading of page.findAll('.stage-heading')) {
+      const [, size] = /font-size: ([\d.]+)px/.exec(heading.attributes('style')!)!;
+      expect(Number(size)).toBeCloseTo(title);
+    }
   });
 
   it('lists the stages, each with the boxes it holds, in the list form', async () => {

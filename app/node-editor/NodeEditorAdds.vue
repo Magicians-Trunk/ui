@@ -3,6 +3,7 @@
 import { computed, inject } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
+import { spokenName } from './network.ts';
 import type { EditorNode } from './types.ts';
 
 const props = defineProps<{
@@ -11,18 +12,24 @@ const props = defineProps<{
   frame: boolean;
 }>();
 const editor = inject(editorContextKey)!;
-const reason = computed(() => props.node.unavailable ?? editor.readOnly);
+/** The buttons, each with why the person can't press it, where they can't. */
+const buttons = computed(() =>
+  props.node.adds?.map((button) => ({
+    ...button,
+    reason: props.node.unavailable ?? editor.readOnly ?? button.unavailable,
+  })),
+);
 </script>
 
 <template>
-  <div v-if="props.node.adds !== undefined && !editor.far" class="add-buttons flex gap-1" data-adds>
+  <div v-if="buttons !== undefined && !editor.far" class="add-buttons flex gap-1" data-adds>
     <button
-      v-for="{ id, label, says } in props.node.adds"
+      v-for="{ id, label, says, reason } in buttons"
       :key="id"
       type="button"
       class="pointer-events-auto rounded-full border border-accented bg-elevated px-2.5 py-0.5 text-xs whitespace-nowrap hover:bg-accented"
       :class="DISABLED_LOOK"
-      :aria-label="`${label}, ${props.frame ? 'in' : 'after'} ${props.node.label}`"
+      :aria-label="`${label}, ${props.frame ? 'in' : 'after'} ${spokenName(props.node)}`"
       :aria-disabled="reason === undefined ? undefined : 'true'"
       :title="reason ?? says"
       @click="reason === undefined && editor.add(props.node.id, id)"

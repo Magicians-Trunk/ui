@@ -5,7 +5,8 @@
  * path. A frame whose nodes are out of their own order has a mark beside its name, and at a size to
  * read, a button that puts them back. The buttons that add a node stand after its last box. The
  * button beside the name folds the frame shut and opens it again. The heading grows as the network
- * zooms out, so it stays large enough to read, and never wider than its frame. The boxes that the
+ * zooms out, so it stays large enough to read, and never wider than its frame. Where every stage
+ * shows, it has the size of every other title, and takes two lines where it needs them. The boxes that the
  * frame holds are nodes of their own, which the editor draws over it. Only the heading and the ports
  * take the pointer, so a click or a drag between the boxes is the empty canvas's.
  */
@@ -16,6 +17,7 @@ import type { StagedLook } from './expand.ts';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import NodeEditorAdds from './NodeEditorAdds.vue';
 import NodeEditorPort from './NodeEditorPort.vue';
+import { stageEdge } from './network.ts';
 import { headingSize } from './title-fit.ts';
 import type { EditorNode, NodeKind } from './types.ts';
 
@@ -29,11 +31,14 @@ const BESIDE = 3.2;
 /** The room that the mark of a frame out of its order takes beside the name, in the same letters. */
 const MARK = 1.3;
 /**
- * The heading's font size: at least as large on the screen as small text, as far as its row and
+ * The heading's font size: that of every title while the boxes show only those. Else at least as large on the screen as small text, as far as its row and
  * the frame's width let it grow.
  */
 const fontSize = computed(() => {
-  const { size, head } = props.look;
+  const { size, head, title } = props.look;
+  if (title !== undefined) {
+    return `${title}px`;
+  }
   const widest = headingSize(
     props.node.label,
     size.width,
@@ -53,7 +58,7 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
     class="stage-frame relative rounded-2xl"
     :class="{ 'border-dashed': !props.look.stage, 'ring-2 ring-primary': pressed }"
     :style="{
-      '--stage': props.look.colour,
+      '--stage': stageEdge(props.node, props.look.colour),
       width: `${props.look.size.width}px`,
       height: `${props.look.size.height}px`,
     }"
@@ -104,8 +109,11 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
       <button
         v-if="props.look.stage"
         type="button"
-        class="min-w-0 self-stretch truncate rounded-md px-[0.2em] text-left hover:underline"
-        :class="{ 'flex-1': props.node.outOfOrder === undefined }"
+        class="min-w-0 self-stretch rounded-md px-[0.2em] text-left hover:underline"
+        :class="[
+          editor.far ? 'line-clamp-2' : 'truncate',
+          { 'flex-1': props.node.outOfOrder === undefined },
+        ]"
         data-stage-name
         :title="`Goes to the top of ${props.node.label}`"
         @click="editor.goTo(props.node.id, false)"
@@ -115,7 +123,8 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
       <button
         v-else
         type="button"
-        class="min-w-0 truncate rounded-md px-[0.2em] text-left hover:underline"
+        class="min-w-0 rounded-md px-[0.2em] text-left hover:underline"
+        :class="editor.far ? 'line-clamp-2' : 'truncate'"
         :aria-pressed="pressed"
         :title="`${props.node.label}\nLights the path of the frame`"
         @click="editor.light(props.node.id)"

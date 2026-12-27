@@ -10,6 +10,7 @@ import { UIcon } from '#components';
 import { computed, inject } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
+import { spokenName } from './network.ts';
 import type { EditorNode, NodeKind } from './types.ts';
 
 const props = defineProps<{ node: EditorNode; kind: NodeKind }>();
@@ -18,6 +19,8 @@ const editor = inject(editorContextKey)!;
 const disabled = () => (props.node.unavailable === undefined ? undefined : 'true');
 /** Why the person can't remove the node, where they can't. */
 const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
+/** Why the person can't take the node out, where they can't. */
+const unremovable = computed(() => fixed.value ?? props.node.removeUnavailable);
 /** Why the person can't skip the node, where they can't. */
 const unskippable = computed(() => fixed.value ?? props.node.bypassUnavailable);
 const skip = computed(() => (props.node.bypassed ? 'Turn on' : 'Skip'));
@@ -34,7 +37,7 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
     type="button"
     class="px-1 text-muted"
     :class="DISABLED_LOOK"
-    :aria-label="`Nodes in ${props.node.label}`"
+    :aria-label="`Nodes in ${spokenName(props.node)}`"
     :aria-expanded="expanded"
     :aria-disabled="disabled()"
     :title="
@@ -55,7 +58,7 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
     type="button"
     class="px-1 text-muted"
     :class="DISABLED_LOOK"
-    :aria-label="`Open ${props.node.label}`"
+    :aria-label="`Open ${spokenName(props.node)}`"
     :aria-disabled="disabled()"
     :title="props.node.unavailable ?? 'Opens the group, to show the nodes it holds'"
     @click="props.node.unavailable === undefined && editor.openGroup(props.node.id)"
@@ -67,7 +70,7 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
     type="button"
     class="px-1 text-muted"
     :class="DISABLED_LOOK"
-    :aria-label="`Show ${props.node.label}`"
+    :aria-label="`Show ${spokenName(props.node)}`"
     :aria-disabled="disabled()"
     :title="props.node.unavailable ?? props.node.opens"
     @click="props.node.unavailable === undefined && editor.runAction(props.node.id)"
@@ -79,7 +82,7 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
       v-if="props.node.skippable"
       type="button"
       :class="[WORDED, DISABLED_LOOK]"
-      :aria-label="`${skip} ${props.node.label}`"
+      :aria-label="`${skip} ${spokenName(props.node)}`"
       :aria-disabled="unskippable === undefined ? undefined : 'true'"
       :title="
         unskippable ??
@@ -95,10 +98,10 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
       v-if="props.node.removable"
       type="button"
       :class="[WORDED, DISABLED_LOOK]"
-      :aria-label="`Remove ${props.node.label}`"
-      :aria-disabled="fixed === undefined ? undefined : 'true'"
-      :title="fixed ?? 'Takes the step out, with its settings'"
-      @click="fixed === undefined && editor.remove(props.node.id)"
+      :aria-label="`Remove ${spokenName(props.node)}`"
+      :aria-disabled="unremovable === undefined ? undefined : 'true'"
+      :title="unremovable ?? props.node.removeSays ?? 'Takes the step out, with its settings'"
+      @click="unremovable === undefined && editor.remove(props.node.id)"
     >
       Remove
     </button>

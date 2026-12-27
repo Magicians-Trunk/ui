@@ -1,9 +1,12 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { h } from 'vue';
 import MagiciansPoppedBack from './MagiciansPoppedBack.vue';
 import MagiciansPoppedBar from './MagiciansPoppedBar.vue';
+import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 import MagiciansPoppedPlaces from './MagiciansPoppedPlaces.vue';
+import { cutOff } from '../../test/cut-off.ts';
+import { otherWindow } from '../../test/other-window.ts';
 
 describe('the way back from a window of its own', () => {
   it('names where the panel goes back to, and asks for it to go back', async () => {
@@ -46,5 +49,31 @@ describe('MagiciansPoppedPlaces', () => {
     expect(tree.textContent).toBe('');
     tree.remove();
     note.remove();
+  });
+
+  it("goes by the tabs' room in the window that shows them, also once they move on", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const [one, next] = [otherWindow(), otherWindow()];
+    const inWindow = ({ page }: typeof one) => [
+      { pane: 'tree', place: page.body, back: 'the binder' },
+    ];
+    const tabs = [{ id: 'tree', title: 'Binder', symbol: 'i-lucide-list' }];
+    const places = await mountSuspended(MagiciansPoppedPlaces, {
+      props: { places: inWindow(one) },
+      slots: { default: () => h(MagiciansPanelTabs, { label: 'Tabs', active: 'tree', tabs }) },
+    });
+    const list = one.page.querySelector('[role=tablist]')!;
+    // One watch goes by the names' room, and one by the tabs' own.
+    expect(one.watched()).toEqual([list, list]);
+    await places.setProps({ places: inWindow(next) });
+    expect(one.watched()).toEqual([]);
+    expect(next.watched()).toEqual([list, list]);
+    Object.defineProperty(list, 'clientWidth', { value: 40 });
+    cutOff(list.querySelector<HTMLElement>('[data-slot=tab-name]')!);
+    await next.sizes();
+    expect(list.querySelector('[data-slot=tab-name]')).toBeNull();
+    places.unmount();
+    expect(next.watched()).toEqual([]);
   });
 });

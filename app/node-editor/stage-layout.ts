@@ -1,14 +1,16 @@
 /**
- * The layout of a network of stages. Each stage is a frame in a row, and all the frames share one
- * top line and one height. The boxes of a frame flow down its columns from the top, with the same
- * gap between each, and a frame can hold frames. A fat arrow stands between each stage and the next.
+ * The layout of a network of stages. Each stage is a frame, and the frames follow one another along
+ * the main axis, from left to right or from top to bottom. On the axis across it, they share one
+ * edge and one size. The boxes of a frame flow down its columns from the top, with the same gap
+ * between each, and a frame can hold frames. A fat arrow stands between each stage and the next.
  */
 import { MarkerType, Position } from '@vue-flow/core';
 import type { Dimensions, Edge, Node, Rect, XYPosition } from '@vue-flow/core';
 import type { HeldNode, LaidOutNetwork, PlacedNode } from './expand.ts';
 import { EDITOR_NODE_TYPE, MUTED_NODE, inOrder, kindOf, toEdges } from './network.ts';
 import type { Network } from './network.ts';
-import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import { wireWay } from './stage-wires.ts';
+import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
 /** The Vue Flow node types that a frame and a fat arrow draw as. */
 const FRAME_NODE_TYPE = 'frame';
@@ -16,29 +18,65 @@ const ARROW_NODE_TYPE = 'arrow';
 /** The Vue Flow edge type that a wire over stages draws as. */
 const WIRE_EDGE_TYPE = 'wire';
 
+/** The main axis of each direction, which the stages follow one another on, and the one across it. */
+export const AXES = {
+  right: { along: 'x', length: 'width', across: 'y', breadth: 'height' },
+  down: { along: 'y', length: 'height', across: 'x', breadth: 'width' },
+} as const satisfies Record<
+  NetworkDirection,
+  {
+    along: keyof XYPosition;
+    length: keyof Dimensions;
+    across: keyof XYPosition;
+    breadth: keyof Dimensions;
+  }
+>;
+
 /** The zoom below which each box shows only its title. */
 export const FAR_ZOOM = 0.5;
 
 /** The room that each part of the layout takes, in rem. */
 export const STAGE_ROOM = {
-  /** Between a frame's edge and its boxes. */
-  pad: 2,
-  /** Between two columns of a frame. */
-  columns: 4,
-  /** Between two stages, where the fat arrow stands. */
-  stages: 8,
-  /** The width of a box that gives none, and of a frame that shows no box. */
+  /** The width of a box that gives none, and of a frame that shows no box, at a size to read. */
   box: 12,
-  /** At a size to read: a frame's heading, and the gap between two boxes of a column. */
-  near: { head: 3.5, gap: 2.5 },
   /** Under a box or a frame's last box, where the buttons that add a node stand. */
   adds: 1.75,
-  /** Zoomed out, where the headings draw larger, and each box is `box` high. */
-  far: { head: 9, gap: 4, box: 15 },
+  /**
+   * At a size to read: between a frame's edge and its boxes, between two columns, between two
+   * stages, where the fat arrow stands, a frame's heading, and between two boxes of a column.
+   */
+  near: { pad: 2, columns: 4, stages: 8, head: 3.5, gap: 2.5 },
+  /** The same zoomed out, where a rem of the layout is half a rem on the screen. */
+  far: { pad: 1.25, columns: 1, stages: 2.5, head: 5.5, gap: 1 },
+  /** The same where each stage stacks its boxes, as the stages don't fit the pane otherwise. */
+  stacked: { pad: 0.5, columns: 1, stages: 1.5, head: 5.5, gap: 1 },
+  /**
+   * Between two stages zoomed out, one under the other: enough for a wire that crosses to the side
+   * there, clear of the frame and of the fat arrow.
+   */
+  crossed: 4,
+  /** Between the edge of a stage's frame and a wire in its margin, clear of the frame's heading. */
+  margin: 0.5,
+  /**
+   * A box zoomed out: the least width, the height, how much higher it is where it shows the count of
+   * its marks, and the margins round its title.
+   */
+  title: { least: 13, height: 6.5, count: 2.5, margin: 1.25 },
 };
+
+/** How the boxes draw zoomed out, with each length in pixels. Every box has one size. */
+export interface FarLook {
+  box: Dimensions;
+  /** The font size of every title. */
+  title: number;
+  /** Whether each stage stacks its boxes in one column, whatever columns they name. */
+  stacked: boolean;
+}
 
 /** What a stage layout reads besides the network. */
 export interface StageLayout {
+  /** Which way the stages follow one another: from left to right, unless given. */
+  direction?: NetworkDirection | undefined;
   kinds: NodeKind[];
   /** The ids of the nodes in the Tab order, which the boxes of each column follow too. */
   order: string[];
@@ -48,14 +86,16 @@ export interface StageLayout {
   heads: Readonly<Record<string, Dimensions>>;
   /** A rem in Vue Flow's pixels. */
   rem: number;
-  /** Whether the boxes show only their titles, each at one height. */
-  far: boolean;
+  /** The one size of the boxes and their titles, where the boxes show only those. */
+  far?: FarLook;
 }
 
 /** What a wire over stages carries. */
 export interface DrawnWire {
   /** Whether the wire goes from one stage to another, so it draws only on the lit path. */
   crosses: boolean;
+  /** The points that the wire goes through, where it goes round the boxes between two stages. */
+  way?: XYPosition[];
 }
 
 /** One frame laid out: what it holds, placed from its own corner, and its size. */
@@ -67,6 +107,17 @@ interface FlowedFrame {
   size: Dimensions;
   /** Where the frame's own buttons that add a node stand. */
   adds: XYPosition;
+}
+
+/** The room that the parts of a layout take, in rem. */
+function roomIn({ far, direction }: StageLayout) {
+  if (far !== undefined && direction === 'down') {
+    return { ...STAGE_ROOM.far, stages: STAGE_ROOM.crossed };
+  }
+  if (far === undefined) {
+    return STAGE_ROOM.near;
+  }
+  return far.stacked ? STAGE_ROOM.stacked : STAGE_ROOM.far;
 }
 
 /** The nodes of a frame in its columns, from left to right. */
@@ -83,8 +134,8 @@ function columnsOf(nodes: EditorNode[]): EditorNode[][] {
  * The sides that a frame's wires use: the bottom of a box and the top of the next where they stand
  * in one column, and the right and the left where they don't.
  */
-function sidesIn(wires: EditorWire[], nodes: EditorNode[]) {
-  const column = new Map(nodes.map((node) => [node.id, node.column ?? 0]));
+function sidesIn(wires: EditorWire[], nodes: EditorNode[], stacked: boolean) {
+  const column = new Map(nodes.map((node) => [node.id, stacked ? 0 : (node.column ?? 0)]));
   const down = wires.filter(({ from, to }) => column.get(from.node) === column.get(to.node));
   const above = new Set(down.map(({ from }) => from.node));
   const below = new Set(down.map(({ to }) => to.node));
@@ -102,22 +153,24 @@ function placesIn(
   given: StageLayout,
 ) {
   const { heads, rem, far } = given;
-  const { head, gap } = far ? STAGE_ROOM.far : STAGE_ROOM.near;
-  const pad = STAGE_ROOM.pad * rem;
+  const { head, gap, columns, ...room } = roomIn(given);
+  const pad = room.pad * rem;
   const sizeOf = (node: EditorNode): Dimensions =>
-    inner.get(node.id)?.size ?? {
+    inner.get(node.id)?.size ??
+    far?.box ?? {
       width: (node.width ?? STAGE_ROOM.box) * rem,
-      height: far ? STAGE_ROOM.far.box * rem : (heads[node.id]?.height ?? 0),
+      height: heads[node.id]?.height ?? 0,
     };
   /** The room that the buttons of a node take, which no box shows zoomed out. */
   const roomOf = ({ adds = [] }: EditorNode) =>
     far || adds.length === 0 ? 0 : STAGE_ROOM.adds * rem;
   const places = new Map<string, Rect>();
   let x = pad;
-  let right = STAGE_ROOM.box * rem;
+  let right = far ? far.box.width + 2 * pad : STAGE_ROOM.box * rem;
   let bottom = head * rem;
   let first: number | undefined;
-  for (const column of columnsOf(nodes)) {
+  const beside = columnsOf(nodes);
+  for (const column of far?.stacked && nodes.length > 0 ? [beside.flat()] : beside) {
     const width = Math.max(...column.map((node) => sizeOf(node).width));
     let y = head * rem;
     for (const node of column) {
@@ -130,12 +183,12 @@ function placesIn(
     }
     first ??= y;
     right = Math.max(right, x + width + pad);
-    x += width + STAGE_ROOM.columns * rem;
+    x += width + columns * rem;
   }
   const adds = { x: pad, y: first ?? bottom };
-  const room = given.open.includes(frame.id) ? roomOf(frame) : 0;
-  if (room > 0) {
-    bottom = Math.max(bottom, adds.y + room + pad);
+  const under = given.open.includes(frame.id) ? roomOf(frame) : 0;
+  if (under > 0) {
+    bottom = Math.max(bottom, adds.y + under + pad);
   }
   return { places, adds, size: { width: right, height: bottom } };
 }
@@ -151,7 +204,7 @@ function takeIn(into: Omit<FlowedFrame, 'size' | 'adds'>, held: FlowedFrame) {
 }
 
 /** The height of a frame's heading, in pixels. */
-const headOf = ({ rem, far }: StageLayout) => (far ? STAGE_ROOM.far : STAGE_ROOM.near).head * rem;
+const headOf = (given: StageLayout) => roomIn(given).head * given.rem;
 
 /** The wires of a stage, in its colour, or those that leave it for another stage. */
 const drawnIn = (
@@ -184,7 +237,7 @@ function flowed(
       .map((node) => [node.id, flowed(node, colour, depth + 1, given)]),
   );
   const { places, adds, size } = placesIn(frame, nodes, inner, given);
-  const sidesOf = sidesIn(wires, nodes);
+  const sidesOf = sidesIn(wires, nodes, given.far?.stacked === true);
   const held: FlowedFrame = {
     nodes: [],
     // Vue Flow draws a frame's boxes one level above the frame, and its wires go there too.
@@ -215,7 +268,7 @@ function flowed(
         staged: {
           size: { width, height },
           head: headOf(given),
-          rem: given.rem,
+          title: given.far?.title,
           colour,
           sides,
           adds: within?.adds,
@@ -236,26 +289,59 @@ function framesRound(id: string, holders: Map<string, HeldNode>): string[] {
 }
 
 /**
+ * Draws the wires of a network of stages. A wire from one stage to another goes round the boxes where
+ * the stages run from top to bottom.
+ */
+function drawWires(laid: LaidOutNetwork, wires: EditorWire[], given: StageLayout) {
+  const runsDown = given.direction === 'down';
+  const rects = placesOf(laid.nodes);
+  const holderOf = (id: string) => laid.holders.get(id)!.holder;
+  const { pad, columns, stages: between } = roomIn(given);
+  const room = {
+    pad: pad * given.rem,
+    columns: columns * given.rem,
+    stages: between * given.rem,
+    margin: STAGE_ROOM.margin * given.rem,
+  };
+  for (const wire of wires) {
+    const [from, to] = [wire.from, wire.to].map(({ node }) => framesRound(node, laid.holders));
+    const stage = laid.holders.get(from!.at(-1) ?? '');
+    if (stage !== undefined && to!.length > 0) {
+      const level = Math.max(from!.length, to!.length);
+      const crosses = from!.at(-1) !== to!.at(-1);
+      const [edge] = drawnIn([wire], stage.node.colour, level, crosses);
+      const way =
+        crosses && runsDown
+          ? wireWay(wire.from.node, wire.to.node, { rects, holderOf }, room)
+          : undefined;
+      laid.edges.push(way === undefined ? edge! : { ...edge!, data: { crosses, way } });
+      laid.wires.push(wire);
+    }
+  }
+}
+
+/**
  * Lays out a network of stages, in the order that its nodes have. The network's own wires join what
  * the stages hold, where both ends draw. A wire between two stages themselves does not draw, since
  * the fat arrow stands for it.
  */
 export function layStages(stages: Network, given: StageLayout): LaidOutNetwork {
   const rows = stages.nodes.map((node) => ({ node, held: flowed(node, node.colour, 1, given) }));
-  const height = Math.max(0, ...rows.map(({ held }) => held.size.height));
+  const { along, length, breadth } = AXES[given.direction ?? 'right'];
+  const across = Math.max(0, ...rows.map(({ held }) => held.size[breadth]));
   const laid: LaidOutNetwork = {
     nodes: [],
     edges: [],
     holders: new Map(),
     wires: [],
-    box: { x: 0, y: 0, width: 0, height },
+    box: { x: 0, y: 0, width: 0, height: 0, [breadth]: across },
   };
-  let x = 0;
+  let from = 0;
   for (const [at, { node, held }] of rows.entries()) {
     const kind = kindOf(given.kinds, node);
-    const look = { head: headOf(given), rem: given.rem, colour: node.colour };
-    const position = { x, y: 0 };
-    const size = { width: held.size.width, height };
+    const look = { head: headOf(given), title: given.far?.title, colour: node.colour };
+    const position = { x: 0, y: 0, [along]: from };
+    const size = { ...held.size, [breadth]: across };
     laid.holders.set(node.id, { node, holder: undefined });
     laid.nodes.push({
       id: node.id,
@@ -270,55 +356,75 @@ export function layStages(stages: Network, given: StageLayout): LaidOutNetwork {
       },
     });
     takeIn(laid, held);
-    x += size.width;
-    laid.box.width = x;
+    from += size[length];
+    laid.box[length] = from;
     const next = rows[at + 1]?.node;
     if (next !== undefined) {
-      const gap = { x, y: 0 };
-      const width = STAGE_ROOM.stages * given.rem;
+      const gap = { x: 0, y: 0, [along]: from };
+      const room = roomIn(given).stages * given.rem;
       laid.nodes.push({
         id: `${node.id}-to-${next.id}`,
         type: ARROW_NODE_TYPE,
         position: gap,
-        data: { node, kind, offset: gap, staged: { ...look, size: { width, height }, next } },
+        data: {
+          node,
+          kind,
+          offset: gap,
+          staged: { ...look, size: { ...size, [length]: room }, next },
+        },
       });
-      x += width;
+      from += room;
     }
   }
-  for (const wire of stages.wires) {
-    const [from, to] = [wire.from, wire.to].map(({ node }) => framesRound(node, laid.holders));
-    const stage = laid.holders.get(from!.at(-1) ?? '');
-    if (stage !== undefined && to!.length > 0) {
-      const level = Math.max(from!.length, to!.length);
-      const crosses = from!.at(-1) !== to!.at(-1);
-      laid.edges.push(...drawnIn([wire], stage.node.colour, level, crosses));
-      laid.wires.push(wire);
-    }
-  }
+  drawWires(laid, stages.wires, given);
   return laid;
 }
 
-/** Where each box and each stage of a layout sits, from the corner of the row. */
+/** How broad a fat arrow is across its way, as a share of the length of the gap it stands in. */
+export const BROAD = 1.25;
+
+/** Where each box and each stage of a layout sits, from the corner of the first. */
 export interface StageRects {
   /** The box of each stage's frame, in the row's order. */
   stages: Rect[];
+  /** The id of each stage, in the same order. */
+  ids: string[];
   /** The place of each box, by its id. */
   boxes: Map<string, Rect>;
 }
 
+/** Where a node of a layout sits, from the layout's own corner. `every` holds the nodes by their ids. */
+function cornerOf(
+  { position, parentNode }: Node<PlacedNode>,
+  every: Map<string, Node<PlacedNode>>,
+): XYPosition {
+  const from = parentNode === undefined ? { x: 0, y: 0 } : cornerOf(every.get(parentNode)!, every);
+  return { x: from.x + position.x, y: from.y + position.y };
+}
+
+/** Where the corner of a node of a layout is, by its id. */
+export function cornerIn(nodes: Node<PlacedNode>[], id: string): XYPosition {
+  const every = new Map(nodes.map((node) => [node.id, node]));
+  return cornerOf(every.get(id)!, every);
+}
+
+/** Where each node of a layout sits, by its id, from the layout's own corner. */
+function placesOf(nodes: Node<PlacedNode>[]): Map<string, Rect> {
+  const every = new Map(nodes.map((node) => [node.id, node]));
+  return new Map(
+    nodes.map((node) => [node.id, { ...cornerOf(node, every), ...node.data!.staged!.size }]),
+  );
+}
+
 /** Reads where each stage and each box of a layout sits. */
 export function rectsOf(nodes: Node<PlacedNode>[]): StageRects {
-  const every = new Map(nodes.map((node) => [node.id, node]));
-  const cornerOf = ({ position, parentNode }: Node<PlacedNode>): XYPosition => {
-    const from = parentNode === undefined ? { x: 0, y: 0 } : cornerOf(every.get(parentNode)!);
-    return { x: from.x + position.x, y: from.y + position.y };
-  };
-  const rects: StageRects = { stages: [], boxes: new Map() };
-  for (const node of nodes) {
-    const { id, type, data } = node;
-    const rect = { ...cornerOf(node), ...data!.staged!.size };
+  const places = placesOf(nodes);
+  const rects: StageRects = { stages: [], ids: [], boxes: new Map() };
+  for (const { id, type, data } of nodes) {
+    const rect = places.get(id)!;
     if (data!.staged!.stage === true) {
       rects.stages.push(rect);
+      rects.ids.push(id);
     } else if (type === EDITOR_NODE_TYPE) {
       rects.boxes.set(id, rect);
     }

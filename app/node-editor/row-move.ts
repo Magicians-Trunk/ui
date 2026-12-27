@@ -5,7 +5,7 @@
 import type { XYPosition } from '@vue-flow/core';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
-import type { EditorContext } from './editor-context.ts';
+import type { FormContext } from './editor-context.ts';
 import { saysLifted, saysMoved, saysPlace, saysStayed, saysTakenBack } from './move-words.ts';
 import { rowsMoved } from './network.ts';
 import type { NodeRow } from './types.ts';
@@ -71,7 +71,7 @@ const heightsIn = (list: HTMLElement) =>
   Array.from(list.querySelectorAll<HTMLElement>(':scope > [data-item]'), (row) => row.offsetHeight);
 
 /** The end of a move: the person puts the row down, or takes it back. */
-function useRowEnd(list: RowList, editor: EditorContext, moved: Ref<MovedRow | undefined>) {
+function useRowEnd(list: RowList, editor: FormContext, moved: Ref<MovedRow | undefined>) {
   function drop(row: string) {
     const move = carriedIn(moved, row);
     if (move === undefined) {
@@ -118,14 +118,25 @@ function useRowEnd(list: RowList, editor: EditorContext, moved: Ref<MovedRow | u
   };
 }
 
+/** How far down the box of a list a point of the page is. */
+const downBox = (editor: FormContext, { node }: RowList, at: XYPosition) =>
+  editor.pointAt(at).y - editor.cornerOf(node).y;
+
+/** The place nearest to a row that the pointer took this far from its own. */
+function nearestTo({ heights, from }: MovedRow, by: number) {
+  const landsAt = heights.map((_, to) => topsOf(heights, from, to)[from]!);
+  const away = landsAt.map((each) => Math.abs(each - landsAt[from]! - by));
+  return away.indexOf(Math.min(...away));
+}
+
 /** The person's move of a row, from its lift until they put it down or take it back. */
 export function useRowMove(
   list: RowList,
   element: Readonly<Ref<HTMLElement | null>>,
-  editor: EditorContext,
+  editor: FormContext,
 ) {
   const moved = shallowRef<MovedRow>();
-  /** Where in the network the pointer took the row. */
+  /** Where the pointer took the row, from the top of the box, which can move as the person carries it. */
   let held = 0;
 
   function lift(from: number, at?: XYPosition) {
@@ -134,9 +145,12 @@ export function useRowMove(
     }
     const heights = heightsIn(element.value!);
     const { id, label } = list.rows[from]!;
-    held = at === undefined ? 0 : editor.pointAt(at).y;
+    const middle = topsOf(heights, from, from)[from]! + heights[from]! / 2;
+    // A press puts down a row that no drag holds with its middle there.
+    const { left: x, top: y } = element.value!.getBoundingClientRect();
+    held = downBox(editor, list, at ?? { x, y }) + (at === undefined ? middle : 0);
     moved.value = { row: id, label, from, to: from, heights, by: undefined, carried: true };
-    editor.say(saysLifted(label, at === undefined));
+    editor.say(saysLifted(label, at !== undefined));
   }
 
   /** Shows the row at another place, and says where that is. */
@@ -152,12 +166,8 @@ export function useRowMove(
     if (move === undefined) {
       return;
     }
-    const { heights, from } = move;
-    const by = editor.pointAt(at).y - held;
-    const landsAt = heights.map((_, to) => topsOf(heights, from, to)[from]!);
-    const top = landsAt[from]! + by;
-    const away = landsAt.map((each) => Math.abs(each - top));
-    aim({ ...move, by, to: away.indexOf(Math.min(...away)) }, move.to);
+    const by = downBox(editor, list, at) - held;
+    aim({ ...move, by, to: nearestTo(move, by) }, move.to);
     editor.carrying.follow(at, () => carry(row, at));
   }
 

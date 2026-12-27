@@ -9,7 +9,7 @@ import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { networkAt, positionOf } from './network.ts';
 import { countMarks } from './settings-form.ts';
-import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
+import type { EditorNode, EditorWire, NetworkDirection, NodeKind, NodeSettings } from './types.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [
@@ -754,6 +754,54 @@ export const Stages: StoryObj = {
   }),
 };
 
+/**
+ * The same process, with a button that turns it from left to right into top to bottom, and back.
+ * From top to bottom, the frames share one left edge and one width, and each fat arrow points down.
+ * The turn keeps the stage in view.
+ */
+export const Direction: StoryObj = {
+  render: () => ({
+    components: { MagiciansNodeEditor, UButton },
+    setup: () => ({
+      kinds: [FRAME, PART, BOX],
+      nodes: BAKERY,
+      direction: shallowRef<NetworkDirection>('down'),
+      expanded: shallowRef(
+        everyNode(BAKERY)
+          .filter((each) => each.nodes)
+          .map(({ id }) => id),
+      ),
+    }),
+    template: `
+      <div class="h-[44rem] border border-default">
+        <MagiciansNodeEditor
+          v-model:expanded="expanded"
+          stages
+          :direction="direction"
+          opens-on="shape"
+          :nodes="nodes"
+          :wires="[]"
+          :kinds="kinds"
+          root-label="Bakery"
+          read-only="The story shows the process to explore, not to change."
+        >
+          <template #controls>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="outline"
+              :icon="direction === 'right' ? 'i-lucide-rows-3' : 'i-lucide-columns-3'"
+              :aria-label="direction === 'right' ? 'Turn Top to Bottom' : 'Turn Left to Right'"
+              :title="direction === 'right' ? 'Puts the stages one under the other' : 'Puts the stages side by side'"
+              @click="direction = direction === 'right' ? 'down' : 'right'"
+            />
+          </template>
+        </MagiciansNodeEditor>
+      </div>
+    `,
+  }),
+};
+
 /** The marks that the bakery's options carry, each with why. */
 const IGNORED = (reason: string): Mark => ({ label: 'ignored', reason, colour: 'error' });
 const PART_DONE = (reason: string): Mark => ({ label: 'part', reason, colour: 'info' });
@@ -865,6 +913,9 @@ const DOUGH: NodeSettings = {
     label: [{ id: 'label', label: 'Print a label', mark: IGNORED('No printer is set up.') }],
   },
   unavailable: { label: 'The bakery prints labels only for loaves that it sells in a shop.' },
+  unavailableChoices: {
+    steam: [{ choice: 'spray', reason: 'This oven has no sprayer.' }],
+  },
 };
 
 const SCRIPT: NodeSettings = {
@@ -961,7 +1012,8 @@ const withValue = (
  * It first lists what differs from its default. A click on a heading opens the rest. A row that
  * changes goes to its new place once the focus leaves the form. Show the marks puts a mark, with
  * why, on each option that the bakery ignores, stops on or does in part, and counts them on each
- * heading, on each box and for the whole network. Swaps holds rows in an order, each with an On
+ * heading, on each box and for the whole network. Steam from, under In the oven, lists spray but
+ * says why nobody can pick it. Swaps holds rows in an order, each with an On
  * switch and settings of its own. Skip leaves a step out and keeps its settings, and Remove takes
  * one out.
  */

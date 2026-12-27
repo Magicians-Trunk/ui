@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The step menu of a network of stages: Everything, apart from the rest, and then the stages in a
- * row, as MagiciansStepper draws a wizard's steps. It marks the stage in the middle of the view, or
- * Everything while every stage shows. The network's own controls stand at its end.
+ * row, as MagiciansStepper draws a wizard's steps, each name beside its circle. It marks the stage in the middle of the view, or
+ * Everything while every stage shows. Where the names don't all fit, only the stage in the
+ * middle of the view keeps its own, and the others are their circles. The network's own controls stand at its end.
  */
 import { UIcon } from '#components';
 import { computed } from 'vue';
@@ -33,27 +34,28 @@ const steps = computed(() =>
 </script>
 
 <template>
-  <div class="flex shrink-0 items-start border-b border-default py-2">
+  <div class="flex shrink-0 items-center border-b border-default py-0.5">
     <nav class="flex min-w-0 flex-1" :aria-label="`Stages of ${props.label}`">
       <button
         type="button"
-        class="mx-3 flex flex-col items-center gap-2.5 rounded-md text-center outline-primary/25 focus-visible:outline-3"
+        class="mx-2 my-1 flex shrink-0 items-center gap-1.5 rounded-md pe-1 outline-primary/25 focus-visible:outline-3"
         title="Shows every stage"
         :aria-current="props.at === -1 ? 'true' : undefined"
         @click="emit('every')"
       >
         <span
-          class="flex size-10 items-center justify-center rounded-lg"
+          class="flex size-6 items-center justify-center rounded-md"
           :class="props.at === -1 ? 'bg-inverted text-inverted' : 'bg-elevated text-muted'"
         >
-          <UIcon name="i-lucide-layout-grid" class="size-5" />
+          <UIcon name="i-lucide-layout-grid" class="size-3.5" />
         </span>
         <span class="text-sm font-medium text-default">Everything</span>
       </button>
       <MagiciansStepper
-        class="min-w-0 flex-1 border-l border-default"
+        class="min-w-0 flex-1 border-l border-default ps-2"
         :model-value="props.at"
         :steps="steps"
+        inline
         @update:model-value="emit('go', $event)"
       />
     </nav>

@@ -1,7 +1,7 @@
 /**
  * The move of a box by its grip. The editor lays the network out with the box at the place where it
  * would land, so the others make room, and a dashed slot shows the place. By pointer, the box
- * follows the pointer, and lands at the place nearest to it. By keyboard, the arrow keys go through
+ * follows the pointer, and lands at the place nearest to it, of those that the app takes. By keyboard, the arrow keys go through
  * the places in their order. The box keeps its new place until the app gives the network again.
  */
 import { useVueFlow } from '@vue-flow/core';
@@ -10,8 +10,12 @@ import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import { remIn } from '../theme/rem.ts';
 import type { Carrying } from './edge-pan.ts';
+import type { Glide } from './glide.ts';
 import type { PlacedMove } from './move-place.ts';
+import { spotsApart, stepAt } from './move-spots.ts';
+import type { Spot } from './move-spots.ts';
 import { saysLifted, saysMoved, saysPlace, saysStayed, saysTakenBack } from './move-words.ts';
+import { spokenName } from './network.ts';
 import { shift } from './pane-gestures.ts';
 import type { EditorNode, MovePlace } from './types.ts';
 
@@ -85,32 +89,34 @@ function useCarriedElement(pane: Readonly<Ref<HTMLElement | null>>) {
   };
 }
 
-/** The places that the box on the move can land at, and each that the editor draws with its rect. */
-function useSpots({ placed, rectAt, far }: MovesOf) {
+/** The places that the box on the move can land at, and the spot of each that the editor draws. */
+function useSpots({ placed, rectAt, far, pane }: MovesOf) {
+  const { viewport } = useVueFlow();
   const places = shallowRef<MovePlace[]>([]);
   const spots = computed(() => {
     const { node } = placed.value!;
-    return places.value.flatMap((place) => {
+    const drawn = places.value.flatMap((place) => {
       const rect = rectAt(node, place, far.value);
       return rect === undefined ? [] : [{ place, rect }];
     });
+    return spotsApart(drawn, stepAt(viewport.value.zoom, remIn(pane.value!.ownerDocument)));
   });
   return { places, spots };
 }
 
 /** Pans by the least that shows a box or a row where the keys moved it. */
-export function useShowRect() {
-  const { dimensions, setViewport, viewport } = useVueFlow();
+export function useShowRect(glide: Glide, pane: Readonly<Ref<HTMLElement | null>>) {
+  const { dimensions, viewport } = useVueFlow();
   return ({ x, y, width, height }: Rect) => {
     const { x: left, y: top, zoom } = viewport.value;
-    const rem = remIn(document);
+    const rem = remIn(pane.value!.ownerDocument);
     const end = { x: dimensions.value.width, y: dimensions.value.height };
     const at = { x: x * zoom + left, y: y * zoom + top };
     const by = {
       x: shift([at.x, at.x + width * zoom], [CLEAR.side * rem, end.x - CLEAR.side * rem]),
       y: shift([at.y, at.y + height * zoom], [CLEAR.side * rem, end.y - CLEAR.foot * rem]),
     };
-    void setViewport({ x: left + by.x, y: top + by.y, zoom });
+    glide.jump({ x: left + by.x, y: top + by.y, zoom });
   };
 }
 
@@ -124,7 +130,7 @@ const isCarried = ({ value }: MovesOf['placed'], node: string) =>
 /** The end of a move: the person puts the box down or takes it back, or the app gives the network. */
 function useMoveEnd(
   { props, placed, nodeOf, carrying, say, ask }: MovesOf,
-  places: Ref<MovePlace[]>,
+  { places, spots }: ReturnType<typeof useSpots>,
   element: ReturnType<typeof useCarriedElement>,
   label: () => string,
 ) {
@@ -149,14 +155,14 @@ function useMoveEnd(
     if (!isCarried(placed, node)) {
       return;
     }
-    const { place } = placed.value!;
+    const { place, aside } = placed.value!;
     letGo();
     if (place.now) {
       placed.value = undefined;
       say(saysStayed(label()));
       return;
     }
-    placed.value = { node, place, carried: false };
+    placed.value = { node, place, aside, carried: false };
     say(saysMoved(label(), place.says));
     ask(node, place.id);
   }
@@ -180,7 +186,8 @@ function useMoveEnd(
       back(move.node);
       return;
     }
-    placed.value = { ...move, place };
+    const { aside } = spots.value.find((spot) => spot.place === place)!;
+    placed.value = { ...move, place, aside };
   }
   watch(() => props.nodes, given);
 
@@ -196,26 +203,27 @@ function useMoveEnd(
 export function useMoves(of: MovesOf) {
   const { props, placed, nodeOf, pane, carrying, show, say } = of;
   const { screenToFlowCoordinate } = useVueFlow();
-  const { places, spots } = useSpots(of);
+  const landing = useSpots(of);
+  const { places, spots } = landing;
   /** Where the pointer holds the box, from the box's corner. */
   let hold: XYPosition = { x: 0, y: 0 };
   const element = useCarriedElement(pane);
-  /** The box's label, which the words name it by, though the app takes the box out. */
+  /** The box's name, which the words say, though the app takes the box out. */
   let label = '';
 
   const rectOf = ({ id }: MovePlace) => spots.value.find(({ place }) => place.id === id)!.rect;
 
   /** Shows the box at another place, and says where that is. */
-  function aim(place: MovePlace) {
+  function aim({ place, aside }: Spot) {
     const move = placed.value!;
     if (place.id !== move.place.id) {
-      placed.value = { ...move, place };
-      say(saysPlace(label, place.says));
+      placed.value = { ...move, place, aside };
+      say(saysPlace(label, place.says, place.refused));
     }
   }
 
   /**
-   * Lifts a box, with the pointer at a point of the page, or with the keys. The person carries one
+   * Lifts a box, with the pointer at a point of the page, or with no drag. The person carries one
    * thing at a time, so a second finger lifts nothing.
    */
   function lift(node: string, at?: XYPosition) {
@@ -224,30 +232,29 @@ export function useMoves(of: MovesOf) {
     }
     places.value = props.placesOf(node);
     const place = placeNow(node, places.value);
-    placed.value = { node, place, carried: true };
+    placed.value = { node, place, aside: 0, carried: true };
     element.take(node);
-    label = nodeOf(node)!.label;
-    if (at !== undefined) {
-      const point = screenToFlowCoordinate(at);
-      const { x, y } = rectOf(place);
-      hold = { x: point.x - x, y: point.y - y };
-    }
-    say(saysLifted(label, at === undefined));
+    label = spokenName(nodeOf(node)!);
+    const { x, y, width, height } = rectOf(place);
+    const point = at && screenToFlowCoordinate(at);
+    // A press puts down a box that no drag holds with its middle there.
+    hold = point ? { x: point.x - x, y: point.y - y } : { x: width / 2, y: height / 2 };
+    say(saysLifted(label, at !== undefined));
   }
 
-  /** Carries the box along with the pointer, over the place nearest to it. */
+  /** Carries the box along with the pointer, over the place nearest to it that the app takes. */
   function carry(node: string, at: XYPosition) {
     if (!isCarried(placed, node)) {
       return;
     }
     const point = screenToFlowCoordinate(at);
     const corner = { x: point.x - hold.x, y: point.y - hold.y };
-    const away = ({ rect }: { rect: Rect }) => Math.hypot(rect.x - corner.x, rect.y - corner.y);
-    const { place, rect } = spots.value.reduce((nearest, each) =>
-      away(each) < away(nearest) ? each : nearest,
-    );
-    aim(place);
-    element.put({ x: corner.x - rect.x, y: corner.y - rect.y });
+    const away = ({ rect }: Spot) => Math.hypot(rect.x - corner.x, rect.y - corner.y);
+    const spot = spots.value
+      .filter(({ place }) => place.refused === undefined)
+      .reduce((nearest, each) => (away(each) < away(nearest) ? each : nearest));
+    aim(spot);
+    element.put({ x: corner.x - spot.rect.x, y: corner.y - spot.rect.y });
     carrying.follow(at, () => carry(node, at));
   }
 
@@ -256,7 +263,7 @@ export function useMoves(of: MovesOf) {
     const now = spots.value.findIndex(({ place }) => place.id === placed.value!.place.id);
     const next = spots.value[now + by];
     if (next !== undefined) {
-      aim(next.place);
+      aim(next);
       show(next.rect);
     }
   }
@@ -268,8 +275,27 @@ export function useMoves(of: MovesOf) {
     carry,
     /** Moves it to its next place, or to the one before. */
     step,
-    ...useMoveEnd(of, places, element, () => label),
+    ...useMoveEnd(of, landing, element, () => label),
   };
+}
+
+/** How many frames a grip tries to take the focus back in: a few more than a box takes to draw. */
+export const FOCUS_FRAMES = 10;
+
+/**
+ * Gives a grip the focus back, where the page dropped it. Vue Flow takes the nodes a few ticks after
+ * the app gives them, and hides a box that goes to another stage until it measures it. A hidden grip
+ * takes no focus, so it tries again on the next frame.
+ */
+function giveBack(grip: HTMLElement, frames: number) {
+  const page = grip.ownerDocument;
+  if (page.activeElement !== page.body) {
+    return;
+  }
+  grip.focus({ preventScroll: true });
+  if (page.activeElement !== grip && frames > 1) {
+    page.defaultView!.requestAnimationFrame(() => giveBack(grip, frames - 1));
+  }
 }
 
 /**
@@ -280,15 +306,13 @@ export function useGripFocus(
   pane: Readonly<Ref<HTMLElement | null>>,
   flow: Readonly<Ref<unknown>>,
 ) {
-  /** Remembers the grip that has the focus, and gives it back where the page dropped it. */
+  /** Remembers the grip that has the focus, and gives it back from the next frame on. */
   function keep() {
-    const grip = pane.value?.querySelector<HTMLElement>('[data-grip]:focus');
-    // Vue Flow takes the nodes a few ticks later, and the page has them all by the next frame.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) {
-        grip?.focus({ preventScroll: true });
-      }
-    });
+    const held = pane.value?.querySelector<HTMLElement>('[data-grip]:focus');
+    if (held) {
+      const view = held.ownerDocument.defaultView!;
+      view.requestAnimationFrame(() => giveBack(held, FOCUS_FRAMES));
+    }
   }
   watch(flow, keep);
 }

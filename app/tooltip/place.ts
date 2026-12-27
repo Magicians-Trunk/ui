@@ -1,3 +1,4 @@
+import { isElement } from '../windowing/follow-press.ts';
 import type { Rect } from '../windowing/layout.ts';
 import type { TooltipBy } from './tooltip-by.ts';
 
@@ -17,9 +18,9 @@ export interface Tooltip {
 const CONTROL = 'button, a[href], input, select, [role]';
 
 /** A titled element at or in an element. */
-function toldIn(place: Element | null | undefined) {
-  const told = place?.matches(TOLD) ? place : place?.querySelector(TOLD);
-  return told instanceof HTMLElement && toldOf(told) !== '' ? told : undefined;
+function toldIn(place: HTMLElement | null | undefined) {
+  const told = place?.matches(TOLD) ? place : place?.querySelector<HTMLElement>(TOLD);
+  return told && toldOf(told) ? told : undefined;
 }
 
 /** A control's own titled element: itself or what it shows, never another control inside it. */
@@ -35,10 +36,10 @@ function ownToldIn(control: HTMLElement) {
  * control. What holds other controls, such as a dialog or a group, has none of theirs.
  */
 export function tooltipAt(at: EventTarget | null): Tooltip | undefined {
-  if (!(at instanceof Element)) {
+  if (!isElement(at)) {
     return undefined;
   }
-  const told = toldIn(at.closest(TOLD));
+  const told = toldIn(at.closest<HTMLElement>(TOLD));
   if (told) {
     return { told, anchor: told.closest<HTMLElement>('[role=tab]') ?? told };
   }
@@ -51,7 +52,7 @@ export function tooltipAt(at: EventTarget | null): Tooltip | undefined {
     return undefined;
   }
   const itsLabel = control.id
-    ? document.querySelector(`label[for="${CSS.escape(control.id)}"]`)
+    ? document.querySelector<HTMLElement>(`label[for="${CSS.escape(control.id)}"]`)
     : undefined;
   const shown = ownToldIn(control) ?? toldIn(itsLabel) ?? toldIn(label);
   return shown && { told: shown, anchor: control };

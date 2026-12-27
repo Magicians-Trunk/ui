@@ -3,6 +3,8 @@ import { VueFlow } from '@vue-flow/core';
 import type { Dimensions, ViewportTransform } from '@vue-flow/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
+import { askLessMotion } from '../../test/motion.ts';
+import { GLIDE } from './glide.ts';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import {
   MAP_SIZE,
@@ -10,6 +12,7 @@ import {
   MUTED_WIRE,
   NARROW_PANE,
   ZOOM_RANGE,
+  ZOOM_STEP,
   positionOf,
   toFlow,
 } from './network.ts';
@@ -41,6 +44,8 @@ const WIRES: EditorWire[] = [
   { id: 'b-c', from: { node: 'b', port: 'bottom' }, to: { node: 'c', port: 'top' }, muted: true },
 ];
 const FIT = { x: 10, y: 20, zoom: 0.25 };
+/** A fit that follows the pane's width. */
+const fitByWidth = ({ width }: Dimensions) => ({ x: 0, y: 0, zoom: width / 2400 });
 
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => {
@@ -91,9 +96,11 @@ function measureNodes(pane: Dimensions, node: Dimensions) {
 
 /**
  * Mounts the editor with the app's own node body and controls. Vue Flow says its pane is ready on
- * a timer a millisecond after it mounts, so the fake clock moves past it.
+ * a timer a millisecond after it mounts, so the fake clock moves past it. The person asks for less
+ * motion, so the view goes to each place at once, unless the test says otherwise.
  */
-async function laidOut(props: Record<string, unknown> = {}) {
+async function laidOut(props: Record<string, unknown> = {}, lessMotion = true) {
+  askLessMotion(lessMotion);
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
   });
@@ -123,6 +130,14 @@ const button = (page: Page, name: string) => page.find(`button[aria-label="${nam
 const viewport = (page: Page) =>
   page.find('.vue-flow__transformationpane').attributes('style') ?? '';
 const fitted = ({ x, y, zoom }: typeof FIT) => `translate(${x}px,${y}px) scale(${zoom})`;
+
+/** The zoom that the network draws at. */
+const zoomOf = (page: Page) => Number(/scale\(([\d.]+)\)/.exec(viewport(page))![1]);
+/** Runs the clock on, and draws. */
+async function run(ms: number) {
+  vi.advanceTimersByTime(ms);
+  await nextTick();
+}
 
 describe('a network its app lays out', () => {
   it("draws each node's body as the app gives it, and keeps the editor's ports", async () => {
@@ -189,6 +204,46 @@ describe('a network its app lays out', () => {
     expect(x + right * zoom).toBeLessThanOrEqual(pane.width);
   });
 
+  it('glides on Zoom in, by a step for each quick press, and on Fit', async () => {
+    measurePane(1200, 600);
+    const page = await laidOut({ fitViewport: () => FIT }, false);
+    expect(viewport(page)).toContain(fitted(FIT));
+    for (let press = 0; press < 3; press += 1) {
+      const before = viewport(page);
+      const zoomIn = button(page, 'Zoom in');
+      zoomIn.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await zoomIn.trigger('click');
+      expect(viewport(page)).toBe(before);
+      await run(GLIDE / 4);
+    }
+    expect(zoomOf(page)).toBeLessThan(FIT.zoom * ZOOM_STEP ** 3);
+    await run(GLIDE * 2);
+    expect(zoomOf(page)).toBeCloseTo(FIT.zoom * ZOOM_STEP ** 3);
+    await button(page, 'Fit the network').trigger('click');
+    await run(GLIDE / 2);
+    expect(zoomOf(page)).toBeGreaterThan(FIT.zoom);
+    await run(GLIDE);
+    expect(viewport(page)).toContain(fitted(FIT));
+  });
+
+  it('zooms by its buttons no further than the app says', async () => {
+    measurePane(1200, 600);
+    const page = await laidOut({ fitViewport: () => FIT, minZoom: 0.24, maxZoom: 0.27 });
+    await button(page, 'Zoom in').trigger('click');
+    expect(zoomOf(page)).toBe(0.27);
+    await button(page, 'Zoom out').trigger('click');
+    await button(page, 'Zoom out').trigger('click');
+    expect(zoomOf(page)).toBe(0.24);
+  });
+
+  it('leaves the view of an empty network where it is on Fit', async () => {
+    measurePane(1200, 600);
+    const page = await laidOut({ nodes: [], wires: [] });
+    const before = viewport(page);
+    await button(page, 'Fit the network').trigger('click');
+    expect(viewport(page)).toBe(before);
+  });
+
   it("adds the app's controls after the zoom buttons", async () => {
     const page = await laidOut();
     const controls = page.findAll('.vue-flow__panel.top.right button');
@@ -198,6 +253,51 @@ describe('a network its app lays out', () => {
       'Fit the network',
       'Extra',
     ]);
+  });
+
+  it('fits again as the pane changes size, where the person left the fit as it was', async () => {
+    const resize = async (width: number) => {
+      measurePane(width, 600);
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+    };
+    measurePane(1200, 600);
+    const page = await laidOut({ fitViewport: fitByWidth });
+    await resize(600);
+    expect(viewport(page)).toContain('scale(0.25)');
+    await button(page, 'Zoom in').trigger('click');
+    const zoomed = viewport(page);
+    await resize(1200);
+    expect(viewport(page)).toBe(zoomed);
+    await button(page, 'Fit the network').trigger('click');
+    await resize(960);
+    expect(viewport(page)).toContain('scale(0.4)');
+  });
+
+  it("fits again where Vue Flow's own fit placed the network as it opened", async () => {
+    const node = { width: 220, height: 80 };
+    measureNodes({ width: 1200, height: 600 }, node);
+    const page = await laidOut({ nodes: [NODES[0]!, task('d', 4000)], wires: [] });
+    const before = viewport(page);
+    measureNodes({ width: 1200, height: 300 }, node);
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(viewport(page)).not.toBe(before);
+  });
+
+  it("keeps the fit button, and the app's controls, where the app zooms from its own bar", async () => {
+    const page = await laidOut({ fitViewport: () => FIT, zoomButtons: false });
+    const controls = page.findAll('.vue-flow__panel.top.right button');
+    expect(controls.map((control) => control.attributes('aria-label'))).toEqual([
+      'Fit the network',
+      'Extra',
+    ]);
+    page.vm.zoomIn();
+    await nextTick();
+    expect(zoomOf(page)).toBeCloseTo(FIT.zoom * ZOOM_STEP);
+    page.vm.zoomOut();
+    await nextTick();
+    expect(zoomOf(page)).toBeCloseTo(FIT.zoom);
   });
 
   it('draws muted nodes and wires muted', () => {

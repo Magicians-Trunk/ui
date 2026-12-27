@@ -4,9 +4,8 @@
  * A press on it lights its path over stages, and a second press puts the light out. It fades while
  * the path leaves it out. The app gives its name in the slot.
  */
-import { useNodeId } from '@vue-flow/core';
-import { computed, inject } from 'vue';
-import { editorContextKey } from './editor-context.ts';
+import { computed } from 'vue';
+import { useNodeItems } from './node-items.ts';
 
 const props = defineProps<{
   /** The id of the item, which is unique in its box. */
@@ -18,10 +17,9 @@ defineSlots<{
   /** What the item shows, such as its name. */
   default?: () => unknown;
 }>();
-const node = useNodeId();
-const editor = inject(editorContextKey)!;
-const pressed = computed(() => editor.isPressed(node, props.item));
-const on = computed(() => editor.litItem(node, props.item));
+const { isPressed, isOn, light } = useNodeItems();
+const pressed = computed(() => isPressed(props.item));
+const on = computed(() => isOn(props.item));
 </script>
 
 <template>
@@ -33,7 +31,7 @@ const on = computed(() => editor.litItem(node, props.item));
     :title="props.title"
     :data-item="props.item"
     :data-on="on || undefined"
-    @click="editor.light(node, props.item)"
+    @click="light(props.item)"
   >
     <slot />
   </button>

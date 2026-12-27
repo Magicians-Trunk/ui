@@ -10,11 +10,11 @@ import { computed, inject, shallowRef, useTemplateRef } from 'vue';
 import { useKept } from '../jsonforms/row.ts';
 import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
-import { editorContextKey } from './editor-context.ts';
-import NodeEditorForm from './NodeEditorForm.vue';
+import { formContextKey } from './editor-context.ts';
 import NodeEditorGrip from './NodeEditorGrip.vue';
+import NodeEditorRowSettings from './NodeEditorRowSettings.vue';
 import { useRowMove } from './row-move.ts';
-import { headingsOf, markedIn, saysOf } from './settings-form.ts';
+import { markedIn, saysOf } from './settings-form.ts';
 import type { NodeRow } from './types.ts';
 
 const props = defineProps<{
@@ -26,8 +26,10 @@ const props = defineProps<{
   flags: boolean;
   /** Why the node can't be used, where it can't. */
   unavailable: string | undefined;
+  /** The width of the box. */
+  width: string | undefined;
 }>();
-const editor = inject(editorContextKey)!;
+const editor = inject(formContextKey)!;
 const reason = computed(() => props.unavailable ?? editor.readOnly);
 /** The ids of the rows that show their settings. */
 const opened = shallowRef<string[]>([]);
@@ -52,9 +54,6 @@ function toggles({ id }: NodeRow): string {
   const its = marked.value.get(id)!;
   return its.length === 0 ? does : `${does}\n${saysOf(its, Infinity)}`;
 }
-/** The rows of a list row's form, with no headings. */
-const controlsOf = (settings: NonNullable<NodeRow['settings']>) =>
-  headingsOf(settings).flatMap(({ controls }) => controls);
 
 const { shown, lift, carry, step, drop, back } = useRowMove(
   props,
@@ -167,12 +166,13 @@ const pressed = computed(() => props.rows.find(({ id }) => editor.isPressed(prop
         </button>
       </div>
       <div v-if="row.settings && opened.includes(row.id)" class="ps-6 pe-2 pb-1">
-        <NodeEditorForm
+        <NodeEditorRowSettings
+          :node="props.node"
+          :row="row.id"
+          :label="row.label"
           :settings="row.settings"
-          :controls="controlsOf(row.settings)"
-          :columns="1"
           :locked="reason"
-          @change="(name, value) => editor.set({ node: props.node, row: row.id, name, value })"
+          :width="props.width"
         />
       </div>
     </li>

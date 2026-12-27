@@ -2,8 +2,10 @@
  * The network with a node at a place of its move: each frame that the move changes takes its nodes
  * as the place gives them. The editor lays that network out, so the others make room.
  */
+import type { Edge } from '@vue-flow/core';
 import type { LaidOutNetwork } from './expand.ts';
 import type { Network } from './network.ts';
+import type { DrawnWire } from './stage-layout.ts';
 import type { EditorNode, FrameOrder, MovePlace } from './types.ts';
 
 /** The class of the node that the person carries, which draws over the others. */
@@ -16,6 +18,8 @@ const CARRIED_LEVEL = 1000;
 export interface PlacedMove {
   node: string;
   place: MovePlace;
+  /** How far the node draws to the right of where the layout puts it (see: `spotsApart`). */
+  aside: number;
   /** Whether the person still carries it, and has not put it down. */
   carried: boolean;
 }
@@ -50,6 +54,17 @@ export function withPlace(network: Network, frames: FrameOrder[]): Network {
   return { nodes: network.nodes.map(placed), wires: network.wires };
 }
 
+/** A wire whose ends that are at a node go along with it, where the layout gives the wire its points. */
+function wireAside(wire: Edge<DrawnWire>, moved: string, aside: number): Edge<DrawnWire> {
+  const way = wire.data?.way;
+  if (way === undefined || (wire.source !== moved && wire.target !== moved)) {
+    return wire;
+  }
+  const end = wire.source === moved ? 0 : way.length - 1;
+  const points = way.map((point, at) => (at === end ? { ...point, x: point.x + aside } : point));
+  return { ...wire, data: { ...wire.data!, way: points } };
+}
+
 /**
  * A layout with a node at a place, as Vue Flow takes it during the move. The nodes keep the order
  * that they had, so no element moves in the page, and the grip keeps the focus and the pointer.
@@ -59,16 +74,17 @@ export function heldStill(
   laid: LaidOutNetwork,
   before: LaidOutNetwork,
   own: Map<string, EditorNode>,
-  { node: moved, carried }: PlacedMove,
+  { node: moved, aside, carried }: PlacedMove,
 ): LaidOutNetwork {
   const at = new Map(before.nodes.map(({ id }, place) => [id, place]));
   const placeOf = (id: string) => at.get(id) ?? at.size;
   const nodes = laid.nodes
     .map((each) => ({
       ...each,
+      ...(each.id === moved ? { position: { ...each.position, x: each.position.x + aside } } : {}),
       ...(each.id === moved && carried ? { class: CARRIED_NODE, zIndex: CARRIED_LEVEL } : {}),
       data: { ...each.data!, node: own.get(each.data!.node.id)! },
     }))
     .toSorted((one, other) => placeOf(one.id) - placeOf(other.id));
-  return { ...laid, nodes };
+  return { ...laid, nodes, edges: laid.edges.map((wire) => wireAside(wire, moved, aside)) };
 }

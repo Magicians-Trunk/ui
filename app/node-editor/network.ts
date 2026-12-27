@@ -35,8 +35,13 @@ export function nodeBorder(chosen: boolean, bypassed: boolean): string {
   return bypassed ? 'border-dashed border-warning' : 'border-accented';
 }
 
-/** The class a muted node draws with. */
-export const MUTED_NODE = 'opacity-50';
+/** The classes a muted node draws with: all of its text takes the quietest colour that still reads. */
+export const MUTED_NODE =
+  '[--ui-text:var(--ui-text-dimmed)] [--ui-text-muted:var(--ui-text-dimmed)] [--ui-text-highlighted:var(--ui-text-dimmed)]';
+
+/** The colour of a node's edge in a stage: the stage's own, or a grey where the node is muted. */
+export const stageEdge = ({ muted }: EditorNode, colour: string | undefined) =>
+  muted === true ? 'var(--ui-border-accented)' : colour;
 
 /** The class a muted wire draws with. */
 export const MUTED_WIRE = 'opacity-40';
@@ -73,6 +78,9 @@ export function networkAt(network: Network, path: string[]): Network {
   const group = groupsOn(network, path).at(-1);
   return group === undefined ? network : { nodes: group.nodes!, wires: group.wires ?? [] };
 }
+
+/** The name that a screen reader hears for a node. */
+export const spokenName = ({ spoken, label }: EditorNode): string => spoken ?? label;
 
 /** The kind that a node names. A node whose kind the editor was not given is a bug of its caller. */
 export function kindOf(kinds: NodeKind[], node: EditorNode): NodeKind {

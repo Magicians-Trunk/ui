@@ -4,17 +4,29 @@
  * controls that the app adds after them. Over stages, Everything in the step menu fits them all.
  */
 import { UButton } from '#components';
+import type { ZoomEnd } from './types.ts';
 
 const props = defineProps<{
+  /** Whether the buttons that zoom show. */
+  zooms: boolean;
   /** Whether the button that fits the network shows. */
   fits: boolean;
+  /** Why the network zooms out no further, where it doesn't. */
+  end?: ZoomEnd;
 }>();
 const emit = defineEmits<{ in: []; out: []; fit: [] }>();
+
+/** Why the network zooms out no further, in words. */
+const ENDS: Record<ZoomEnd, string> = {
+  whole: 'Every stage shows already.',
+  least: 'The titles would be too small to read. Scroll to see the other stages.',
+};
 </script>
 
 <template>
   <div class="flex gap-1">
     <UButton
+      v-if="props.zooms"
       icon="i-lucide-zoom-in"
       aria-label="Zoom in"
       title="Zooms in on the network"
@@ -23,12 +35,14 @@ const emit = defineEmits<{ in: []; out: []; fit: [] }>();
       @click="emit('in')"
     />
     <UButton
+      v-if="props.zooms"
       icon="i-lucide-zoom-out"
       aria-label="Zoom out"
-      title="Zooms out of the network"
+      :title="props.end ? ENDS[props.end] : 'Zooms out of the network'"
+      :aria-disabled="props.end ? 'true' : undefined"
       color="neutral"
       variant="outline"
-      @click="emit('out')"
+      @click="!props.end && emit('out')"
     />
     <UButton
       v-if="props.fits"

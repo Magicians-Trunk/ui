@@ -4,8 +4,9 @@
  * swaps them again. The editor watches the list only to hear when they swap, so it can fit the
  * network and keep the person's focus on the same node.
  */
-import { onBeforeUnmount, shallowRef, watch } from 'vue';
+import { shallowRef } from 'vue';
 import type { Ref } from 'vue';
+import { useOnPage } from '../windowing/on-page.ts';
 
 /** The two forms the network shows in. */
 export type EditorForm = 'network' | 'list';
@@ -22,24 +23,16 @@ export function listFormStyle(container: string, rem: number): string {
 /** Which form shows, as the list's size says: none before the list is drawn, or with no list. */
 export function useShownForm(list: Readonly<Ref<HTMLElement | null | undefined>>) {
   const shown = shallowRef<EditorForm>();
-  let stop: (() => void) | undefined;
-  watch(
-    list,
-    (el) => {
-      stop?.();
-      stop = undefined;
-      if (!el) {
-        shown.value = undefined;
-        return;
-      }
-      const measure = () => (shown.value = el.clientWidth > 0 ? 'list' : 'network');
-      const sizes = new ResizeObserver(measure);
-      sizes.observe(el);
-      measure();
-      stop = () => sizes.disconnect();
-    },
-    { immediate: true, flush: 'post' },
-  );
-  onBeforeUnmount(() => stop?.());
+  useOnPage(list, (page) => {
+    const element = list.value!;
+    const measure = () => (shown.value = element.clientWidth > 0 ? 'list' : 'network');
+    const sizes = new page.defaultView!.ResizeObserver(measure);
+    sizes.observe(element);
+    measure();
+    return () => {
+      sizes.disconnect();
+      shown.value = undefined;
+    };
+  });
   return shown;
 }

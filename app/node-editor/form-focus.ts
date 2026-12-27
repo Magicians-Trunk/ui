@@ -7,6 +7,7 @@
  */
 import { watch } from 'vue';
 import type { Ref } from 'vue';
+import { isElement } from '../windowing/follow-press.ts';
 import type { EditorForm } from './list-form.ts';
 
 /** The nodes nearest to one that went, from the one after it on, and then back from it. */
@@ -16,14 +17,18 @@ function beside(ids: string[], gone: string): string[] {
 }
 
 /** Whether the person's focus fell to the page, as it does when its element goes or hides. */
-const focusFell = () => document.activeElement === document.body;
+const focusFell = ({ activeElement, body }: Document) => activeElement === body;
+
+/** The page that shows the editor, in whichever window of the app's that is. */
+const pageOf = (pane: Readonly<Ref<HTMLElement | null>>) => pane.value!.ownerDocument;
 
 /**
  * Keeps the person's focus on the node that had it, as the boxes of stages swap between their forms
  * and their titles, and what had it goes out of sight.
  */
 function keepOnNode(pane: HTMLElement, focusedNode: string | undefined) {
-  if (focusFell() || !document.activeElement!.checkVisibility({ visibilityProperty: true })) {
+  const page = pane.ownerDocument;
+  if (focusFell(page) || !page.activeElement!.checkVisibility({ visibilityProperty: true })) {
     Array.from(pane.querySelectorAll('[data-network] [data-node]'))
       .find((node) => node.getAttribute('data-node') === focusedNode)
       ?.querySelector<HTMLElement>('[data-choose]')
@@ -40,7 +45,7 @@ function useFocusBeside(pane: Readonly<Ref<HTMLElement | null>>, drawn: () => st
   let removed: string | undefined;
   /** Puts focus beside the node that the person removed, once it is gone and its focus with it. */
   function wentOn(now: string[], before: string[]) {
-    if (removed === undefined || now.includes(removed) || !focusFell()) {
+    if (removed === undefined || now.includes(removed) || !focusFell(pageOf(pane))) {
       return;
     }
     const buttons = new Map(
@@ -80,7 +85,7 @@ export function useFormFocus(
 
   /** Puts focus on the list's first node after a group opens from it, or on the path's end. */
   function focusInList() {
-    if (focusFell()) {
+    if (focusFell(pageOf(pane))) {
       const [first] = chooseButtons('list');
       (first ?? pane.value!.querySelector<HTMLElement>('[data-list-path] [aria-current]'))!.focus();
     }
@@ -93,7 +98,7 @@ export function useFormFocus(
   function focusIn() {
     removes(undefined);
     focusedNode =
-      document.activeElement?.closest('[data-node]')?.getAttribute('data-node') ?? undefined;
+      pageOf(pane).activeElement?.closest('[data-node]')?.getAttribute('data-node') ?? undefined;
   }
   /**
    * Forgets the node when the person moves focus out of the editor, to another element or to the
@@ -101,10 +106,9 @@ export function useFormFocus(
    * the forms swapped and hid its element.
    */
   function focusOut({ target, relatedTarget }: FocusEvent) {
-    const kept =
-      relatedTarget instanceof Node
-        ? pane.value!.contains(relatedTarget)
-        : !document.hasFocus() || (target instanceof Element && !target.checkVisibility());
+    const kept = isElement(relatedTarget)
+      ? pane.value!.contains(relatedTarget)
+      : !pageOf(pane).hasFocus() || (isElement(target) && !target.checkVisibility());
     if (!kept) {
       focusedNode = undefined;
     }
@@ -121,11 +125,12 @@ export function useFormFocus(
     if (now === 'network') {
       fit();
     }
-    const hidden = document.activeElement?.closest(`[data-editor-form="${formOf(before)}"]`);
+    const page = pageOf(pane);
+    const hidden = page.activeElement?.closest(`[data-editor-form="${formOf(before)}"]`);
     const there = chooseButtons(now).find(
       (button) => button.closest('[data-node]')!.getAttribute('data-node') === focusedNode,
     );
-    if (there !== undefined && (focusFell() || hidden)) {
+    if (there !== undefined && (focusFell(page) || hidden)) {
       there.focus();
     }
   }

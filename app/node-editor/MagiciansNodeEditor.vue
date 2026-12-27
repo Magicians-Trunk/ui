@@ -14,13 +14,17 @@
  * editor's own body, under the label and the rows, in the `contents` slot, such as what the node
  * holds that the person drags to another node. The parent can also
  * fix where the nodes sit, set how far the network zooms, fit it by the parent's own layout, and
- * add controls after the zoom buttons in the `controls` slot. Scroll zooms the network, or with
+ * add controls after the zoom buttons in the `controls` slot. Or it puts Zoom in and Zoom out in a
+ * bar of its own, which call the editor's `zoomIn` and `zoomOut`, and turns `zoomButtons` off.
+ * Scroll zooms the network, or with
  * `scrollPans` it pans, and a touchpad pinch or Command-scroll, Ctrl-scroll off the Mac, zooms.
+ * The network fits again as its pane changes size, until the person moves or zooms it.
  * Tab moves through the nodes in the `order` the parent gives. Below the `listBelow` width, the
  * network shows as a list of its nodes in that order. When the forms swap, the network fits and
  * the person's focus stays on the same node. With `stages`, the top network's nodes are the stages
- * of a process. Each is a frame in a row, in its own colour, with a fat arrow on to the next, and
- * the editor lays out the boxes in it. A step menu over the network goes to each stage, and marks
+ * of a process. Each is a frame in its own colour, with a fat arrow on to the next, and
+ * the editor lays out the boxes in it. The stages follow one another from left to right, or with the
+ * `direction` down, from top to bottom. A turn keeps the stage in view. A step menu over the network goes to each stage, and marks
  * the one in the middle of the view. A node with `settings` shows them as a form in its box, and the
  * parent hears each value that the person changes. With `marked`, each row, heading and box shows
  * the marks of its options. Over stages, a press on a box's title zooms to it, and a press on
@@ -49,23 +53,19 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
-import { editorContextKey } from './editor-context.ts';
+import { useBoxesInView } from './box-in-view.ts';
+import { editorContextKey, formContextKey } from './editor-context.ts';
+import type { AskedRow, EditorContext, FormContext } from './editor-context.ts';
 import { useExpandInPlace } from './expand.ts';
+import { useCarrying } from './edge-pan.ts';
+import { formChanges } from './form-changes.ts';
 import { useFormFocus } from './form-focus.ts';
+import { useGlide } from './glide.ts';
 import { listFormStyle, useShownForm } from './list-form.ts';
 import type { EditorForm } from './list-form.ts';
 import type { PlacedMove } from './move-place.ts';
 import { useStageUse } from './stage-use.ts';
-import {
-  MAP_SIZE,
-  NARROW_PANE,
-  ZOOM_RANGE,
-  groupsOn,
-  holds,
-  inOrder,
-  networkAt,
-  positionOf,
-} from './network.ts';
+import { ZOOM_RANGE, groupsOn, inOrder, networkAt, positionOf } from './network.ts';
 import NodeEditorArrow from './NodeEditorArrow.vue';
 import NodeEditorFrame from './NodeEditorFrame.vue';
 import NodeEditorList from './NodeEditorList.vue';
@@ -75,11 +75,11 @@ import NodeEditorSlot from './NodeEditorSlot.vue';
 import NodeEditorStages from './NodeEditorStages.vue';
 import NodeEditorWire from './NodeEditorWire.vue';
 import NodeEditorZoom from './NodeEditorZoom.vue';
+import { usePaneFit } from './pane-fit.ts';
 import { usePaneGestures } from './pane-gestures.ts';
 import { usePress } from './press.ts';
 import type { DrawnWire } from './stage-layout.ts';
 import { useFar, useStageView } from './stage-view.ts';
-import { useTakenLayout } from './taken-layout.ts';
 import { useWires } from './wires.ts';
 import type {
   EditorNode,
@@ -89,6 +89,7 @@ import type {
   NetworkDirection,
   NodeKind,
   NodeRow,
+  StagesPlace,
   WireEnd,
 } from './types.ts';
 
@@ -107,6 +108,7 @@ const props = withDefaults(
     kinds: NodeKind[];
     /** The name of the top network, as the path above the network shows it. */
     rootLabel: string;
+    /** Which way the network runs, and over stages, which way they follow one another. */
     direction?: NetworkDirection;
     /** Why the person can't change the network, where they can't. */
     readOnly?: string;
@@ -122,6 +124,11 @@ const props = withDefaults(
     minZoom?: number;
     /** How far the network zooms in. */
     maxZoom?: number;
+    /**
+     * Whether the editor shows its own Zoom in and Zoom out. Without them, the parent's own buttons
+     * call `zoomIn` and `zoomOut`.
+     */
+    zoomButtons?: boolean;
     /**
      * The viewport that fits the whole network in a pane of the given size, by the parent's own
      * layout, which needs no measured nodes. The editor fits with it when its pane is ready, on a
@@ -146,9 +153,11 @@ const props = withDefaults(
     /**
      * Whether the top network's nodes are stages. Each group is then a frame, open while
      * `expanded` holds its id, and its nodes flow down the columns that they name. Scroll pans,
-     * and no node moves freely. Below half size, each box shows only its title.
+     * and no node moves freely. Everything shows only titles, as wide as the pane.
      */
     stages?: boolean;
+    /** The stage whose top the network opens on, by its id. Without it, it opens on every stage. */
+    opensOn?: string;
     /**
      * What the count of the marks says after its number, such as `not full`. With it, each row and
      * each choice shows the mark of its option, and each heading and each box how many it holds.
@@ -173,12 +182,14 @@ const props = withDefaults(
     chooseSeveral: false,
     minZoom: ZOOM_RANGE.min,
     maxZoom: ZOOM_RANGE.max,
+    zoomButtons: true,
     fitViewport: undefined,
     scrollPans: false,
     order: () => [],
     listBelow: undefined,
     expandInPlace: false,
     stages: false,
+    opensOn: undefined,
     marked: undefined,
     lit: undefined,
     says: '',
@@ -215,6 +226,8 @@ const also = defineModel<string[]>('also', { default: () => [] });
 const path = defineModel<string[]>('path', { default: () => [] });
 /** The ids of the groups expanded in place, where `expandInPlace` is on, or of the open frames. */
 const expanded = defineModel<string[]>('expanded', { default: () => [] });
+/** Where the person left the view of the stages, which the network opens at. None before that. */
+const stagesPlace = defineModel<StagesPlace | undefined>('stagesPlace');
 const emit = defineEmits<{
   bypass: [node: string, bypassed: boolean];
   display: [node: string];
@@ -259,7 +272,7 @@ const pane = useTemplateRef<HTMLElement>('pane');
 const flowPane = useTemplateRef<HTMLElement>('flowPane');
 const shown = useShownForm(useTemplateRef<HTMLElement>('list'));
 const wireFrom = shallowRef<WireEnd>();
-const { dimensions, fitView, onPaneReady, setViewport, viewport, zoomIn, zoomOut } = useVueFlow();
+const { dimensions, viewport } = useVueFlow();
 const far = useFar(props);
 /** The box that the person moves by its grip, at the place where it would land. */
 const placed = shallowRef<PlacedMove>();
@@ -270,32 +283,18 @@ const { flow, toggle, measure, forget, ownPlace, apart, ...drawn } = useExpandIn
   { selected, item, also, wireFrom },
   far,
   placed,
+  flowPane,
 );
-useTakenLayout(flow);
-const view = useStageView(props, drawn, flowPane);
-const { pinched, tabbed } = usePaneGestures(props, flowPane, view.zoomByWheel);
+const glide = useGlide(flowPane);
+const view = useStageView(props, drawn, flowPane, glide);
+const gestures = usePaneGestures(props, flowPane, view.zoomByWheel, glide);
 /** Whether scroll pans the network, which it always does over stages. */
 const pans = computed(() => props.scrollPans || props.stages);
 /** Whether the person can place each node. The editor lays out the nodes of a stage. */
 const placeable = computed(() => props.movable && !props.stages);
-const mapSize = computed(() =>
-  dimensions.value.width < NARROW_PANE ? MAP_SIZE.narrow : MAP_SIZE.wide,
-);
-
-/** Fits the whole network in the pane, by the parent's layout where it gives one. */
-function fit() {
-  if (props.stages) {
-    view.showEvery();
-    return;
-  }
-  if (props.fitViewport === undefined) {
-    void fitView();
-    return;
-  }
-  void setViewport(props.fitViewport(dimensions.value));
-}
-onPaneReady(() => (props.stages || props.fitViewport !== undefined) && fit());
-watch(() => props.fitViewport, fit);
+const hand = { carrying: useCarrying(flowPane, glide, () => flow.value.box), placed };
+const paneFit = usePaneFit(props, view, stagesPlace, hand, glide);
+const { fit, showEvery, zoomBy, zoomEnd, mapSize } = paneFit;
 const { focusIn, focusOut, focusInList, removes } = useFormFocus(
   pane,
   shown,
@@ -304,16 +303,33 @@ const { focusIn, focusOut, focusInList, removes } = useFormFocus(
   far,
   () => [...flow.value.holders.keys()],
 );
-const { pressed, afterPress } = usePress();
+const { pressed, afterPress } = usePress(pane);
+const asked = shallowRef<AskedRow>();
+
+defineExpose({
+  /** Zooms in by one step about the middle of the view, for a button of the parent's own. */
+  zoomIn: () => zoomBy(true),
+  /** Zooms out by one step about the middle of the view, for a button of the parent's own. */
+  zoomOut: () => zoomBy(false),
+  /** Why the network zooms out no further, or none while a zoom out would show more of it. */
+  zoomEnd,
+  /** Goes to a box where the network shows, and leaves the focus where it is. */
+  showBox: (node: string) => shown.value !== 'list' && view.showBox(node, true),
+  /** Goes at once to a box that shows, opens the heading of one of its rows, and puts the focus there. */
+  showRow(node: string, name: string) {
+    view.showBox(node, false);
+    asked.value = { node, name };
+  },
+});
 
 const nodeOf = (id: string) => flow.value.holders.get(id)?.node;
-const { line, letGo, choose, clicked, escaped, shared } = useStageUse(
+const { line, letGo, choose, began, clicked, escaped, shared } = useStageUse(
   props,
-  { selected, item, also, wireFrom, placed },
+  { selected, item, also, wireFrom, ...hand },
   { far, nodeOf, apart, rectAt: drawn.staged.rectAt, flow, pane: flowPane },
   {
     /** Shows a box at a size to read, where the network shows. */
-    showBox: (box) => shown.value !== 'list' && view.showBox(box),
+    showBox: (box) => shown.value !== 'list' && view.showBox(box, true),
     place: (node, place) => emit('place', node, place),
     change: {
       add: (node, button) => emit('add', node, button),
@@ -324,6 +340,7 @@ const { line, letGo, choose, clicked, escaped, shared } = useStageUse(
       },
     },
   },
+  glide,
 );
 const { wiresTo, refused, wireAt, takes, connected } = useWires(props, flow, apart, wireFrom, {
   connect: (wire) => emit('connect', wire),
@@ -336,7 +353,7 @@ function moveBy(node: string, by: { x: number; y: number }) {
   emit('move', node, { x: x + by.x, y: y + by.y });
 }
 
-provide(editorContextKey, {
+const context: EditorContext & FormContext = {
   get direction() {
     return props.direction;
   },
@@ -394,21 +411,13 @@ provide(editorContextKey, {
   display: (node) => emit('display', node),
   move: moveBy,
   wire: wireAt,
-  bypassRow: (node: string, row: NodeRow) => emit('bypassRow', node, row.id, !row.bypassed),
-  set({ node, row, name, value }) {
-    // A box that goes away tells of what the person typed, and its node can be gone too.
-    if (!holds(props.nodes, node)) {
-      return;
-    }
-    if (row === undefined) {
-      emit('setting', node, name, value);
-    } else {
-      emit('rowSetting', node, row, name, value);
-    }
-  },
+  ...formChanges(() => props.nodes, emit),
   afterPress,
-  reorder: (node, rows) => emit('reorder', node, rows),
-});
+  inView: useBoxesInView(props, glide.ends),
+  asked,
+};
+provide(editorContextKey, context);
+provide(formContextKey, context);
 
 const dragged = ({ node }: NodeDragEvent) => emit('move', node.id, ownPlace(node));
 
@@ -465,17 +474,23 @@ watch(() => path.value.join('/'), opened);
       class="flex h-full w-full flex-col"
       data-network
       :data-editor-form="formOf('network')"
-      @wheel.capture="pinched"
+      @wheel.capture="gestures.pinched"
     >
       <NodeEditorStages
         v-if="props.stages"
         :label="props.rootLabel"
         :stages="ordered.nodes"
         :at="view.at.value"
-        @every="view.showEvery"
+        @every="showEvery"
         @go="view.showTop"
       >
-        <NodeEditorZoom :fits="false" @in="view.zoomByButton(true)" @out="view.zoomByButton(false)">
+        <NodeEditorZoom
+          :zooms="props.zoomButtons"
+          :fits="false"
+          :end="zoomEnd"
+          @in="zoomBy(true)"
+          @out="zoomBy(false)"
+        >
           <slot name="controls" />
         </NodeEditorZoom>
       </NodeEditorStages>
@@ -484,7 +499,13 @@ watch(() => path.value.join('/'), opened);
         class="min-h-0 flex-1"
         :class="{ 'staged-network': props.stages, 'network-moving': placed?.carried }"
         :style="{ '--zoom': viewport.zoom }"
-        @keyup.tab="tabbed"
+        @keydown.capture="gestures.keyed"
+        @pointerdown.capture="
+          gestures.pointed($event);
+          began($event);
+        "
+        @focusin="gestures.focused"
+        @keyup.tab="gestures.tabbed"
         @click="clicked"
       >
         <VueFlow
@@ -550,7 +571,13 @@ watch(() => path.value.join('/'), opened);
             <NodeEditorPath :root-label="props.rootLabel" :groups="groups" @back="backTo" />
           </Panel>
           <Panel v-if="!props.stages" position="top-right">
-            <NodeEditorZoom fits @in="zoomIn()" @out="zoomOut()" @fit="fit()">
+            <NodeEditorZoom
+              :zooms="props.zoomButtons"
+              fits
+              @in="zoomBy(true)"
+              @out="zoomBy(false)"
+              @fit="fit(true)"
+            >
               <slot name="controls" />
             </NodeEditorZoom>
           </Panel>
@@ -603,9 +630,14 @@ watch(() => path.value.join('/'), opened);
   translate: 0 -0.8em;
 }
 
-/* What the lit path leaves out fades. What has the keyboard's focus stays clear. */
-[data-lit] [data-node]:not([data-on], :has(:focus-visible)),
-[data-lit] [data-in-part] [data-item]:not([data-on], :has(:focus-visible), :focus-visible),
+/*
+ * What the lit path leaves out fades. What has the keyboard's focus stays clear, and so does a place
+ * that something of the app's is carried over, which the app marks with `data-over`.
+ */
+[data-lit] [data-node]:not([data-on], :has(:focus-visible, [data-over])),
+[data-lit]
+  [data-in-part]
+  [data-item]:not([data-on], :has(:focus-visible), :focus-visible, [data-over]),
 [data-lit] [data-frame]:not([data-on]) > .stage-heading:not(:has(:focus-visible)),
 [data-lit] .stage-arrow:not(:focus-visible) {
   opacity: 0.3;

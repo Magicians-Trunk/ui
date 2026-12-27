@@ -5,6 +5,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue';
 import type { Mark } from '../jsonforms/row.ts';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
+import { asForeign } from '../../test/other-window.ts';
 import { countMarks, headingsOf, saysOf } from './settings-form.ts';
 import type { EditorNode, NodeKind, NodeSettings } from './types.ts';
 
@@ -193,6 +194,59 @@ describe("the form in a node's box", () => {
     expect(rows(page, 'Dough')).toHaveLength(0);
   });
 
+  it('finds rows by their words, says how many match, and leaves out a heading with none', async () => {
+    const { page } = await editor([
+      step('a', {
+        settings: {
+          ...SETTINGS,
+          search: {
+            label: 'Search the bakery',
+            says: 'Finds a setting by its name',
+            texts: { kind: 'Kind of flour', salt: 'Salt', cells: 'Cells', risen: 'Risen' },
+            counted: (count, of) => `${count} of ${of} match`,
+          },
+        },
+      }),
+    ]);
+    const search = box(page, 'a').find<HTMLInputElement>('input[type=search]');
+    const says = () => box(page, 'a').find('[data-form-search] [role=status]').text();
+    const find = async (words: string) => {
+      await search.setValue(words);
+      await drawn();
+    };
+    expect(search.attributes()).toMatchObject({
+      'aria-label': 'Search the bakery',
+      title: 'Finds a setting by its name',
+    });
+    expect(says()).toBe('7 of 7 match');
+    await find(' FLOUR ');
+    expect(says()).toBe('1 of 7 match');
+    expect(headings(page).map((each) => each.text())).toEqual(['Dough1 setting']);
+    expect(names(page, 'Dough')).toEqual(['Kind']);
+    await open(page, 'Dough');
+    expect(rows(page, 'Dough')).toHaveLength(0);
+    await find('s');
+    expect(names(page, 'Not the default')).toEqual(['Salt']);
+    expect(names(page, 'Dough')).toEqual(['Cells', 'Risen']);
+    await find('no such');
+    expect(says()).toBe('0 of 7 match');
+    expect(headings(page)).toEqual([]);
+
+    const outer = vi.fn<(event: Event) => void>();
+    page.element.addEventListener('keydown', outer);
+    await search.trigger('keydown', { key: 'Escape' });
+    await drawn();
+    expect(outer).not.toHaveBeenCalled();
+    expect(search.element.value).toBe('');
+    expect(headings(page).map((each) => each.attributes('aria-expanded'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    await search.trigger('keydown', { key: 'Escape' });
+    expect(outer).toHaveBeenCalledOnce();
+  });
+
   it('draws a switch, a native select, a field, a number and a text, each with its tooltip', async () => {
     const { page } = await editor([step('a', { settings: SETTINGS })]);
     await open(page, 'Dough');
@@ -232,6 +286,35 @@ describe("the form in a node's box", () => {
     await leave();
     expect(names(page, 'Dough')).toEqual(['Cells', 'Risen']);
     expect(names(page, 'Not the default')).toEqual(['Kind', 'Salt']);
+  });
+
+  it('shows the note of a row under its name, and says it in the tooltip', async () => {
+    const noted = { ...control('salt'), options: { note: 'Too much stops the yeast.' } };
+    const settings = { ...SETTINGS, uischema: { type: 'VerticalLayout', elements: [noted] } };
+    const { page } = await editor([step('a', { settings })]);
+    expect(box(page, 'a').findAll('[data-row-note]')).toHaveLength(1);
+    expect(box(page, 'a').find('[data-row] [data-row-note]').text()).toBe(
+      'Too much stops the yeast.',
+    );
+    expect(field(page, 'Salt').attributes('title')).toContain(
+      'Adds salt.\nToo much stops the yeast.',
+    );
+  });
+
+  it('shows, changes and drops the note of a row as its value changes', async () => {
+    const { page } = await editor([step('a', { settings: noted() })]);
+    const notes = () =>
+      box(page, 'a')
+        .findAll('[data-row-note]')
+        .map((note) => note.text());
+    expect(notes()).toEqual([]);
+    for (const note of ['A little.', 'Too much.']) {
+      await page.setProps({ nodes: [step('a', { settings: noted(note) })] });
+      expect(notes()).toEqual([note]);
+      expect(field(page, 'Salt').attributes('title')).toContain(note);
+    }
+    await page.setProps({ nodes: [step('a', { settings: noted() })] });
+    expect(notes()).toEqual([]);
   });
 
   it('gives each row its own control and value as the rows move', async () => {
@@ -388,6 +471,10 @@ describe("the form in a node's box", () => {
       'aria-disabled': 'true',
       title: 'Only one size sells.',
     });
+    const named = box(page, 'a')
+      .findAll('[data-row] label')
+      .find((label) => label.text() === 'Size');
+    expect(named!.attributes('title')).toMatch(/^Size: .+\nOnly one size sells\.$/s);
     expect(field(page, 'Note').attributes('aria-disabled')).toBeUndefined();
     put('a', (each) => ({ ...each, unavailable: 'Closed.' }));
     await drawn();
@@ -497,8 +584,7 @@ describe("the form in a node's box", () => {
       {
         stages: true,
         expanded: ['s'],
-        maxZoom: 1,
-        minZoom: 1,
+        opensOn: 's',
         onSetting: (id: string, name: string, value: unknown) =>
           page.setProps({
             nodes: stage(
@@ -540,6 +626,23 @@ describe('the marks of the options', () => {
     const { page } = await editor([step('a', { settings: SETTINGS })]);
     expect(page.find('[data-row-mark]').exists()).toBe(false);
     expect(headings(page)[0]!.text()).toBe('Not the default1 setting');
+  });
+
+  it('says on a choice that always shows its mark, before the app asks for marks', async () => {
+    const always = structuredClone(SETTINGS);
+    always.options!.kind!.at(-1)!.mark!.always = true;
+    const { page } = await editor([step('a', { settings: always })]);
+    await open(page, 'Dough');
+    const kind = field<HTMLSelectElement>(page, 'Kind');
+    expect(Array.from(kind.element.options, (option) => option.text)).toEqual([
+      'wheat',
+      'rye',
+      'spelt (stops)',
+    ]);
+    expect(kind.attributes('title')).toBe('Kind: wheat\nspelt: stops. No spelt.');
+    await kind.setValue('2');
+    await drawn();
+    expect(page.find('[data-row-mark]').exists()).toBe(false);
   });
 
   it('marks a row with the worst of its marks, and says every reason', async () => {
@@ -658,6 +761,18 @@ describe('Skip, Remove and the ways a step runs', () => {
     expect(page.emitted('remove')).toBeUndefined();
   });
 
+  it('says what a removal does, and why one node stays', async () => {
+    const { page } = await editor([
+      step('a', { removable: true, removeSays: 'Then b runs first.' }),
+      step('b', { removable: true, removeUnavailable: 'c needs it.' }),
+    ]);
+    expect(button(page, 'Remove Label a').attributes('title')).toBe('Then b runs first.');
+    const stays = button(page, 'Remove Label b');
+    expect(stays.attributes()).toMatchObject({ 'aria-disabled': 'true', title: 'c needs it.' });
+    await stays.trigger('click');
+    expect(page.emitted('remove')).toBeUndefined();
+  });
+
   it('puts the focus on the next node once the person removes one, or on the one before', async () => {
     const nodes = ['a', 'b', 'c'].map((id) => step(id, { removable: true }));
     vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
@@ -691,6 +806,34 @@ describe('Skip, Remove and the ways a step runs', () => {
       'Runs back in part',
       'Runs one way only',
     ]);
+  });
+
+  it('says in the tooltips of the box why the step runs as it does', async () => {
+    const why = 'Row 2 is a regular expression.';
+    const { page } = await editor([
+      step('a', { runsBack: 'part', runsBackSays: why }),
+      step('b', { runsBack: 'both' }),
+      step('c', { runsBack: 'part', runsBackSays: why, unavailable: 'It is not built.' }),
+    ]);
+    const [says, silent] = page.findAll('[data-network] [data-runs-back]');
+    expect(says!.attributes('title')).toBe(why);
+    expect(silent!.attributes('title')).toBeUndefined();
+    const [told, untold, unusable] = page.findAll('[data-network] [data-choose]');
+    expect(told!.attributes('title')!.split('\n').at(-1)).toBe(why);
+    expect(untold!.attributes('title')).not.toContain('\n');
+    expect(unusable!.attributes('title')).toBe(`It is not built.\n${why}`);
+  });
+});
+
+describe('a kind with the display flag alone', () => {
+  it('draws no bypass flag on a box, and an On switch on each row', async () => {
+    const list = step('l', { kind: 'list', rows: [{ id: 'r', label: 'Row', bypassed: false }] });
+    const { page } = await editor([step('a'), list], {
+      kinds: KINDS.map((kind) => ({ ...kind, flags: 'display' as const })),
+    });
+    expect(button(page, 'Display Label a').exists()).toBe(true);
+    expect(page.find('button[aria-label^="Bypass"]').exists()).toBe(false);
+    expect(page.find('[role=switch]').attributes('aria-label')).toBe('Row: On');
   });
 });
 
@@ -874,6 +1017,20 @@ describe('the values that a person gives a row', () => {
     expect(page.emitted('setting')).toBeUndefined();
     expect(count.element.value).toBe('7');
   });
+
+  it('tells of no number past the limit in a window of its own', async () => {
+    const { page } = await plain();
+    const count = field(page, 'Count');
+    await typeIn(count, '60');
+    vi.spyOn(count.element, 'validity', 'get').mockReturnValue(
+      Object.assign(Object.create(null), { valid: false, badInput: false }),
+    );
+    count.element.value = '600';
+    await asForeign(() => count.element.dispatchEvent(new Event('input', { bubbles: true })));
+    await count.trigger('change');
+    await drawn();
+    expect(page.emitted('setting')).toBeUndefined();
+  });
 });
 
 const lists = (more: object): NodeSettings => ({
@@ -983,5 +1140,123 @@ describe('the rows of a list, and one change among many', () => {
     await drawn();
     expect(page.emitted('setting')).toEqual([['a', 'row5', 'b']]);
     expect([...redrawn]).toEqual(['row5']);
+  });
+});
+
+const option = (label: string) =>
+  Array.from(document.body.querySelectorAll<HTMLElement>('[role=option]')).find((each) =>
+    each.textContent.startsWith(label),
+  )!;
+const openLists = () => document.body.querySelectorAll('[role=listbox]').length;
+async function key(target: Element, name: string) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+  await vi.runAllTimersAsync();
+  await drawn();
+}
+/** Presses or lets go of the mouse on something. */
+async function point(target: Element, type: 'pointerdown' | 'pointerup') {
+  target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }),
+  );
+  await vi.runAllTimersAsync();
+  await drawn();
+}
+/** The settings with only the salt, and a note under its row. */
+const noted = (note?: string) => ({
+  ...SETTINGS,
+  uischema: {
+    type: 'VerticalLayout',
+    elements: [{ ...control('salt'), options: { note } }],
+  },
+});
+/** The select of a row, focused, with its list open. */
+async function openList(page: Page) {
+  await open(page, 'Dough');
+  const kind = field(page, 'Kind');
+  kind.element.focus();
+  await key(kind.element, 'Enter');
+  return kind;
+}
+
+describe('a choice that the person can not pick', () => {
+  const NO_RYE = 'No rye is left.';
+  const settings: NodeSettings = {
+    ...SETTINGS,
+    unavailableChoices: { kind: [{ choice: 'rye', reason: NO_RYE }] },
+  };
+  it('stays in reach, says why, and does nothing once picked', async () => {
+    const { page } = await editor([step('a', { settings })], { marked: 'not full' });
+    const kind = await openList(page);
+    expect(kind.attributes('role')).toBe('combobox');
+    expect(kind.attributes('title')).toContain(`rye (part): ${NO_RYE}`);
+    await key(option('wheat'), 'ArrowDown');
+    expect(document.activeElement).toBe(option('rye'));
+    expect(option('rye').getAttribute('aria-disabled')).toBe('true');
+    expect(option('rye').getAttribute('aria-description')).toBe(NO_RYE);
+    await key(option('rye'), 'Enter');
+    expect(openLists()).toBe(1);
+    expect(page.emitted('setting')).toBeUndefined();
+  });
+
+  it('leaves the other choices to pick, and the row where it is until the focus goes', async () => {
+    const { page } = await editor([step('a', { settings })]);
+    const kind = await openList(page);
+    await key(option('wheat'), 'End');
+    await key(option('spelt'), 'Enter');
+    expect(page.emitted('setting')).toEqual([['a', 'kind', 'spelt']]);
+    expect(openLists()).toBe(0);
+    expect(names(page, 'Dough')).toEqual(['Kind', 'Cells', 'Risen']);
+    expect(document.activeElement).toBe(kind.element);
+    expect(kind.text()).toBe('spelt');
+    await leave();
+    expect(names(page, 'Not the default')).toEqual(['Kind', 'Salt']);
+  });
+
+  it('leaves the row where it is after a pick with the pointer, and the focus on its select', async () => {
+    const { page } = await editor([step('a', { settings })]);
+    await open(page, 'Dough');
+    const kind = field(page, 'Kind');
+    expect(document.activeElement).toBe(document.body);
+    await point(kind.element, 'pointerdown');
+    await point(kind.element, 'pointerup');
+    expect(openLists()).toBe(1);
+    await point(option('spelt'), 'pointerdown');
+    await point(option('spelt'), 'pointerup');
+    expect(page.emitted('setting')).toEqual([['a', 'kind', 'spelt']]);
+    expect(openLists()).toBe(0);
+    expect(names(page, 'Dough')).toEqual(['Kind', 'Cells', 'Risen']);
+    expect(document.activeElement).toBe(kind.element);
+    await leave();
+    expect(names(page, 'Not the default')).toEqual(['Kind', 'Salt']);
+  });
+
+  it('keeps a press on its select from the network', async () => {
+    const { page } = await editor([step('a', { settings })]);
+    await open(page, 'Dough');
+    const heard = vi.fn<(event: Event) => void>();
+    page.element.addEventListener('mousedown', heard);
+    await field(page, 'Kind').trigger('mousedown');
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('shows a value that is no choice, and one that it can no longer pick', async () => {
+    const none = { ...settings, data: { kind: 'oat' } };
+    const { page, put } = await editor([step('a', { settings: none })]);
+    expect(field(page, 'Kind').text()).toBe('oat');
+    put('a', (each) => ({ ...each, settings: { ...settings, data: { kind: 'rye' } } }));
+    await drawn();
+    expect(field(page, 'Kind').text()).toBe('rye');
+  });
+
+  it("is the system's own select where every choice is free, or the whole row is not", async () => {
+    const { page } = await editor([
+      step('a', { settings: { ...settings, unavailable: { kind: 'Closed.' } } }),
+      step('b', { settings: { ...settings, unavailableChoices: { kind: [] } } }),
+    ]);
+    for (const id of ['a', 'b']) {
+      await open(page, 'Dough', id);
+      expect(field(page, 'Kind', id).element.tagName).toBe('SELECT');
+    }
+    expect(field(page, 'Kind').attributes('title')).toBe('Closed.');
   });
 });

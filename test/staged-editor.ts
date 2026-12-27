@@ -1,10 +1,13 @@
 /** The node editor over stages, as its tests mount it: in a pane and with boxes of one size. */
+import { portalTargetInjectionKey } from '@nuxt/ui/composables/usePortal';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, shallowRef } from 'vue';
 import MagiciansNodeEditor from '../app/node-editor/MagiciansNodeEditor.vue';
 import { STAGE_ROOM } from '../app/node-editor/stage-layout.ts';
 import type { EditorNode, NodeKind } from '../app/node-editor/types.ts';
+import { LetterCanvas } from './letter-canvas.ts';
+import { askLessMotion } from './motion.ts';
 
 /** A rem in pixels, as the test page draws it. */
 export const REM = 16;
@@ -12,24 +15,16 @@ export const REM = 16;
 export const PANE = { width: 500, height: 500 };
 /** The size that each box measures at. */
 export const BOX = { width: STAGE_ROOM.box * REM, height: 60 };
-/** The width of one letter at a font size of 1, in the test's font. */
-const LETTER = 0.5;
+/** The size that the pane measures at now. */
+let pane = PANE;
+/** Where the app shows the editor, and what it pops up: the body of the window that it is in. */
+const place = shallowRef<HTMLElement>(document.body);
 
 /** Reads one side of the size that an element measures at: the pane's, or a box's inside a node. */
 const read = (side: 'width' | 'height') =>
   function (this: HTMLElement) {
-    return this.closest('.vue-flow__node') === null ? PANE[side] : BOX[side];
+    return this.closest('.vue-flow__node') === null ? pane[side] : BOX[side];
   };
-
-/** A canvas whose font draws every letter at one width. */
-class LetterCanvas {
-  getContext() {
-    return {
-      font: '',
-      measureText: (text: string) => ({ width: text.length * LETTER * 100 }),
-    };
-  }
-}
 
 const mounted: { unmount: () => void }[] = [];
 /** Whether an element is in sight, and not in the part of a box that the zoomed out title hides. */
@@ -37,9 +32,15 @@ function isInSight(this: HTMLElement) {
   return this.closest('.invisible') === null;
 }
 
-/** Has each test draw its pages at one size, with its own clock, and take them away after it. */
+/**
+ * Has each test draw its pages at one size, with its own clock, and take them away after it. The
+ * person asks for less motion, so the view goes to each place at once.
+ */
 export function useStagedPages() {
   beforeEach(() => {
+    pane = PANE;
+    place.value = document.body;
+    askLessMotion(true);
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
     });
@@ -92,7 +93,7 @@ export async function stagedEditor(
       ...more,
     },
     slots,
-    global: { mixins },
+    global: { mixins, provide: { [portalTargetInjectionKey]: place } },
     attachTo: document.body,
   });
   mounted.push(page);
@@ -109,6 +110,18 @@ export async function drawn() {
   await nextTick();
   await nextTick();
   await nextTick();
+}
+/** Gives the pane another size, as a drag of a sash beside it does. */
+export async function resizePane(size: typeof PANE) {
+  pane = size;
+  window.dispatchEvent(new Event('resize'));
+  await drawn();
+}
+/** Moves the editor to the page of another window, as a tab goes there while it stays mounted. */
+export async function showIn({ element }: Page, { body }: Document) {
+  body.append(element.parentElement);
+  place.value = body;
+  await drawn();
 }
 /** A page with the editor. */
 export type Page = Awaited<ReturnType<typeof stagedEditor>>;

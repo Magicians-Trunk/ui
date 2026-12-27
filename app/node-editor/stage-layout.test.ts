@@ -1,14 +1,17 @@
 // @vitest-environment node
 import { Position } from '@vue-flow/core';
 import type { Rect } from '@vue-flow/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LetterCanvas } from '../../test/letter-canvas.ts';
 import { MUTED_NODE, positionOf, zoomedAt } from './network.ts';
+import { EVERY_MARGIN, EVERY_ZOOM, farLook } from './far-look.ts';
 import { FAR_ZOOM, STAGE_ROOM, layStages, rectsOf } from './stage-layout.ts';
+import type { FarLook } from './stage-layout.ts';
 import { carried, everyStage, stageInView, topOf } from './stage-view.ts';
-import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
 
 const REM = 10;
-const PAD = STAGE_ROOM.pad * REM;
+const PAD = STAGE_ROOM.near.pad * REM;
 const HEAD = STAGE_ROOM.near.head * REM;
 const GAP = STAGE_ROOM.near.gap * REM;
 const BOX = STAGE_ROOM.box * REM;
@@ -54,7 +57,13 @@ const HEIGHTS: Record<string, number> = { a: 50, b: 60, c: 70, d: 80, e: 40, f: 
 const HEADS = Object.fromEntries(
   Object.entries(HEIGHTS).map(([id, height]) => [id, { width: BOX, height }]),
 );
-const laid = ({ open = OPEN, far = false, order = [] as string[], heads = HEADS } = {}) =>
+const FAR: FarLook = { box: { width: 130, height: 55 }, title: 24, stacked: false };
+const laid = ({
+  open = OPEN,
+  far = undefined as FarLook | undefined,
+  order = [] as string[],
+  heads = HEADS,
+} = {}) =>
   layStages(
     { nodes: STAGES, wires: [wire('first', 'second')] },
     { kinds: KINDS, order, open, heads, rem: REM, far },
@@ -69,7 +78,7 @@ describe('the layout of a network of stages', () => {
     const { stages } = rectsOf(given.nodes);
     expect(stages.map(({ y }) => y)).toEqual([0, 0, 0]);
     expect(new Set(stages.map(({ height }) => height)).size).toBe(1);
-    expect(stages[1]!.x).toBe(stages[0]!.width + STAGE_ROOM.stages * REM);
+    expect(stages[1]!.x).toBe(stages[0]!.width + STAGE_ROOM.near.stages * REM);
     expect(given.box).toEqual({
       x: 0,
       y: 0,
@@ -89,7 +98,7 @@ describe('the layout of a network of stages', () => {
   it('fades a stage that is muted, and no other', () => {
     const { nodes } = layStages(
       { nodes: [frame('faded', [], { muted: true }), frame('plain', [])], wires: [] },
-      { kinds: KINDS, order: [], open: [], heads: {}, rem: REM, far: false },
+      { kinds: KINDS, order: [], open: [], heads: {}, rem: REM },
     );
     const classOf = (id: string) => nodes.find((each) => each.id === id)!.class;
     expect(classOf('faded')).toBe(MUTED_NODE);
@@ -105,10 +114,12 @@ describe('the layout of a network of stages', () => {
     ]);
     // The second column stands beside the widest box of the first, and starts at the top too.
     expect(at(given, 'c').position).toEqual({
-      x: PAD + 20 * REM + STAGE_ROOM.columns * REM,
+      x: PAD + 20 * REM + STAGE_ROOM.near.columns * REM,
       y: HEAD,
     });
-    expect(sizeOf(given, 'first').width).toBe(2 * PAD + 20 * REM + STAGE_ROOM.columns * REM + BOX);
+    expect(sizeOf(given, 'first').width).toBe(
+      2 * PAD + 20 * REM + STAGE_ROOM.near.columns * REM + BOX,
+    );
     expect(at(given, 'b').class).toBe(MUTED_NODE);
   });
 
@@ -153,10 +164,13 @@ describe('the layout of a network of stages', () => {
     });
   });
 
-  it('gives every box one height zoomed out, whatever it measures', () => {
-    const given = laid({ far: true, heads: {} });
-    const heights = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => sizeOf(given, id).height);
-    expect(new Set(heights)).toEqual(new Set([STAGE_ROOM.far.box * REM]));
+  it('gives every box and every title one size zoomed out, whatever it measures', () => {
+    const given = laid({ far: FAR, heads: {} });
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+      expect(sizeOf(given, id)).toEqual(FAR.box);
+    }
+    expect(new Set(given.nodes.map(({ data }) => data!.staged!.title))).toEqual(new Set([24]));
+    expect(sizeOf(given, 'third').width).toBe(FAR.box.width + 2 * STAGE_ROOM.far.pad * REM);
     expect(sizeOf(laid({ heads: {} }), 'a').height).toBe(0);
   });
 
@@ -169,7 +183,7 @@ describe('the layout of a network of stages', () => {
   it('has no size where there is no stage', () => {
     const none = layStages(
       { nodes: [], wires: [] },
-      { kinds: KINDS, order: [], open: [], heads: {}, rem: REM, far: false },
+      { kinds: KINDS, order: [], open: [], heads: {}, rem: REM },
     );
     expect(none.box).toEqual({ x: 0, y: 0, width: 0, height: 0 });
   });
@@ -187,17 +201,9 @@ describe('the view of a network of stages', () => {
   const PANE = { width: 1000, height: 600 };
   const RANGE = { min: 0.01, max: 2 };
 
-  it('shows every stage at a size to read where the pane holds them, and else to their titles', () => {
-    const small = everyStage(PANE, { near: rect(0, 1200), far: rect(0, 1300) }, RANGE);
-    expect(small.zoom).toBeGreaterThan(FAR_ZOOM);
-    expect(everyStage(PANE, { near: rect(0, 100), far: rect(0, 100) }, RANGE).zoom).toBe(1);
-    const large = everyStage(PANE, { near: rect(0, 8000), far: rect(0, 5000) }, RANGE);
-    expect(large.zoom).toBeLessThan(FAR_ZOOM);
-    expect(large.x).toBeGreaterThan(0);
-    expect(large.x + 5000 * large.zoom).toBeLessThan(PANE.width);
-    // The titles show even where they would fit at a size that hides them.
-    const between = everyStage(PANE, { near: rect(0, 8000), far: rect(0, 100) }, RANGE);
-    expect(between.zoom).toBeLessThan(FAR_ZOOM);
+  it('shows every stage from the top left corner, at the zoom that shows only the titles', () => {
+    expect(EVERY_ZOOM).toBeLessThan(FAR_ZOOM);
+    expect(everyStage(REM)).toEqual({ x: 7.5, y: 7.5, zoom: EVERY_ZOOM });
   });
 
   it('shows the top of a stage in the middle, or from its left edge where it is too wide', () => {
@@ -211,7 +217,8 @@ describe('the view of a network of stages', () => {
   it('names the stage in the middle of the view, and none while every stage shows', () => {
     const stages = [rect(0, 400), rect(500, 400), rect(1000, 400)];
     const seen = (x: number, zoom: number) => stageInView({ x, y: 0, zoom }, PANE, stages);
-    expect(seen(0, 0.5)).toBe(-1);
+    expect(seen(0, EVERY_ZOOM)).toBe(-1);
+    expect(seen(-300, EVERY_ZOOM)).toBe(-1);
     expect(seen(0, 1)).toBe(1);
     expect(seen(400, 1)).toBe(0);
     expect(seen(-700, 1)).toBe(2);
@@ -229,6 +236,7 @@ describe('the view of a network of stages', () => {
   it('carries a point along with the box nearest to it, from one layout to the other', () => {
     const from = {
       stages: [],
+      ids: [],
       boxes: new Map([
         ['far', { x: 900, y: 0, width: 100, height: 40 }],
         ['near', { x: 100, y: 100, width: 100, height: 40 }],
@@ -236,6 +244,7 @@ describe('the view of a network of stages', () => {
     };
     const to = {
       stages: [],
+      ids: [],
       boxes: new Map([
         ['far', { x: 0, y: 0, width: 100, height: 40 }],
         ['near', { x: 300, y: 200, width: 100, height: 160 }],
@@ -244,7 +253,116 @@ describe('the view of a network of stages', () => {
     expect(carried({ x: 150, y: 120 }, from, to)).toEqual({ x: 350, y: 280 });
     expect(carried({ x: 90, y: 90 }, from, to)).toEqual({ x: 290, y: 190 });
     expect(carried({ x: 210, y: 150 }, from, to)).toEqual({ x: 410, y: 370 });
-    const none = { stages: [], boxes: new Map<string, Rect>() };
+    const none = { stages: [], ids: [], boxes: new Map<string, Rect>() };
     expect(carried({ x: 5, y: 6 }, none, none)).toEqual({ x: 5, y: 6 });
+  });
+});
+
+/** A network of one stage, whose first box has this title. */
+const long = (label: string) => ({
+  nodes: [frame('only', [step('a', { label }), step('b')])],
+  wires: [],
+});
+
+describe('the size of every box while every stage shows', () => {
+  beforeEach(() => vi.stubGlobal('OffscreenCanvas', LetterCanvas));
+  beforeEach(() => vi.stubGlobal('document', { body: undefined }));
+  beforeEach(() => vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'Test' })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const network = { nodes: STAGES, wires: [] };
+  const given = { kinds: KINDS, order: [], open: OPEN, heads: HEADS, rem: REM };
+  const acrossOf = (far: FarLook) => layStages(network, { ...given, far }).box.width * EVERY_ZOOM;
+  const least = (0.75 * REM) / EVERY_ZOOM;
+
+  it('makes the stages as wide as the pane', () => {
+    for (const pane of [600, 1200, 1890]) {
+      const look = farLook(network, given, pane, false);
+      expect(acrossOf(look)).toBeCloseTo(pane - 2 * EVERY_MARGIN * REM);
+      expect(look.title).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  it('keeps every title large enough to read in a narrow pane, which the stages go past', () => {
+    const look = farLook(network, given, 100, false);
+    expect(look.box.width).toBe(STAGE_ROOM.title.least * REM);
+    expect(acrossOf(look)).toBeGreaterThan(100);
+    expect(look.title).toBeGreaterThanOrEqual(least);
+  });
+
+  it('stacks the boxes of a stage in one column only where two columns do not fit', () => {
+    const wide = {
+      nodes: ['one', 'two'].map((id) =>
+        frame(id, [
+          step(`${id}-a`, { column: 0 }),
+          step(`${id}-b`, { column: 1 }),
+          step(`${id}-c`, { column: 1 }),
+        ]),
+      ),
+      wires: [],
+    };
+    const all = { ...given, open: ['one', 'two'] };
+    const placed = (pane: number) => {
+      const far = farLook(wide, all, pane, false);
+      const row = layStages(wide, { ...all, far });
+      const { boxes } = rectsOf(row.nodes);
+      return { far, across: row.box.width * EVERY_ZOOM, at: (id: string) => boxes.get(id)! };
+    };
+    const beside = placed(900);
+    expect(beside.at('one-b').x).toBeGreaterThan(beside.at('one-a').x);
+    expect(beside.at('one-b').y).toBe(beside.at('one-a').y);
+    const stacked = placed(250);
+    expect(stacked.across).toBeCloseTo(250 - 2 * EVERY_MARGIN * REM);
+    const [first, second, third] = ['one-a', 'one-b', 'one-c'].map(stacked.at);
+    expect([second!.x, third!.x]).toEqual([first!.x, first!.x]);
+    expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+    expect(third!.y).toBeGreaterThanOrEqual(second!.y + second!.height);
+    expect(stacked.far.title).toBeGreaterThanOrEqual(least);
+    // At a size to read, a stage keeps its columns, and a zoom carries the pointer along with its box.
+    const heads = Object.fromEntries(
+      ['one', 'two'].flatMap((id) =>
+        ['a', 'b', 'c'].map((each) => [`${id}-${each}`, { width: BOX, height: 60 }]),
+      ),
+    );
+    const near = rectsOf(layStages(wide, { ...all, heads }).nodes);
+    const far = rectsOf(layStages(wide, { ...all, far: stacked.far }).nodes);
+    expect(near.boxes.get('one-b')!.x).toBeGreaterThan(near.boxes.get('one-a')!.x);
+    for (const [id, box] of far.boxes) {
+      const { x, y } = carried({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, far, near);
+      const there = near.boxes.get(id)!;
+      expect([x, y]).toEqual([
+        expect.closeTo(there.x + there.width / 2),
+        expect.closeTo(there.y + there.height / 2),
+      ]);
+    }
+  });
+
+  it('goes by the longest title, and no lower than the least size', () => {
+    const open = { ...given, open: ['only'] };
+    const size = (label: string, pane: number) => farLook(long(label), open, pane, false).title;
+    expect(size('Short', 150)).toBeGreaterThan(size('Transformationsandmore', 150));
+    expect(size('x'.repeat(200), 300)).toBe(least);
+    expect(size('a', 5000)).toBe((1.125 * REM) / EVERY_ZOOM);
+  });
+
+  it('makes room for the counts of the marks, where any box has one', () => {
+    const settings: NodeSettings = {
+      schema: { type: 'object', properties: { salt: { title: 'Salt', type: 'boolean' } } },
+      data: {},
+      options: {
+        salt: [
+          { id: 'salt', label: 'Salt', mark: { label: 'part', reason: 'Half.', colour: 'info' } },
+        ],
+      },
+    };
+    const marked = { nodes: [frame('only', [step('a', { settings })])], wires: [] };
+    const height = (shown: boolean, of = marked) => farLook(of, given, 600, shown).box.height;
+    expect(height(true)).toBe(height(false) + STAGE_ROOM.title.count * REM);
+    expect(height(true, network)).toBe(height(false));
+  });
+
+  it('has the least size where there is no stage', () => {
+    const none = farLook({ nodes: [], wires: [] }, given, 600, false);
+    expect(none.box.width).toBe(STAGE_ROOM.title.least * REM);
   });
 });

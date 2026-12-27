@@ -5,13 +5,13 @@
  */
 import { UIcon } from '#components';
 import { computed, inject } from 'vue';
-import { editorContextKey } from './editor-context.ts';
+import { formContextKey } from './editor-context.ts';
 import { markedIn, saysOf } from './settings-form.ts';
 import type { NodeSettings } from './types.ts';
 
 const props = defineProps<{ label: string; settings: NodeSettings; names: string[] }>();
 const open = defineModel<boolean>('open', { required: true });
-const editor = inject(editorContextKey)!;
+const editor = inject(formContextKey)!;
 const marked = computed(() =>
   editor.marked === undefined ? [] : markedIn(props.settings, props.names),
 );

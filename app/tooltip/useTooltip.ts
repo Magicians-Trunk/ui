@@ -36,7 +36,7 @@ import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
 import { heldIn, submenuItem, toldOf, tooltipAt } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
 import { wholeName } from './whole-name.ts';
-import { CARRYING } from '../windowing/follow-press.ts';
+import { CARRYING, isElement } from '../windowing/follow-press.ts';
 
 /** How long the pointer rests on a control before its tooltip shows, near the system's own. */
 export const TOOLTIP_DELAY_MS = 700;
@@ -150,7 +150,7 @@ function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
 
 /** Whether what the pointer went into is inside one of these. */
 const within = (into: EventTarget | null, ...held: (HTMLElement | null | undefined)[]) =>
-  into instanceof Node && held.some((each) => each?.contains(into));
+  isElement(into) && held.some((each) => each?.contains(into));
 
 /** What the page's changes to a held control do to its tooltip. */
 interface TitleHeard {

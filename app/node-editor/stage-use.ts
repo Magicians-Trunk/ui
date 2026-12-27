@@ -6,11 +6,13 @@ import { useVueFlow } from '@vue-flow/core';
 import type { XYPosition } from '@vue-flow/core';
 import { shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
-import { useCarrying } from './edge-pan.ts';
+import type { Carrying } from './edge-pan.ts';
 import type { LaidOutNetwork } from './expand.ts';
+import type { Glide } from './glide.ts';
 import { inField, useEscapeOnPage, useLitPath, usePresses } from './lit-path.ts';
 import { useGripFocus, useMoves, useShowRect } from './moves.ts';
 import type { MoveProps, MovesOf } from './moves.ts';
+import { cornerIn } from './stage-layout.ts';
 import type { LitPath, WireEnd } from './types.ts';
 
 /** What the stages ask of the editor. */
@@ -58,6 +60,17 @@ function useLine(props: { says: string; nodes: unknown }) {
   return { line, say, asking };
 }
 
+/** Where the things that the editor draws are in the network. */
+function usePlaces(flow: Readonly<Ref<LaidOutNetwork>>) {
+  const { screenToFlowCoordinate } = useVueFlow();
+  return {
+    /** Where a point of the page is. */
+    pointAt: (at: XYPosition) => screenToFlowCoordinate(at),
+    /** Where the corner of a node is. */
+    cornerOf: (node: string) => cornerIn(flow.value.nodes, node),
+  };
+}
+
 /** Follows the person's presses, keys and grips over the stages that the editor draws. */
 export function useStageUse(
   props: MoveProps & {
@@ -72,26 +85,26 @@ export function useStageUse(
     also: Ref<string[]>;
     wireFrom: ShallowRef<WireEnd | undefined>;
     placed: MovesOf['placed'];
+    carrying: Carrying;
   },
   drawn: Pick<MovesOf, 'far' | 'nodeOf' | 'rectAt' | 'pane'> & {
     apart: (one: string, other: string) => boolean;
     flow: Readonly<Ref<LaidOutNetwork>>;
   },
   { showBox, place, change }: StageAsks,
+  glide: Glide,
 ) {
-  const { screenToFlowCoordinate } = useVueFlow();
-  const { selected, item, wireFrom, placed } = chosen;
+  const { selected, item, wireFrom, placed, carrying } = chosen;
   const { line, say, asking } = useLine(props);
 
   const lit = useLitPath(props, selected, item);
-  const { letGo, choose, light, clicked } = usePresses(props, chosen, lit.isPressed, {
+  const { letGo, choose, light, began, clicked } = usePresses(props, chosen, lit.isPressed, {
     nodeOf: drawn.nodeOf,
     apart: drawn.apart,
     showBox,
     said: () => line.value.words !== props.says && say(props.says),
   });
-  const carrying = useCarrying(drawn.pane);
-  const show = useShowRect();
+  const show = useShowRect(glide, drawn.pane);
   const moves = useMoves({ ...drawn, props, placed, carrying, show, say, ask: place });
   useGripFocus(drawn.pane, drawn.flow);
 
@@ -117,6 +130,8 @@ export function useStageUse(
     letGo,
     /** Chooses a node, or over stages, zooms to the box and lights its path. */
     choose,
+    /** Remembers what a press began on. */
+    began,
     /** Lights the path of what a click is on, where no control of its own took it. */
     clicked,
     /** Ends a started wire on Escape, or puts the light out. */
@@ -127,8 +142,7 @@ export function useStageUse(
       /** Lights the path of a box, or of a row or an item in it, or puts it out on a second press. */
       light,
       ...moves,
-      /** Where a point of the page is in the network. */
-      pointAt: (at: XYPosition) => screenToFlowCoordinate(at),
+      ...usePlaces(drawn.flow),
       /** The one thing that the person carries: a box or a row of a list. */
       carrying,
       /** Pans the network by the least that shows a part of it. */

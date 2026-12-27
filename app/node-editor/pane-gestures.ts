@@ -1,9 +1,11 @@
-/** What a pinch, a wheel and a press of Tab do to the network's pane. */
+/** What a pinch, a wheel and a focus that a key moves do to the network's pane. */
 import { useVueFlow } from '@vue-flow/core';
 import type { XYPosition } from '@vue-flow/core';
 import type { Ref } from 'vue';
 import { onMac } from '../platform/on-mac.ts';
 import { remIn } from '../theme/rem.ts';
+import { isElement } from '../windowing/follow-press.ts';
+import type { Glide } from './glide.ts';
 import { pinchedAt } from './network.ts';
 
 /** The least that a stretch moves to show in another, from its start where it is the longer one. */
@@ -19,8 +21,9 @@ export function usePaneGestures(
   props: { stages: boolean; scrollPans: boolean; minZoom: number; maxZoom: number },
   pane: Readonly<Ref<HTMLElement | null>>,
   zoomStages: (event: WheelEvent, point: XYPosition) => void,
+  glide: Glide,
 ) {
-  const { setViewport, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
 
   /**
    * Zooms on a touchpad pinch off the Mac, where scroll pans. A pinch arrives as a wheel with Ctrl
@@ -43,37 +46,62 @@ export function usePaneGestures(
       zoomStages(event, point);
       return;
     }
-    void setViewport(
-      pinchedAt(viewport.value, point, event, { min: props.minZoom, max: props.maxZoom }),
-    );
+    glide.jump(pinchedAt(viewport.value, point, event, { min: props.minZoom, max: props.maxZoom }));
   }
 
   /**
-   * Pans the network by the least that shows what a press of Tab gave the focus in it, since the
-   * browser can't scroll the pane to it. The buttons over the network stay where they are.
+   * Pans the network by the least that shows what a key gave the focus in it, since the browser can't
+   * scroll the pane to it. The buttons over the network stay where they are. A glide stops for it.
    */
-  function tabbed() {
-    const active = document.activeElement!;
+  function showFocus() {
+    const active = pane.value!.ownerDocument.activeElement!;
     if (active.closest('.vue-flow__node') === null) {
       return;
     }
+    glide.stop();
     const focused = active.getBoundingClientRect();
     const box = pane.value!.getBoundingClientRect();
-    const margin = remIn(document);
+    const margin = remIn(active.ownerDocument);
     const by = {
       x: shift([focused.left, focused.right], [box.left + margin, box.right - margin]),
       y: shift([focused.top, focused.bottom], [box.top + margin, box.bottom - margin]),
     };
     if (by.x !== 0 || by.y !== 0) {
       const { x, y, zoom } = viewport.value;
-      void setViewport({ x: x + by.x, y: y + by.y, zoom });
+      glide.jump({ x: x + by.x, y: y + by.y, zoom });
+    }
+  }
+
+  /** Whether the person's last press in the pane was a key. A pointer is on what it gives the focus. */
+  let byKey = false;
+  /** How many times the view had gone somewhere at that press. */
+  let asked = 0;
+
+  /** Hears a press of a key in the pane. */
+  function keyed() {
+    byKey = true;
+    asked = glide.asked();
+  }
+
+  /** Hears a press of a pointer in the pane, which stops a glide, but not on the buttons over it. */
+  function pointed({ target }: PointerEvent) {
+    byKey = false;
+    if (isElement(target) && target.closest('.vue-flow__panel') === null) {
+      glide.stop();
     }
   }
 
   return {
+    keyed,
+    pointed,
+    /**
+     * Shows what takes the focus after a key, such as a row of a tree that an arrow key goes to.
+     * Where the key took the view somewhere, the focus follows the view, and moves nothing.
+     */
+    focused: () => byKey && asked === glide.asked() && showFocus(),
     /** Zooms the network on a pinch, or on a scroll with the key that zooms. */
     pinched,
-    /** Pans the network to show what a press of Tab gave the focus. */
-    tabbed,
+    /** Shows what a press of Tab gave the focus, also where it came from outside the pane. */
+    tabbed: showFocus,
   };
 }

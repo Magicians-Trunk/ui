@@ -74,6 +74,8 @@ export interface EditorContext {
   back(node: string, why?: string): void;
   /** Where a point of the page is in the network. */
   pointAt(at: XYPosition): XYPosition;
+  /** Where the corner of a node that the editor draws is in the network. */
+  cornerOf(node: string): XYPosition;
   /** The one thing that the person carries: a box or a row of a list. */
   readonly carrying: Carrying;
   /** Pans the network by the least that shows a part of it. */
@@ -128,3 +130,44 @@ export interface EditorContext {
 
 /** The key that the editor provides its {@link EditorContext} under, and each of its nodes injects. */
 export const editorContextKey: InjectionKey<EditorContext> = Symbol('node editor');
+
+/** What the forms and the lists of nodes take of the editor around them, or of a page of forms. */
+export type FormContext = Pick<
+  EditorContext,
+  | 'stages'
+  | 'readOnly'
+  | 'far'
+  | 'marked'
+  | 'given'
+  | 'carrying'
+  | 'isPressed'
+  | 'litItem'
+  | 'light'
+  | 'pointAt'
+  | 'cornerOf'
+  | 'show'
+  | 'say'
+  | 'bypassRow'
+  | 'set'
+  | 'afterPress'
+  | 'reorder'
+> & {
+  /** Whether a node is in the view, or near it, so its rows draw. */
+  inView(node: string): boolean;
+  /** The row of a node's form that the page asks to see, until its form shows it. */
+  readonly asked: ShallowRef<AskedRow | undefined>;
+  /** What a press on a row that only shows a text does, where the page takes one. */
+  readonly press?: {
+    says: (name: string) => string | undefined;
+    run: (node: string, name: string) => void;
+  };
+};
+
+/** One row of a node's form, by its property. */
+export interface AskedRow {
+  node: string;
+  name: string;
+}
+
+/** The key that the editor, or a page of forms, provides its {@link FormContext} under. */
+export const formContextKey: InjectionKey<FormContext> = Symbol('node forms');

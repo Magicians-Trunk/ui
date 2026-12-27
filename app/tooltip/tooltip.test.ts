@@ -14,6 +14,7 @@ import { pass } from '../../test/clock.ts';
 import { cutOff } from '../../test/cut-off.ts';
 import { mountInApp } from '../../test/in-app.ts';
 import { BASE_REM } from '../windowing/sizes.ts';
+import { asForeign } from '../../test/other-window.ts';
 
 const TOOLTIP_GAP = tooltipGap(BASE_REM);
 /** The most that the faked clock takes to reach the next frame. */
@@ -913,6 +914,58 @@ describe('the tooltip of a menu item whose submenu opens under it', () => {
     expect(leftOfTooltip()).toBe(`${300 - TOOLTIP_GAP}px`);
     await turn(false);
     expect(leftOfTooltip()).toBe(`${450 + TOOLTIP_GAP}px`);
+  });
+});
+
+describe('in a window of its own, whose elements the project window made', () => {
+  it('shows the tooltip, with the whole of a name in parts that was cut off', async () => {
+    await mounted();
+    const [control] = placed(
+      '<button title="Opens it." class="truncate"><b>A long</b><!-- gone --> name</button>',
+    ).querySelectorAll('button');
+    cutOff(control!);
+    await asForeign(() => {
+      pointerOver(control!);
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    });
+    expect(tooltip()!.textContent).toBe('A long name. Opens it.');
+  });
+
+  it('keeps the tooltip while the pointer goes on inside its control', async () => {
+    await mounted();
+    const holder = placed('<button title="Opens it."><b>Open</b></button>');
+    const control = holder.querySelector('button')!;
+    pointerOver(control);
+    await pass(TOOLTIP_DELAY_MS);
+    await asForeign(() =>
+      control.dispatchEvent(
+        new PointerEvent('pointerout', {
+          bubbles: true,
+          relatedTarget: holder.querySelector('b'),
+        }),
+      ),
+    );
+    await pass();
+    expect(tooltip()!.textContent).toBe('Opens it.');
+  });
+
+  it('drops a press and a key on a control that cannot be used', async () => {
+    pages.push(await mountSuspended(Guarded, { props: { reasons: [] }, attachTo: document.body }));
+    const control = placed('<button aria-disabled="true">plain</button>').querySelector('button')!;
+    const heard: string[] = [];
+    for (const type of ['click', 'keydown']) {
+      control.addEventListener(type, () => heard.push(type));
+    }
+    // A key of another window's kinds is none of this one's `KeyboardEvent`s.
+    const enter = Object.assign(new Event('keydown', { bubbles: true, cancelable: true }), {
+      key: 'Enter',
+    });
+    await asForeign(() => {
+      control.click();
+      control.dispatchEvent(enter);
+    });
+    expect(heard).toEqual([]);
+    expect(enter.defaultPrevented).toBe(true);
   });
 });
 

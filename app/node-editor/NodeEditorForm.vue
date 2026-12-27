@@ -8,7 +8,7 @@ import type { ControlElement } from '@jsonforms/core';
 import { computed, inject, provide, shallowRef, toRaw, watch } from 'vue';
 import { isSame, rowLooksKey, rowTellKey, rowsOf, useKept } from '../jsonforms/row.ts';
 import MagiciansJsonForms from '../jsonforms/MagiciansJsonForms.vue';
-import { editorContextKey } from './editor-context.ts';
+import { formContextKey } from './editor-context.ts';
 import { OWN_PRESS } from './press.ts';
 import { filled, lookOf } from './settings-form.ts';
 import type { NodeSettings } from './types.ts';
@@ -21,7 +21,7 @@ const props = defineProps<{
   locked: string | undefined;
 }>();
 const emit = defineEmits<{ change: [name: string, value: unknown] }>();
-const editor = inject(editorContextKey)!;
+const editor = inject(formContextKey)!;
 const schema = computed(() => toRaw(props.settings.schema));
 const uischema = useKept(() => rowsOf(props.controls, props.columns));
 const given = computed(() => filled(props.settings));

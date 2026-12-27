@@ -28,8 +28,8 @@ export interface TreeKeyParts<T extends TreeItem<T>> {
    * time leaves it out, and its keys move there instead.
    */
   extendTo?: (row: Row<T> | undefined) => void;
-  /** Opens a row's item. */
-  chose: (row: Row<T>) => void;
+  /** Opens a row's item. The key says which one did, where the app tells Space from Enter. */
+  chose: (row: Row<T>, event: KeyboardEvent) => void;
   /** What a key does here. Leave it out for the keys a tree takes by default. */
   actionOf?: (event: KeyboardEvent) => TreeAction | undefined;
 }
@@ -157,7 +157,7 @@ export function useTreeKeys<T extends TreeItem<T>>(parts: TreeKeyParts<T>): Tree
       'unfold-all': () => foldAll(here, true),
       'fold-all': () => foldAll(here, false),
       'unfold-beside': () => unfoldBeside(here, parts),
-      open: () => chose(here),
+      open: () => chose(here, event),
     };
   }
 

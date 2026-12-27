@@ -3,38 +3,39 @@
  * moves what stands under it. So it waits for a press to end, or the click would miss its control.
  */
 import { onBeforeUnmount } from 'vue';
+import type { Ref } from 'vue';
+import { isElement } from '../windowing/follow-press.ts';
 
-/** Hears each press in the editor, which gives `pressed` to its pane. */
-export function usePress() {
+/** Hears each press in the editor, which gives `pressed` to its `pane`. */
+export function usePress(pane: Readonly<Ref<HTMLElement | null>>) {
   let held = false;
   let waiting: (() => void)[] = [];
-  /** Ends the press, once the browser has sent its click. */
-  function released() {
-    setTimeout(() => {
-      held = false;
-      const now = waiting;
-      waiting = [];
-      for (const then of now) {
-        then();
-      }
-    });
+  /** Lets go of the window that the press is in. */
+  let forget: (() => void) | undefined;
+  /** Ends the press. */
+  function end() {
+    held = false;
+    const now = waiting;
+    waiting = [];
+    for (const then of now) {
+      then();
+    }
   }
   const ENDS = ['pointerup', 'pointercancel'];
   const listen = { capture: true, once: true };
-  function forget() {
-    for (const end of ENDS) {
-      window.removeEventListener(end, released, listen);
-    }
-  }
-  onBeforeUnmount(forget);
+  onBeforeUnmount(() => forget?.());
   return {
     /** Starts a press. */
     pressed() {
       held = true;
-      forget();
-      for (const end of ENDS) {
-        window.addEventListener(end, released, listen);
+      forget?.();
+      const view = pane.value!.ownerDocument.defaultView!;
+      // The browser sends the click of the press right after its end.
+      const released = () => view.setTimeout(end);
+      for (const type of ENDS) {
+        view.addEventListener(type, released, listen);
       }
+      forget = () => ENDS.forEach((type) => view.removeEventListener(type, released, listen));
     },
     /** Runs `then` now, or once the press under way has ended with its click. */
     afterPress(then: () => void) {
@@ -47,10 +48,12 @@ export function usePress() {
   };
 }
 
+/** What takes a press as its own in a form. */
+const FIELDS = 'input, select, textarea, [role=combobox]';
+
 /** Keeps a press on a field from the network, so a drag in it chooses text and pans nothing. */
 function keepOwnPress(event: Event) {
-  const fields = [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement];
-  if (event.composedPath().some((each) => fields.some((field) => each instanceof field))) {
+  if (isElement(event.target) && event.target.closest(FIELDS) !== null) {
     event.stopPropagation();
   }
 }

@@ -25,6 +25,17 @@ function controlsIn(element: UISchemaElement): ControlElement[] {
   return isLayout(element) ? element.elements.flatMap(controlsIn) : [];
 }
 
+/** The number that JSON Forms gives a second field of one property, after its path. */
+const SECOND = /^\d*$/;
+
+/** The field of a row that a form draws, by the row's property, or none where it draws none. */
+export function fieldOf(form: HTMLElement, name: string): HTMLElement | undefined {
+  const path = `#/properties/${name}`;
+  return Array.from(form.querySelectorAll<HTMLElement>('input, select, textarea, button')).find(
+    ({ id }) => id.startsWith(path) && SECOND.test(id.slice(path.length)),
+  );
+}
+
 /** The headings of a form in order, after the rows that no heading holds. */
 export function headingsOf({ schema, uischema }: NodeSettings): Heading[] {
   if (uischema === undefined) {
@@ -55,6 +66,20 @@ export function changedIn(settings: NodeSettings): string[] {
   return Object.entries(settings.schema.properties!)
     .filter(([name, own]) => own.default !== undefined && !isSame(data[name], own.default))
     .map(([name]) => name);
+}
+
+/** The headings with the rows that a search finds, or every row where no search stands. */
+export function foundIn(headings: Heading[], { search }: NodeSettings, words: string): Heading[] {
+  const wanted = words.trim().toLowerCase();
+  if (search === undefined || wanted === '') {
+    return headings;
+  }
+  return headings.map(({ label, controls }) => ({
+    label,
+    controls: controls.filter((control) =>
+      search.texts[nameOf(control)]?.toLowerCase().includes(wanted),
+    ),
+  }));
 }
 
 /** The form as its box lists it: the changed rows, and each heading with the rest of its rows. */
@@ -90,16 +115,22 @@ const once = <Option extends SettingOption>(options: Option[]): Option[] => [
 export const markedIn = ({ options = {} }: NodeSettings, names = Object.keys(options)) =>
   once(names.flatMap((name) => options[name] ?? []).filter(isMarked));
 
-/** What a row shows at a value: its marks, while `marked` asks for them, and why it is off. */
+/**
+ * What a row shows at a value: its marks, while `marked` asks for them, and why it, or a choice of
+ * it, is off. A choice shows a mark that always shows, with or without `marked`.
+ */
 export function lookOf(
-  { options = {}, unavailable = {} }: NodeSettings,
+  { options = {}, unavailable = {}, unavailableChoices = {} }: NodeSettings,
   marked: boolean,
   name: string,
   value: unknown,
 ): RowLook {
-  const own = marked ? (options[name] ?? []).filter(isMarked) : [];
+  const all = (options[name] ?? []).filter(isMarked);
+  const own = marked ? all : [];
   const choices = new Map<unknown, Mark[]>();
-  for (const { choices: its = [], mark } of own) {
+  for (const { choices: its = [], mark } of all.filter(
+    ({ mark: { always } }) => marked || always,
+  )) {
     for (const choice of its) {
       choices.set(choice, [...(choices.get(choice) ?? []), mark]);
     }
@@ -109,6 +140,7 @@ export function lookOf(
       .filter(({ choices: its }) => its === undefined || its.includes(value))
       .map(({ mark }) => mark),
     choices: [...choices],
+    closed: (unavailableChoices[name] ?? []).map(({ choice, reason }) => [choice, reason]),
     unavailable: unavailable[name],
   };
 }

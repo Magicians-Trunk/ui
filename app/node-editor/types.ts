@@ -26,10 +26,11 @@ export interface NodeKind {
   inputs: NodePort[];
   outputs: NodePort[];
   /**
-   * Whether its nodes carry the bypass and display flags, and the rows of a list a bypass flag.
-   * Without them, each row of a list has an On switch.
+   * Whether its nodes carry the bypass and display flags, and the rows of a list a bypass flag. With
+   * `display`, its nodes carry the display flag alone, beside the Skip button of each `skippable` one.
+   * Without a bypass flag, each row of a list has an On switch.
    */
-  flags: boolean;
+  flags: boolean | 'display';
 }
 
 /**
@@ -44,6 +45,18 @@ export interface SettingOption {
   choices?: unknown[];
   /** The mark that the option carries, such as one that says it does nothing. */
   mark?: Mark;
+}
+
+/**
+ * A choice of a row that the person can't pick.
+ *
+ * @public
+ */
+export interface UnavailableChoice {
+  /** The value of the choice, as the row's schema has it. */
+  choice: unknown;
+  /** Why the person can't pick it, as a sentence. */
+  reason: string;
 }
 
 /**
@@ -74,6 +87,27 @@ export interface NodeSettings {
   options?: Record<string, SettingOption[]>;
   /** Why the person can't change a row, by its property, where they can't. */
   unavailable?: Record<string, string>;
+  /**
+   * The choices of a row that the person can't pick, by the row's property. Each stays in the list,
+   * dimmed, in reach of the keys and a screen reader, and a pick of it does nothing.
+   */
+  unavailableChoices?: Record<string, UnavailableChoice[]>;
+  /** The search of the rows, which stands above them. */
+  search?: FormSearch;
+}
+
+/** The search of a form with many rows. */
+export interface FormSearch {
+  /** The name of the search field, such as "Search the placeholders". */
+  label: string;
+  /** What the search does, as its tooltip says it. */
+  says: string;
+  /** The words that find each row, by the row's property. No search finds a row with none. */
+  texts: Record<string, string>;
+  /** What says how many of the rows match. */
+  counted: (count: number, of: number) => string;
+  /** What a screen reader hears of the row that Enter takes, by the row's property. */
+  takes?: (row: string) => string;
 }
 
 /** Which way a node's step runs: back too, back in part, or one way only. */
@@ -98,6 +132,11 @@ export interface EditorNode {
   /** The id of its `NodeKind`. */
   kind: string;
   label: string;
+  /**
+   * The name that a screen reader hears for the node, on its grip, its buttons and its ports, where
+   * other nodes have the same label. With none, it hears the label.
+   */
+  spoken?: string;
   /** A short line under the label, such as what the node holds. */
   detail?: string;
   /** A mark the node carries, such as one that says another tool runs it differently. */
@@ -128,8 +167,14 @@ export interface EditorNode {
   skippable?: boolean;
   /** Whether the node has a Remove button. */
   removable?: boolean;
+  /** What Remove does, as its tooltip says it, such as what then follows what. */
+  removeSays?: string;
+  /** Why the person can't remove the node, where they can't. Its Remove button stays, disabled. */
+  removeUnavailable?: string;
   /** Whether the node's step runs back, where the node says so. */
   runsBack?: RunsBack;
+  /** What the tooltip says of the way that the step runs, such as why a part of it can't run back. */
+  runsBackSays?: string;
   /** The node's settings, as a form in its box. */
   settings?: NodeSettings;
   /** Whether the node draws muted, such as one that no longer counts. */
@@ -157,6 +202,8 @@ export interface AddButton {
   label: string;
   /** What a press on it does, as its tooltip says it. */
   says: string;
+  /** Why the person can't press it, where they can't. The button stays, disabled. */
+  unavailable?: string;
 }
 
 /**
@@ -189,6 +236,11 @@ export interface MovePlace {
   says: string;
   /** Whether the node is at this place now. One place of a move is. */
   now?: boolean;
+  /**
+   * Why the app would refuse the node here, where it would. The pointer then never lands here. The
+   * keys do, and the editor says why.
+   */
+  refused?: string;
   /** Each frame that the move changes, as it is with the node at this place. */
   frames: FrameOrder[];
 }
@@ -223,5 +275,28 @@ export interface EditorWire {
   muted?: boolean;
 }
 
-/** Which way the network runs: inputs on the left and outputs on the right, or top and bottom. */
+/**
+ * Which way the network runs: inputs on the left and outputs on the right, or top and bottom. Stages
+ * follow one another the same way.
+ */
 export type NetworkDirection = 'right' | 'down';
+
+/**
+ * Why a network of stages zooms out no further: every stage shows, or the titles have the least size
+ * that a person can read, with some stages past the edge of the pane.
+ */
+export type ZoomEnd = 'whole' | 'least';
+
+/**
+ * Where the person left the view of a network of stages: every stage, or the viewport that they moved
+ * it to.
+ */
+export type StagesPlace =
+  | 'every'
+  | {
+      x: number;
+      y: number;
+      zoom: number;
+      /** Whether the stages ran from top to bottom there. */
+      down?: boolean | undefined;
+    };

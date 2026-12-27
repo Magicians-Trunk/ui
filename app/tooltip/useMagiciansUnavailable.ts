@@ -8,6 +8,7 @@
  */
 import { onBeforeUnmount, onMounted, watchPostEffect } from 'vue';
 import type { ComponentPublicInstance, ShallowRef } from 'vue';
+import { isElement, isKey } from '../windowing/follow-press.ts';
 
 /** Something with the unavailable mark. */
 const UNAVAILABLE = '[aria-disabled=true]';
@@ -25,7 +26,7 @@ const OPENS = '[aria-haspopup], [role=combobox]';
 
 /** The unavailable control an event happened on, if it did. */
 function unavailableAt(event: Event) {
-  const marked = event.target instanceof Element ? event.target.closest(UNAVAILABLE) : null;
+  const marked = isElement(event.target) ? event.target.closest(UNAVAILABLE) : null;
   return marked?.matches(CONTROLS) ? marked : null;
 }
 
@@ -37,10 +38,10 @@ function uses(event: KeyboardEvent, control: Element) {
 /** Drops a press on an unavailable control before the control hears it. */
 function drop(event: Event) {
   const control = unavailableAt(event);
-  if (!control || (event instanceof KeyboardEvent && !uses(event, control))) {
+  if (!control || (isKey(event) && !uses(event, control))) {
     return;
   }
-  if (event.type === 'click' || event.type === 'auxclick' || event instanceof KeyboardEvent) {
+  if (event.type === 'click' || event.type === 'auxclick' || isKey(event)) {
     event.preventDefault();
   }
   event.stopPropagation();

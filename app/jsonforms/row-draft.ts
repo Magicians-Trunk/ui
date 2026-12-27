@@ -4,7 +4,12 @@
  * away, such as when its heading folds, it tells of what they typed.
  */
 import { computed, inject, onBeforeUnmount, shallowRef } from 'vue';
+import { isElement } from '../windowing/follow-press.ts';
 import { isSame, rowTellKey } from './row.ts';
+
+/** Whether what an event went through is an input, in whichever window of the app's it is. */
+const isInput = (each: EventTarget): each is HTMLInputElement =>
+  isElement(each) && each.matches('input');
 
 /** The draft of one field, which `name` names. `send` tells JSON Forms of a value. */
 export function useRowDraft<Value>(
@@ -37,9 +42,7 @@ export function useRowDraft<Value>(
     listeners: {
       /** Notes whether the field takes all that it holds. */
       onInput(event: Event) {
-        valid = event
-          .composedPath()
-          .every((each) => !(each instanceof HTMLInputElement) || each.validity.valid);
+        valid = event.composedPath().every((each) => !isInput(each) || each.validity.valid);
       },
       /** Tells of the draft, once the person enters it or leaves the field. */
       onChange: () => end(send),

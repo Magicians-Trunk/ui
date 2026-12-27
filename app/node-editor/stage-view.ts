@@ -2,14 +2,20 @@
  * The view of a network of stages: the viewports that show every stage or the top of one, the
  * stage in the middle of the view, and a zoom that keeps the point under the pointer still.
  */
-import { getTransformForBounds, useVueFlow } from '@vue-flow/core';
+import { useVueFlow } from '@vue-flow/core';
 import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
 import { computed, watch } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 import type { LaidOutNetwork } from './expand.ts';
+import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
+import type { Anchor, Glide } from './glide.ts';
+import type { NetworkDirection, ZoomEnd } from './types.ts';
 import { ZOOM_STEP, pinchedZoom, zoomedAt } from './network.ts';
+import { anchorOf, anchorOfStage, middleStage } from './stage-anchors.ts';
+import type { Layouts } from './stage-anchors.ts';
 import { FAR_ZOOM, rectsOf } from './stage-layout.ts';
 import type { StageRects } from './stage-layout.ts';
+import { useStageTurn } from './stage-turn.ts';
 
 /** How far the network zooms. */
 export interface ZoomRange {
@@ -19,45 +25,38 @@ export interface ZoomRange {
   max: number;
 }
 
-/** The margin around every stage, as a share of the pane. */
-const EVERY_MARGIN = 0.04;
-
-/** The least zoom at which one stage shows, a little above the one that hides the boxes' forms. */
-const STAGE_ZOOM = FAR_ZOOM + 0.1;
+/** The least zoom at which one stage shows, where the forms' small text is still 0.75rem high. */
+const STAGE_ZOOM = 0.86;
 
 /** The margins that the top of a stage keeps from the pane's edges, in rem. */
 const STAGE_MARGIN = { x: 2, y: 1 };
-
-/** How far below the zoom that shows the forms the titles show, where every stage has room for more. */
-const BELOW_FAR = 0.001;
 
 /** How much less a wheel with Command held zooms than a pinch, whose steps are much smaller. */
 const SCROLL_SHARE = 0.1;
 
 /**
- * The viewport that shows every stage: at a size to read where the pane is large enough for it,
- * and zoomed out to the titles where it isn't.
+ * The viewport that shows every stage, zoomed out to the titles, from the top and the left edge of the
+ * pane. The layout is as wide as the pane, so only its height can go past it, where the pane is wide
+ * enough for titles of a size to read.
  */
-export function everyStage(
-  pane: Dimensions,
-  boxes: { near: Rect; far: Rect },
-  range: ZoomRange,
-): ViewportTransform {
-  const fitted = (box: Rect, most: number) =>
-    getTransformForBounds(box, pane.width, pane.height, range.min, most, EVERY_MARGIN);
-  const near = fitted(boxes.near, Math.min(1, range.max));
-  return near.zoom >= FAR_ZOOM ? near : fitted(boxes.far, FAR_ZOOM - BELOW_FAR);
-}
+export const everyStage = (rem: number): ViewportTransform => ({
+  x: EVERY_MARGIN * rem,
+  y: EVERY_MARGIN * rem,
+  zoom: EVERY_ZOOM,
+});
 
 /**
  * The viewport that shows the top of one stage, or of one box, at a size to read: in the middle of the pane where
- * the pane holds its width, and from its left edge where it doesn't.
+ * the pane holds its width, and from its left edge where it doesn't. A stage of a network that runs
+ * from top to bottom stands in the middle of the height too, where the pane holds it. So the stage
+ * that the person goes to is the one in the middle of the view, however short it is.
  */
 export function topOf(
   pane: Dimensions,
   shown: Rect,
   range: ZoomRange,
   rem: number,
+  direction: NetworkDirection = 'right',
 ): ViewportTransform {
   const margin = STAGE_MARGIN.x * rem;
   const zoom = Math.min(
@@ -66,26 +65,49 @@ export function topOf(
     Math.max(STAGE_ZOOM, (pane.width - 2 * margin) / shown.width),
   );
   const left = Math.max(margin, (pane.width - shown.width * zoom) / 2);
-  return { x: left - shown.x * zoom, y: STAGE_MARGIN.y * rem - shown.y * zoom, zoom };
+  const highest = STAGE_MARGIN.y * rem;
+  const top =
+    direction === 'down' ? Math.max(highest, (pane.height - shown.height * zoom) / 2) : highest;
+  return { x: left - shown.x * zoom, y: top - shown.y * zoom, zoom };
 }
 
-/** The place in the row of the stage in the middle of the view, or -1 while every stage shows. */
-export function stageInView(viewport: ViewportTransform, pane: Dimensions, stages: Rect[]): number {
-  const [first, last] = [stages.at(0), stages.at(-1)];
-  if (first === undefined || last === undefined) {
-    return -1;
+/** How far a stage can be past the pane's edge, in pixels, and still show whole. */
+const EDGE = 1;
+
+/** Why the network zooms out no further, or none while a zoom out would show more of it. */
+function zoomEndOf(
+  { x, y, zoom }: ViewportTransform,
+  pane: Dimensions,
+  stages: Rect[],
+  rem: number,
+): ZoomEnd | undefined {
+  if (zoom > EVERY_ZOOM) {
+    return undefined;
   }
-  const { x, zoom } = viewport;
-  if (first.x * zoom + x >= 0 && (last.x + last.width) * zoom + x <= pane.width) {
-    return -1;
+  const isInView = (stage: Rect) => {
+    const left = x + stage.x * zoom;
+    const top = y + stage.y * zoom;
+    const right = left + stage.width * zoom;
+    return left >= -EDGE && right <= pane.width + EDGE && top >= -EDGE && top < pane.height;
+  };
+  if (stages.every(isInView)) {
+    return 'whole';
   }
-  const middle = (pane.width / 2 - x) / zoom;
-  const away = stages.map((each) => Math.max(each.x - middle, middle - each.x - each.width, 0));
-  return away.indexOf(Math.min(...away));
+  const every = everyStage(rem);
+  const isThere = Math.abs(x - every.x) <= EDGE && Math.abs(y - every.y) <= EDGE;
+  return isThere ? 'least' : undefined;
 }
+
+/** The place in their order of the stage in the middle of the view, or -1 while the titles alone show. */
+export const stageInView = (
+  viewport: ViewportTransform,
+  pane: Dimensions,
+  stages: Rect[],
+  direction: NetworkDirection = 'right',
+): number => (viewport.zoom < FAR_ZOOM ? -1 : middleStage(viewport, pane, stages, direction));
 
 /** Where `at` goes as the stretch around it moves: along with it inside, and beside it outside. */
-function along(at: number, from: [number, number], to: [number, number]): number {
+function stretched(at: number, from: [number, number], to: [number, number]): number {
   if (at <= from[0]) {
     return to[0] + at - from[0];
   }
@@ -95,27 +117,50 @@ function along(at: number, from: [number, number], to: [number, number]): number
   return to[0] + ((at - from[0]) / (from[1] - from[0])) * (to[1] - to[0]);
 }
 
-/**
- * Where a point of one layout sits in the other, by the box nearest to it. So what is under the
- * pointer stays there as the boxes swap between their forms and their titles.
- */
-export function carried(point: XYPosition, from: StageRects, to: StageRects): XYPosition {
-  let nearest: { away: number; at: XYPosition } | undefined;
-  for (const [id, box] of from.boxes) {
-    const there = to.boxes.get(id)!;
+/** The box nearest to a point of a layout, or none where there is no box. */
+function nearestTo(point: XYPosition, { boxes }: StageRects): string | undefined {
+  let nearest: { away: number; id: string } | undefined;
+  for (const [id, box] of boxes) {
     const away = Math.hypot(
       Math.max(box.x - point.x, 0, point.x - box.x - box.width),
       Math.max(box.y - point.y, 0, point.y - box.y - box.height),
     );
     if (nearest === undefined || away < nearest.away) {
-      const at = {
-        x: along(point.x, [box.x, box.x + box.width], [there.x, there.x + there.width]),
-        y: along(point.y, [box.y, box.y + box.height], [there.y, there.y + there.height]),
-      };
-      nearest = { away, at };
+      nearest = { away, id };
     }
   }
-  return nearest?.at ?? point;
+  return nearest?.id;
+}
+
+/**
+ * Where a point of one layout sits in the other, by the box nearest to it. So what is under the
+ * pointer stays there as the boxes swap between their forms and their titles.
+ */
+export function carried(point: XYPosition, from: StageRects, to: StageRects): XYPosition {
+  const nearest = nearestTo(point, from);
+  if (nearest === undefined) {
+    return point;
+  }
+  const box = from.boxes.get(nearest)!;
+  const there = to.boxes.get(nearest)!;
+  return {
+    x: stretched(point.x, [box.x, box.x + box.width], [there.x, there.x + there.width]),
+    y: stretched(point.y, [box.y, box.y + box.height], [there.y, there.y + there.height]),
+  };
+}
+
+/** What a viewport shows at `point`, which is in the pane's pixels. */
+const shownAt = ({ x, y, zoom }: ViewportTransform, point: XYPosition): XYPosition => ({
+  x: (point.x - x) / zoom,
+  y: (point.y - y) / zoom,
+});
+
+/** What is at `point`, in the pane's pixels, in both layouts. */
+function anchorAt(now: ViewportTransform, point: XYPosition, { near, far }: Layouts): Anchor {
+  const under = shownAt(now, point);
+  return now.zoom < FAR_ZOOM
+    ? { near: carried(under, far, near), far: under }
+    : { near: under, far: carried(under, near, far) };
 }
 
 /**
@@ -126,14 +171,13 @@ function zoomedStages(
   now: ViewportTransform,
   point: XYPosition,
   zoom: number,
-  { near, far }: { near: StageRects; far: StageRects },
+  layouts: Layouts,
 ): ViewportTransform {
-  const wasFar = now.zoom < FAR_ZOOM;
-  if (wasFar === zoom < FAR_ZOOM) {
+  const isFar = zoom < FAR_ZOOM;
+  if (now.zoom < FAR_ZOOM === isFar) {
     return zoomedAt(now, point, zoom);
   }
-  const under = { x: (point.x - now.x) / now.zoom, y: (point.y - now.y) / now.zoom };
-  const there = wasFar ? carried(under, far, near) : carried(under, near, far);
+  const there = anchorAt(now, point, layouts)[isFar ? 'far' : 'near'];
   return { x: point.x - there.x * zoom, y: point.y - there.y * zoom, zoom };
 }
 
@@ -146,7 +190,12 @@ export function useFar(props: { stages: boolean }): ComputedRef<boolean> {
 /** What the view of the stages reads of the editor. */
 export interface StagesDrawn {
   /** The network with its stages, from near and from far. */
-  staged: { near: Readonly<Ref<LaidOutNetwork>>; far: Readonly<Ref<LaidOutNetwork>> };
+  staged: {
+    near: Readonly<Ref<LaidOutNetwork>>;
+    far: Readonly<Ref<LaidOutNetwork>>;
+    /** Where the stages and the boxes sit as the network runs one way, whichever way it runs now. */
+    rectsIn: (direction: NetworkDirection) => Layouts;
+  };
   /** The size of each box, by its id, once it has measured itself. */
   heads: Readonly<Ref<Record<string, Dimensions>>>;
   /** How many pixels a rem is. */
@@ -168,103 +217,185 @@ function focusName(pane: HTMLElement, stage: string) {
 /** The zoom of a network of stages, which keeps a point of the view still. */
 function useStageZoom(
   range: () => ZoomRange,
-  { near, far }: { near: Readonly<Ref<StageRects>>; far: Readonly<Ref<StageRects>> },
+  layouts: Readonly<Ref<Layouts>>,
+  rem: Readonly<Ref<number>>,
+  glide: Glide,
 ) {
-  const { dimensions, setViewport, viewport } = useVueFlow();
-
-  /** Zooms, and keeps what is at `point`, in the pane's pixels, still. */
-  function zoomAbout(point: XYPosition, zoom: number) {
-    void setViewport(
-      zoomedStages(viewport.value, point, zoom, { near: near.value, far: far.value }),
-    );
-  }
+  const { dimensions, viewport } = useVueFlow();
 
   /** Zooms by a wheel with Ctrl held, as a pinch arrives, or with Command held. */
   function zoomByWheel(event: WheelEvent, point: XYPosition) {
     const deltaY = event.ctrlKey ? event.deltaY : event.deltaY * SCROLL_SHARE;
-    zoomAbout(
-      point,
-      pinchedZoom(viewport.value.zoom, { deltaY, deltaMode: event.deltaMode }, range()),
-    );
+    const now = viewport.value;
+    const zoom = pinchedZoom(now.zoom, { deltaY, deltaMode: event.deltaMode }, range());
+    glide.jump(zoomedStages(now, point, zoom, layouts.value));
   }
 
-  /** Zooms in, or out, by one press of its button, about the middle of the view. */
+  /**
+   * Zooms in, or out, by one press of its button, about the middle of the view. A press on the way
+   * of another adds its step to that one's.
+   */
   function zoomByButton(closer: boolean) {
-    const { width, height } = dimensions.value;
-    const zoom = viewport.value.zoom * (closer ? ZOOM_STEP : 1 / ZOOM_STEP);
-    zoomAbout({ x: width / 2, y: height / 2 }, Math.min(range().max, Math.max(range().min, zoom)));
+    const now = glide.headed.value;
+    const middle = { x: dimensions.value.width / 2, y: dimensions.value.height / 2 };
+    const zoom = Math.min(range().max, now.zoom * (closer ? ZOOM_STEP : 1 / ZOOM_STEP));
+    glide.to(zoomedStages(now, middle, zoom, layouts.value), anchorAt(now, middle, layouts.value));
   }
 
-  return { zoomByWheel, zoomByButton };
+  return {
+    zoomByWheel,
+    zoomByButton,
+    /** Why the network zooms out no further, or none while a zoom out would show more of it. */
+    zoomEnd: computed(() =>
+      zoomEndOf(glide.headed.value, dimensions.value, layouts.value.far.stages, rem.value),
+    ),
+    /** Whether the next press of Zoom Out is the last, which shows every stage. */
+    isLastOut: computed(() => glide.headed.value.zoom / ZOOM_STEP <= range().min),
+  };
+}
+
+/** Goes to every stage, and to the top of one. `stageTop` gives the viewport that shows the top of it. */
+function useStageGoals(
+  layouts: Readonly<Ref<Layouts>>,
+  stageTop: (stage: Rect) => ViewportTransform,
+  rem: Readonly<Ref<number>>,
+  glide: Glide,
+) {
+  const { dimensions, viewport } = useVueFlow();
+
+  /** Shows every stage, and with `glides` takes the box in the middle of the view straight there. */
+  function showEvery(glides: boolean) {
+    const every = everyStage(rem.value);
+    if (glides) {
+      const now = viewport.value;
+      const { width, height } = dimensions.value;
+      const middle = shownAt(now, { x: width / 2, y: height / 2 });
+      const box = nearestTo(middle, layouts.value[now.zoom < FAR_ZOOM ? 'far' : 'near']);
+      glide.to(every, box === undefined ? undefined : anchorOf(box, layouts.value));
+    } else {
+      glide.jump(every);
+    }
+  }
+
+  /** Glides to the top of the stage at this place in the row. */
+  function showTop(place: number) {
+    glide.to(stageTop(layouts.value.near.stages[place]!), anchorOfStage(place, layouts.value));
+  }
+
+  return {
+    /** Shows every stage, with a glide or at once. */
+    showEvery,
+    /** Glides to the top of the stage at this place in the row. */
+    showTop,
+  };
+}
+
+/** Shows a box of a network of stages at a size to read. */
+function useBoxView(
+  layouts: Readonly<Ref<{ near: StageRects; far: StageRects }>>,
+  measured: Readonly<Ref<boolean>>,
+  topIn: (box: Rect) => ViewportTransform,
+  went: (box: string) => void,
+  glide: Glide,
+) {
+  /**
+   * Shows a box at a size to read, with its top in view. A box that has gone moves nothing. The view
+   * glides there with `glides`, but not as the network opens.
+   */
+  function showBox(box: string, glides: boolean) {
+    const opens = !measured.value;
+    if (opens) {
+      // The view of every stage comes once each box has a size, so the box shows again after it.
+      watch(measured, () => showBox(box, false), { flush: 'post', once: true });
+    }
+    const rect = layouts.value.near.boxes.get(box);
+    if (rect === undefined) {
+      return;
+    }
+    if (glides && !opens) {
+      glide.to(topIn(rect), anchorOf(box, layouts.value));
+    } else {
+      glide.jump(topIn(rect));
+    }
+    went(box);
+  }
+
+  return showBox;
 }
 
 /** Moves the view of a network of stages, and says which stage is in the middle of it. */
 export function useStageView(
-  props: { stages: boolean; minZoom: number; maxZoom: number },
+  props: { stages: boolean; maxZoom: number; opensOn?: string; direction: NetworkDirection },
   { staged, heads, rem }: StagesDrawn,
   pane: Readonly<Ref<HTMLElement | null>>,
+  glide: Glide,
 ) {
-  const { dimensions, setViewport, viewport } = useVueFlow();
+  const { dimensions } = useVueFlow();
   const near = computed(() => rectsOf(staged.near.value.nodes));
   const far = computed(() => rectsOf(staged.far.value.nodes));
-  const range = () => ({ min: props.minZoom, max: props.maxZoom });
+  // Below the zoom that shows every stage, no title would be large enough to read.
+  const range = () => ({ min: EVERY_ZOOM, max: props.maxZoom });
   const at = computed(() =>
-    stageInView(
-      viewport.value,
-      dimensions.value,
-      (viewport.value.zoom < FAR_ZOOM ? far : near).value.stages,
-    ),
+    stageInView(glide.headed.value, dimensions.value, near.value.stages, props.direction),
   );
+  const layouts = computed(() => ({ near: near.value, far: far.value }));
+  /** The viewport that shows the top of a stage. */
+  const stageTop = (stage: Rect) =>
+    topOf(dimensions.value, stage, range(), rem.value, props.direction);
 
-  /** Shows every stage. */
-  function showEvery() {
-    const boxes = { near: staged.near.value.box, far: staged.far.value.box };
-    void setViewport(everyStage(dimensions.value, boxes, range()));
-  }
+  const { showEvery, showTop } = useStageGoals(layouts, stageTop, rem, glide);
+  /** The viewport that shows the top of a box. */
+  const boxTop = (box: Rect) => topOf(dimensions.value, box, range(), rem.value, props.direction);
+  const { went, ...turns } = useStageTurn(
+    props,
+    staged.rectsIn,
+    layouts,
+    { stageTop, boxTop, everyTop: () => everyStage(rem.value) },
+    glide,
+  );
+  const measured = computed(() => props.stages && isMeasured(near.value, heads.value));
+  const showBox = useBoxView(layouts, measured, boxTop, (box) => went(box), glide);
 
-  /** Shows the top of the stage at this place in the row. */
-  function showTop(place: number) {
-    const stage = near.value.stages[place]!;
-    void setViewport(topOf(dimensions.value, stage, range(), rem.value));
-  }
+  /** The place of a stage in the row, or -1 for one that is not there. */
+  const placeOf = (stage: string | undefined) => near.value.ids.indexOf(stage ?? '');
 
-  /** Shows a box at a size to read, with its top in view. */
-  function showBox(box: string) {
-    const rect = near.value.boxes.get(box)!;
-    void setViewport(topOf(dimensions.value, rect, range(), rem.value));
+  /**
+   * The viewport that shows every stage. For no place, it is the first view, on the top of the stage
+   * that the network opens on, or on every stage where it names none.
+   */
+  function homeOf(place: 'every' | undefined): ViewportTransform {
+    const first = place === 'every' ? undefined : near.value.stages[placeOf(props.opensOn)];
+    return first === undefined ? everyStage(rem.value) : stageTop(first);
   }
 
   /** Goes to the top of a stage, and with `focus` puts the focus on its name. */
   function goTo(stage: string, focus: boolean) {
-    const row = staged.near.value.nodes.filter(({ data }) => data!.staged!.stage === true);
-    showTop(row.findIndex(({ id }) => id === stage));
+    showTop(placeOf(stage));
     if (focus) {
       focusName(pane.value!, stage);
     }
   }
 
-  const { zoomByWheel, zoomByButton } = useStageZoom(range, { near, far });
-
-  // The frames have no height to read at before their boxes have measured themselves.
-  watch(() => props.stages && isMeasured(near.value, heads.value), showEvery, {
-    flush: 'post',
-    once: true,
-  });
+  const zooms = useStageZoom(range, layouts, rem, glide);
 
   return {
+    /** Whether there are stages, and every box in them has measured itself. */
+    measured,
+    /** Where the stages and the boxes sit, from near and from far. */
+    layouts,
     /** The place in the row of the stage in the middle of the view, or -1 while every stage shows. */
     at,
-    /** Shows every stage. */
+    /** Shows every stage, with a glide or at once. */
     showEvery,
-    /** Shows the top of the stage at this place in the row. */
+    /** The viewport that shows every stage, or the first view of the network. */
+    homeOf,
+    /** Glides to the top of the stage at this place in the row. */
     showTop,
-    /** Shows a box at a size to read, with its top in view. */
+    /** Shows a box at a size to read, with its top in view, with a glide or at once. */
     showBox,
     /** Goes to the top of a stage, and with `focus` puts the focus on its name. */
     goTo,
-    /** Zooms by a wheel with Ctrl held, as a pinch arrives, or with Command held. */
-    zoomByWheel,
-    /** Zooms in, or out, by one press of its button, about the middle of the view. */
-    zoomByButton,
+    ...zooms,
+    ...turns,
   };
 }

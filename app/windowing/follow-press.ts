@@ -66,6 +66,9 @@ function unmarkOnNextMove(page: Window) {
 export const isElement = (target: EventTarget | null): target is HTMLElement =>
   target !== null && 'setPointerCapture' in target;
 
+/** Whether an event is of a key, in whichever window of the app's the person pressed it. */
+export const isKey = (event: Event): event is KeyboardEvent => event.type === 'keydown';
+
 /**
  * Follows a press of the main button on `event.currentTarget`, in whichever window of the app's it
  * is. Nothing follows any other button, or a press with no element to capture the pointer.

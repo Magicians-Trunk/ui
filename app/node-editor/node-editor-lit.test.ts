@@ -147,6 +147,35 @@ describe('the lit path', () => {
     expect(pressed(page)).toEqual([undefined, undefined]);
   });
 
+  it('lights only what the press began on', async () => {
+    const page = await editor();
+    const item = (id: string) => box(page, 'b').find(`[data-item="${id}"]`);
+    const { element } = box(page, 'b');
+    // The browser sends the click of a press from one row to another to the box that holds both.
+    await item('x').trigger('pointerdown');
+    await box(page, 'b').trigger('click', { detail: 1 });
+    expect(pressed(page)).toEqual([undefined, undefined]);
+    await box(page, 'a').find('input').trigger('pointerdown');
+    await box(page, 'a').trigger('click', { detail: 1 });
+    expect(pressed(page)).toEqual([undefined, undefined]);
+    const pressBox = async () => {
+      await box(page, 'a').trigger('pointerdown');
+      await box(page, 'a').trigger('click', { detail: 1 });
+    };
+    await pressBox();
+    expect(pressed(page)).toEqual(['a', undefined]);
+    await pressBox();
+    expect(pressed(page)).toEqual([undefined, undefined]);
+    await item('x').trigger('pointerdown');
+    await item('x').trigger('click', { detail: 1 });
+    expect(pressed(page)).toEqual(['b', 'x']);
+    // A screen reader's press has no pointer, so an older one says nothing of it.
+    await item('x').trigger('pointerdown');
+    element.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    await drawn();
+    expect(pressed(page)).toEqual(['b', undefined]);
+  });
+
   it('lights a row, an item that the app draws, and a frame in a stage', async () => {
     const page = await editor();
     const row = page.find('[data-network] li[data-item="one"]');
@@ -165,6 +194,22 @@ describe('the lit path', () => {
     await frame.trigger('click');
     expect(pressed(page)).toEqual(['part', undefined]);
     expect(frame.attributes('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the light on Escape in a select with a choice that is off', async () => {
+    const settings = {
+      schema: { type: 'object', properties: { flour: { title: 'Flour', enum: ['rye', 'oat'] } } },
+      data: {},
+      unavailableChoices: { flour: [{ choice: 'oat', reason: 'No oats are left.' }] },
+    };
+    const page = await editor({
+      nodes: [step('first', { kind: 'stage', nodes: [step('a', { settings })] })],
+      wires: [],
+    });
+    await box(page, 'a').trigger('click');
+    escape(box(page, 'a').find('[role=combobox]').element);
+    await drawn();
+    expect(pressed(page)).toEqual(['a', undefined]);
   });
 
   it('puts the light out on the empty canvas, and on Escape but in a field', async () => {
@@ -237,6 +282,21 @@ describe('the lit path', () => {
     await page.setProps({ lit: { nodes: ['a', 'c'], wires: ['a-c'] } });
     expect(wires()).toEqual(['a-b', 'a-c', 'c-d']);
     expect(page.find('[data-wire][data-on]').text()).toBe('Crosses');
+  });
+
+  it('draws a lit wire between two stages round the boxes, from top to bottom', async () => {
+    const page = await editor({ lit: { nodes: ['a', 'c'], wires: ['a-c'] } });
+    const lineOf = (id: string) =>
+      page.find(`[data-id="${id}"] .vue-flow__edge-path`).attributes('d');
+    const inside = lineOf('a-b');
+    expect(lineOf('a-c')).toContain('C');
+    await page.setProps({ direction: 'down' });
+    await drawn();
+    // Straight lines through the points of its way, with no curve.
+    expect(lineOf('a-c')).toMatch(/^M[\d. ]+(L[\d. ]+)+$/);
+    expect(page.find('[data-id="a-c"]').text()).toBe('Crosses');
+    expect(page.find('[data-id="a-c"] .vue-flow__edge-interaction').exists()).toBe(false);
+    expect(lineOf('a-b')).toBe(inside);
   });
 
   it('says what the app says at its foot, which a screen reader hears', async () => {
