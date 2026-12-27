@@ -116,8 +116,10 @@ function rowErrors() {
 /** Gives the form's errors and its reason: the schema's errors, then those of the rows. */
 function report() {
   const { errors: checked } = now.value;
-  errors.value = [checked, rowErrors()].flat().filter((error) => error !== undefined);
-  reason.value = sendReason(errors.value);
+  const found = [checked, rowErrors()].flat().filter((error) => error !== undefined);
+  // The models hold a parent's values, which stay as they were until the parent renders again.
+  errors.value = found;
+  reason.value = sendReason(found);
 }
 watch(kept, report);
 watch(

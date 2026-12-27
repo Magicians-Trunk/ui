@@ -1,3 +1,4 @@
+import { defineNuxtConfig } from 'nuxt/config';
 import { fileURLToPath } from 'node:url';
 import { devWorkerOnPort } from './nitro-dev-worker.ts';
 

@@ -36,7 +36,7 @@ const props = defineProps<{
   /** How its parts look, beside the document and slid over it alike. */
   ui: { header: string; body: string; footer?: string };
   /** What its drawer gets besides. */
-  menu?: SlideoverProps;
+  menu?: Omit<SlideoverProps, 'side'> & { side?: Side };
   /** Why it waits, if it does: its parts stay inert and busy, and it says why. */
   waiting?: string;
   /** The area that its tooltips belong to, beside the document and slid over it alike. */

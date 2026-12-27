@@ -2,7 +2,8 @@ import { createAjv, RuleEffect } from '@jsonforms/core';
 import type { ControlElement, JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import type { JsonFormsChangeEvent } from '@jsonforms/vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import MagiciansJsonForms from './MagiciansJsonForms.vue';
 import { sendReason } from './send-reason.ts';
 
@@ -278,6 +279,34 @@ describe('MagiciansJsonForms', () => {
     expect(form.emitted<[string | undefined]>('update:reason')?.at(-1)?.[0]).toBe(
       'Up to 5 characters',
     );
+  });
+
+  it('gives its reason with the errors of the same change, to a parent that holds both', async () => {
+    const said: [number | undefined, string | undefined][] = [];
+    const errors = ref<JsonFormsChangeEvent['errors']>([]);
+    const reason = ref<string>();
+    const form = { schema, uischema: control('note'), data: { title: 'Groceries' } };
+    const parent = await mountSuspended(
+      defineComponent(
+        () => () =>
+          h(MagiciansJsonForms, {
+            ...form,
+            errors: errors.value,
+            reason: reason.value,
+            'onUpdate:errors': (now) => (errors.value = now),
+            'onUpdate:reason': (now) => (reason.value = now),
+          }),
+      ),
+    );
+    for (const text of ['abcdef', 'abc']) {
+      await parent.find('input').setValue(text);
+      await nextTick();
+      said.push([errors.value?.length, reason.value]);
+    }
+    expect(said).toEqual([
+      [1, 'Up to 5 characters'],
+      [0, undefined],
+    ]);
   });
 
   it('counts in a multi-line field too, and not in a field without a maxLength', async () => {

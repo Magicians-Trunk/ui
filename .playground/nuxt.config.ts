@@ -1,3 +1,5 @@
+import { defineNuxtConfig } from 'nuxt/config';
+
 /** Dev/test host for the layer. Dev-only modules live here, so consumers never inherit them. */
 export default defineNuxtConfig({
   extends: ['..'],

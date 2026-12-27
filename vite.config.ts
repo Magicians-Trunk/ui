@@ -3,12 +3,18 @@ import { checkTasks } from '@magicians/config/check-tasks';
 import { fmt } from '@magicians/config/format';
 import { lint } from '@magicians/config/lint';
 
-const checks = checkTasks(import.meta.dirname, {
-  build: 'storybook build -o storybook-static',
-  typecheck: ['nuxt typecheck .playground', 'tsc -p tsconfig.desktop.json'],
-  test: {},
-  lint: 'vp lint',
-});
+const checks = checkTasks(
+  import.meta.dirname,
+  {
+    build: 'storybook build -o storybook-static',
+    typecheck: ['nuxt typecheck .playground', 'tsc -p tsconfig.desktop.json'],
+    test: {},
+    lint: 'vp lint',
+  },
+  {
+    generated: ['storybook-static'],
+  },
+);
 
 /**
  * The task that writes the playground's `.nuxt`, where the lint's types, the reference and
