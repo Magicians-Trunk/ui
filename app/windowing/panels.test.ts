@@ -67,6 +67,26 @@ describe("MagiciansPanelTabs' widths", () => {
 
 const rightClick = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 
+describe("MagiciansPanelTabs' button that adds a tab", () => {
+  it('stands right after the last tab, and the rest of the bar still carries the group', async () => {
+    const wrapper = await mountSuspended(MagiciansPanelTabs, {
+      props: { tabs, active: 'details', label: 'Inspector' },
+      slots: { add: () => 'Add' },
+    });
+    const list = wrapper.get<HTMLElement>('[role=tablist]');
+    expect(list.element.style.flex).toBe(`0 1 ${tabs.length * metrics.maxTab}rem`);
+    expect(list.element.nextElementSibling!.textContent).toBe('Add');
+    await wrapper.get('[data-slot=bar-rest]').trigger('pointerdown');
+    expect(wrapper.emitted('pressBar')).toHaveLength(1);
+  });
+
+  it('is not there without one, and the list fills the bar', async () => {
+    const wrapper = await mountTabs();
+    expect(wrapper.find('[data-slot=add-tab]').exists()).toBe(false);
+    expect(wrapper.get('[role=tablist]').classes()).toContain('flex-1');
+  });
+});
+
 describe('MagiciansPanelTabs', () => {
   it('names its list, and marks the active tab, the one the keyboard reaches', async () => {
     const wrapper = await mountTabs();

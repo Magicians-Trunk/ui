@@ -9,6 +9,7 @@ import type { DropdownMenuItem, DropdownMenuSlots } from '@nuxt/ui';
 import { computed, getCurrentInstance } from 'vue';
 import { withoutInlineReasons } from './menu-items.ts';
 import MenuGroupMark from './MenuGroupMark.vue';
+import { labels } from './menu-stretches.ts';
 import { labelIn, titledLabels, titleIn } from './submenu-titles.ts';
 import { UDropdownMenu } from '#components';
 
@@ -33,7 +34,7 @@ const opener = (): Element | null => here.proxy!.$el.nextElementSibling;
       <slot name="content-top" v-bind="scope" />
     </template>
     <template v-for="name in passed()" #[name]="scope">
-      <span v-if="titleIn(name, scope)" :title="titleIn(name, scope)">
+      <span v-if="titleIn(name, scope)" :ref="labels(scope)" :title="titleIn(name, scope)">
         <slot :name="name" v-bind="scope">{{ labelIn(scope, $attrs) }}</slot>
       </span>
       <slot v-else :name="name" v-bind="scope" />

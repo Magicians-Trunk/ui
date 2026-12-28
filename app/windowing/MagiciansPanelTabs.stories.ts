@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
+import MagiciansToolButton from '../toolbar/MagiciansToolButton.vue';
 import MagiciansPanelControls from './MagiciansPanelControls.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 
@@ -99,5 +100,27 @@ export const Buttons: StoryObj<typeof MagiciansPanelTabs> = {
           <p class="bg-default p-3 text-sm">The details of the document.</p>
         </div>
       </div>`,
+  }),
+};
+
+/** The button that adds a tab, right after the last one. */
+export const WithAdd: StoryObj<typeof MagiciansPanelTabs> = {
+  args: {
+    label: 'Open documents',
+    active: 'draft',
+    tabs: [
+      { id: 'draft', title: 'Chapter One', says: 'Shows Chapter One', closable: true },
+      { id: 'history', title: 'History', says: 'Shows History', closable: true },
+    ],
+  },
+  render: (args) => ({
+    components: { MagiciansPanelTabs, MagiciansToolButton },
+    setup: () => ({ args }),
+    template: `
+      <MagiciansPanelTabs v-bind="args">
+        <template #add>
+          <MagiciansToolButton icon="i-lucide-plus" label="Add Tab" says="Adds a tab to this group" />
+        </template>
+      </MagiciansPanelTabs>`,
   }),
 };

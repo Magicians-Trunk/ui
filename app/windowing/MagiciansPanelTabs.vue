@@ -18,7 +18,8 @@
  * as an icon-only button greys out (`ICON_DISABLED_LOOK`). A preview tab has its name in italics
  * after an eye, and a double click on it asks the app to keep it. A bar with more tabs than fit
  * scrolls sideways, and a button past its tabs lists them all (`PanelTabsList`). A press on a tab
- * that the bar cuts off scrolls it into sight, and the click after it never closes the tab.
+ * that the bar cuts off scrolls it into sight, and the click after it never closes the tab. An app
+ * puts the button that adds a tab in the `add` slot, right after the last tab.
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import USkeleton from '@nuxt/ui/components/Skeleton.vue';
@@ -121,6 +122,9 @@ function clicked(event: MouseEvent, panel: string) {
     activate(panel);
   }
 }
+
+/** With a button after the last tab, the list is only as wide as its tabs, and the bar's rest is empty. */
+const listWidth = computed(() => `${props.tabs.length * metrics.maxTab}rem`);
 
 const list = useTemplateRef<HTMLElement>('list');
 const more = useTemplateRef<HTMLElement>('more');
@@ -275,7 +279,9 @@ const describedAs = (tab: PanelTab) =>
       ref="list"
       role="tablist"
       :aria-label="label"
-      class="relative flex min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      class="relative flex min-w-0 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      :class="!$slots.add && 'flex-1'"
+      :style="$slots.add ? { flex: `0 1 ${listWidth}` } : undefined"
       @keydown="stepped"
       @pointerdown="barPressed"
     >
@@ -369,6 +375,12 @@ const describedAs = (tab: PanelTab) =>
         @ask="askedForList"
       />
     </div>
+    <template v-if="$slots.add">
+      <div class="flex shrink-0 items-center px-1 text-muted" data-slot="add-tab">
+        <slot name="add" />
+      </div>
+      <div class="flex-1" data-slot="bar-rest" @pointerdown="emit('pressBar', $event)" />
+    </template>
     <!-- Its line sits on the divider of a last tab that reaches it, so the two are never double. -->
     <div
       class="relative flex shrink-0 items-center gap-0.5 px-1 text-muted empty:hidden"

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Component } from 'vue';
+import { opensLater } from './menu-items.ts';
+import { STRETCH } from './menu-stretches.ts';
 import MagiciansContextMenu from './MagiciansContextMenu.vue';
 import MagiciansDropdownMenu from './MagiciansDropdownMenu.vue';
 import { mountInApp } from '../../test/in-app.ts';
@@ -57,6 +59,30 @@ describe('MagiciansDropdownMenu', () => {
     await runTimers();
     expect(document.body.querySelector('[data-testid=more]')).not.toBeNull();
     drawnWithoutReasons();
+    page.unmount();
+  });
+
+  it('makes a submenu made later as the person opens the menu over it', async () => {
+    const made: string[] = [];
+    const folder = (name: string, depth: number): object =>
+      opensLater({ label: name, title: `Opens ${name}` }, () => {
+        made.push(name);
+        return [[folder(`${name}.${depth}`, depth + 1)]];
+      });
+    const page = await mountInApp(MagiciansDropdownMenu, {
+      props: { items: [[folder('Draft', 1)]] },
+      slots: { default: () => h('button', { 'data-testid': 'more' }, 'More') },
+    });
+    expect(made).toEqual([]);
+    fakeTimers();
+    const more = document.body.querySelector<HTMLElement>('[data-testid=more]')!;
+    more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await runTimers();
+    expect(made).toEqual(['Draft']);
+    item('Draft').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await runTimers();
+    expect(item('Draft.1').querySelector('[title]')!.getAttribute('title')).toBe('Opens Draft.1');
+    expect(made).toEqual(['Draft', 'Draft.1']);
     page.unmount();
   });
 });
@@ -129,6 +155,19 @@ const groups = () =>
   [...document.querySelectorAll<HTMLElement>('[role=menu]')].map(
     (each) => each.dataset.tooltipGroup,
   );
+
+describe.each(MENUS)('%s, for an item with a check', (_name, menu) => {
+  it('gives it its title, on its label', async () => {
+    const adds = 'Adds History to this group';
+    const page = await openIn(menu, {
+      items: [{ label: 'History', title: adds, type: 'checkbox', checked: true }],
+    });
+    const history = document.querySelector<HTMLElement>('[role=menuitemcheckbox]')!;
+    expect(history.textContent).toBe('History');
+    expect(history.querySelector('[title]')?.getAttribute('title')).toBe(adds);
+    page.unmount();
+  });
+});
 
 describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
   it('gives it its title, on its label', async () => {
@@ -212,5 +251,48 @@ describe.each(MENUS)('%s, for an item that opens a submenu', (_name, menu) => {
     const none = await openIn(menu, { items: ITEMS });
     expect(groups()).toEqual([undefined]);
     none.unmount();
+  });
+});
+
+/** How many items a menu's one submenu draws. */
+const drawn = () => document.querySelectorAll('[role=menuitem]').length - 1;
+const press = (key: string, on: Element) =>
+  on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+describe.each(MENUS)('%s, with a long submenu', (_name, menu) => {
+  it('draws one stretch as it opens, the next near its end, and starts again', async () => {
+    const count = STRETCH * 2 + 1;
+    const many = Array.from({ length: count }, (_, at) => ({ label: `Item ${at}` }));
+    const page = await openIn(menu, {
+      items: [[opensLater({ label: 'Draft', title: 'Opens Draft' }, () => [many])]],
+    });
+    press('ArrowRight', item('Draft'));
+    await runTimers();
+    expect(drawn()).toBe(STRETCH);
+    item('Item 1').focus();
+    await runTimers();
+    expect(drawn()).toBe(STRETCH);
+    item(`Item ${STRETCH - 1}`).focus();
+    await runTimers();
+    expect(drawn()).toBe(STRETCH * 2);
+    const list = item('Item 1').closest('[data-slot=viewport]')!;
+    const scrolledTo = (top: number) =>
+      Object.defineProperties(list, {
+        scrollHeight: { configurable: true, value: 1000 },
+        clientHeight: { configurable: true, value: 100 },
+        scrollTop: { configurable: true, value: top },
+      }).dispatchEvent(new Event('scroll'));
+    scrolledTo(300);
+    await runTimers();
+    expect(drawn()).toBe(STRETCH * 2);
+    scrolledTo(850);
+    await runTimers();
+    expect(drawn()).toBe(count);
+    press('ArrowLeft', item('Item 1'));
+    await runTimers();
+    press('ArrowRight', item('Draft'));
+    await runTimers();
+    expect(drawn()).toBe(STRETCH);
+    page.unmount();
   });
 });

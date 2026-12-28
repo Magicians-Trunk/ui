@@ -153,7 +153,7 @@ vp run live:check
 * [ICON\_DISABLED\_LOOK](https://magicianstrunk.org/ui/reference/api/app/theme/disabled-look/variables/ICON_DISABLED_LOOK) - an icon-only button that the person can't use draws its icon in grey at full strength, at 3:1 on the page and on a raised surface, apart from an enabled icon. The theme gives Nuxt UI's icon-only buttons the same look. Where the person's computer asks for more contrast, the grey is stronger, and the icon still draws at full strength.
 * MagiciansTitleBar - a window's own title bar, across its top, with the window's name in its centre and the window's own buttons at its end. The name's tooltip says more where there is more, such as where a project is on the computer. In the desktop app on macOS, the bar leaves the window's buttons their room at its start. See Windowing, The window's own bar.
 * MagiciansConfirm - a button that asks first, in a dialog, and acts only when the person says so. The dialog's button is named for the action, and "Not now" closes it and does nothing. The dialog can first read what it shows, with a skeleton while it reads, and it says why when the read fails. While its own command runs, the button says what it is doing and waits. While another command runs on the same thing, or the button can't act yet, a press does nothing, and its tooltip says why. The page runs the action, and shows any failure itself.
-* MagiciansContextMenu and MagiciansDropdownMenu - Nuxt UI's right-click menu and dropdown menu, as every app draws them. An item that the person can't choose shows only its label. It opens no submenu, and shows no arrow for one. Any other item that opens a submenu passes on its `title` too, which the page's tooltip shows where its group asks for it (see: MagiciansTooltip). A menu takes the `data-tooltip-group` mark of the area that it opens from, so its tooltips follow that group. The reason of an item that the person can't choose is its tooltip and its screen-reader description, never a line under it.
+* MagiciansContextMenu and MagiciansDropdownMenu - Nuxt UI's right-click menu and dropdown menu, as every app draws them. An item that the person can't choose shows only its label. It opens no submenu, and shows no arrow for one. Any other item that opens a submenu passes on its `title` too, which the page's tooltip shows where its group asks for it (see: MagiciansTooltip). `opensLater` makes an item whose submenu the menu builds only as it draws the item. So a menu can hold a tree of thousands of items. A menu takes the `data-tooltip-group` mark of the area that it opens from, so its tooltips follow that group. The reason of an item that the person can't choose is its tooltip and its screen-reader description, never a line under it. A submenu made with `opensLater` draws its first 100 items, and the next 100 each time the person nears the end.
 * Native controls - MagiciansNativeCheckbox, MagiciansNativeRadios, MagiciansNativeSelect and MagiciansNativeNumber are the system's own tick box, radios, select and number field, in the theme. Each shows the value that the page gives it, so a change that the page doesn't take goes back. A tick box can be a switch to a screen reader. Radios sit under a legend that names what they choose, and can be cards with a description each. A card shows three lines of its description, and the whole of it is its tooltip. A number field takes only the numbers that its limits allow, and an optional one can be left empty. A select in a form field takes the field's label. While the person can't use the tick box, the radios or the number field, it stays in reach of the keyboard, a change does nothing, and its tooltip says why. One radio can be off on its own, with its own reason.
 * MagiciansSelect - a select where some choices can't be chosen now, each with its reason. Such a choice stays in reach of the arrow keys and a screen reader, dimmed, and a choice of it does nothing. Its reason is its screen-reader description, and the select's tooltip lists every reason. A choice can have a note under it instead, can show in grey italic when its value follows from elsewhere, and can have a MagiciansSwatch of its colour. Where every choice can be chosen, the native select serves.
 * MagiciansSwatch - a dot of a colour, before the label that names it. A screen reader reads the label and not the dot, so the colour is never the only signal. A thin ring keeps a pale colour in sight against the page.
@@ -188,7 +188,7 @@ The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/in
 * View - one page or tool, such as a dashboard, the Binder or the Inspector. What it is never decides where it can go.
 * Editor - a document open in a tab. Editors and views mix in any group, and move the same way.
 * Editor group - a place with a tab bar, which holds editors and views. One tab shows at a time. The active editor group is the one with the focus.
-* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end. Each tab has a cell of its own, with a divider. The chosen tab has the colour of its panel, and no line parts the two. In the group with the focus, a bar in the primary colour runs along the top of the chosen tab too. A line sets the tabs apart from the buttons, Move into New Window and Collapse to a strip. Their icons are smaller than a tab's symbol. Each one's tooltip says what it does, with its keys where the app gives them.
+* Tab bar - the row of tabs across the top of an editor group, with the group's own buttons at its end. In an app that has one, a button after the last tab, the +, adds a tab to the group. Each tab has a cell of its own, with a divider. The chosen tab has the colour of its panel, and no line parts the two. In the group with the focus, a bar in the primary colour runs along the top of the chosen tab too. A line sets the tabs apart from the buttons, Move into New Window and Collapse to a strip. Their icons are smaller than a tab's symbol. Each one's tooltip says what it does, with its keys where the app gives them.
 * Split - editor groups or splits, side by side or one over another, with a sash between each two. A split holds splits of its own, with no limit.
 * Sash - the edge between two parts of a split, which resizes them.
 * Strip - what a folded editor group or split leaves in its place: a bar with a button for each of its tabs.
@@ -202,7 +202,8 @@ The [layout](https://magicianstrunk.org/ui/reference/api/app/windowing/layout/in
 * useSplitWindow - a window of editor groups and splits. It works out where each group, sash and strip goes, and folds groups to fit.
 * usePanelDrag - carries a tab or a whole editor group, and drops it where it lands.
 * MagiciansPanelPlace - an editor group in its place, as its strip while it is folded, or as a drawer in a narrow window.
-* MagiciansPanelTabs - a tab bar. It measures its tabs with useNamesFit, useTabsOverflow, useStripSize and useScrolledPress.
+* MagiciansPanelTabs - a tab bar. It measures its tabs with useNamesFit, useTabsOverflow, useStripSize and useScrolledPress. Its `add` slot takes the app's own + button.
+* MagiciansPanelHistory - the Back and Forward buttons of a tab bar.
 * MagiciansPanelControls - the Move into New Window button of a tab bar.
 * MagiciansPanelCollapse - the Collapse to a strip button of a tab bar.
 * MagiciansPanelStrip - the strip of a folded group or split.
@@ -281,6 +282,14 @@ A preview tab shows an item until the next preview takes its place. A group has 
 
 * Focus a group - Focus Group 1 to Focus Group 9 moves the focus to that group, in the order the layout holds them. Focus Group Left, Right, Above and Below move it to the group on that side.
 * Show or hide a place - each place has a command that shows it, or hides it to its strip: Show Primary Side Bar, Show Secondary Side Bar and Show Panel. On a Mac its menu item says Hide while the place shows.
+
+### Back and Forward
+
+An app can give each editor group a history of what the group showed. Its Back and Forward buttons come first among the group's own buttons, at the end of the tab bar.
+
+* Where they go - each button's tooltip names the place, such as "Goes back to Install". With nowhere to go, the button is disabled, and its tooltip says why.
+* The list of steps - a right-click on a button lists its steps, the nearest first. A choice there goes to that step.
+* A split - the new group starts with a copy of the history of the group that it came from.
 
 ### Windows of their own
 

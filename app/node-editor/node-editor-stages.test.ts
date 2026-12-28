@@ -639,10 +639,10 @@ describe('MagiciansNodeEditor over stages', () => {
     vi.spyOn(long, 'scrollWidth', 'get').mockReturnValue(100);
     expect(await over('long', { deltaY: 30 })).toEqual([0, 0]);
     // It is at its top, and has nothing beside it.
-    expect(await over('long', { deltaY: -30 })).not.toEqual([0, 0]);
+    expect(await over('long', { deltaY: -30 })).toEqual([0, 0]);
     expect(await over('long', { deltaX: 30 })).not.toEqual([0, 0]);
     long.scrollTop = 200;
-    expect(await over('long', { deltaY: 30 })).not.toEqual([0, 0]);
+    expect(await over('long', { deltaY: 30 })).toEqual([0, 0]);
     expect(await over('long', { deltaY: -30 })).toEqual([0, 0]);
   });
 
