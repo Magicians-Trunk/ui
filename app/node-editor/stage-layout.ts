@@ -4,16 +4,17 @@
  * edge and one size. The boxes of a frame flow down its columns from the top, with the same gap
  * between each, and a frame can hold frames. A fat arrow stands between each stage and the next.
  */
-import { MarkerType, Position } from '@vue-flow/core';
+import { MarkerType } from '@vue-flow/core';
 import type { Dimensions, Edge, Node, Rect, XYPosition } from '@vue-flow/core';
 import type { HeldNode, LaidOutNetwork, PlacedNode } from './expand.ts';
-import { EDITOR_NODE_TYPE, MUTED_NODE, inOrder, kindOf, toEdges } from './network.ts';
+import { EDITOR_NODE_TYPE, MUTED_NODE, inOrder, kindOf, stageLine, toEdges } from './network.ts';
 import type { Network } from './network.ts';
+import { columnsOf, sidesIn, uncovered } from './stage-columns.ts';
 import { wireWay } from './stage-wires.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
 /** The Vue Flow node types that a frame and a fat arrow draw as. */
-const FRAME_NODE_TYPE = 'frame';
+export const FRAME_NODE_TYPE = 'frame';
 const ARROW_NODE_TYPE = 'arrow';
 /** The Vue Flow edge type that a wire over stages draws as. */
 const WIRE_EDGE_TYPE = 'wire';
@@ -39,7 +40,7 @@ export const FAR_ZOOM = 0.5;
 export const STAGE_ROOM = {
   /** The width of a box that gives none, and of a frame that shows no box, at a size to read. */
   box: 12,
-  /** Under a box or a frame's last box, where the buttons that add a node stand. */
+  /** Under a box, for its row of buttons that add a node, and in a frame for each of its own. */
   adds: 1.75,
   /**
    * At a size to read: between a frame's edge and its boxes, between two columns, between two
@@ -120,31 +121,6 @@ function roomIn({ far, direction }: StageLayout) {
   return far.stacked ? STAGE_ROOM.stacked : STAGE_ROOM.far;
 }
 
-/** The nodes of a frame in its columns, from left to right. */
-function columnsOf(nodes: EditorNode[]): EditorNode[][] {
-  const columns = new Map<number, EditorNode[]>();
-  for (const node of nodes) {
-    const at = node.column ?? 0;
-    columns.set(at, [...(columns.get(at) ?? []), node]);
-  }
-  return [...columns].toSorted(([one], [other]) => one - other).map(([, column]) => column);
-}
-
-/**
- * The sides that a frame's wires use: the bottom of a box and the top of the next where they stand
- * in one column, and the right and the left where they don't.
- */
-function sidesIn(wires: EditorWire[], nodes: EditorNode[], stacked: boolean) {
-  const column = new Map(nodes.map((node) => [node.id, stacked ? 0 : (node.column ?? 0)]));
-  const down = wires.filter(({ from, to }) => column.get(from.node) === column.get(to.node));
-  const above = new Set(down.map(({ from }) => from.node));
-  const below = new Set(down.map(({ to }) => to.node));
-  return (id: string) => ({
-    input: below.has(id) ? Position.Top : Position.Left,
-    output: above.has(id) ? Position.Bottom : Position.Right,
-  });
-}
-
 /** Where the boxes of a frame sit from its corner, and how large they make it. */
 function placesIn(
   frame: EditorNode,
@@ -186,7 +162,8 @@ function placesIn(
     x += width + columns * rem;
   }
   const adds = { x: pad, y: first ?? bottom };
-  const under = given.open.includes(frame.id) ? roomOf(frame) : 0;
+  // The buttons of a frame stand one under another, since it can be narrower than a row of them.
+  const under = given.open.includes(frame.id) ? roomOf(frame) * (frame.adds?.length ?? 0) : 0;
   if (under > 0) {
     bottom = Math.max(bottom, adds.y + under + pad);
   }
@@ -206,21 +183,23 @@ function takeIn(into: Omit<FlowedFrame, 'size' | 'adds'>, held: FlowedFrame) {
 /** The height of a frame's heading, in pixels. */
 const headOf = (given: StageLayout) => roomIn(given).head * given.rem;
 
-/** The wires of a stage, in its colour, or those that leave it for another stage. */
-const drawnIn = (
+/** The wires of a stage, in the colour of its lines, or those that leave it for another stage. */
+function drawnIn(
   wires: EditorWire[],
   colour: string | undefined,
   zIndex: number,
   crosses: boolean,
-): Edge<DrawnWire>[] =>
-  toEdges(wires).map((edge) => ({
+): Edge<DrawnWire>[] {
+  const line = colour && stageLine(colour);
+  return toEdges(wires).map((edge) => ({
     ...edge,
     type: WIRE_EDGE_TYPE,
     zIndex,
-    markerEnd: { type: MarkerType.ArrowClosed, color: colour },
-    style: { stroke: colour },
+    markerEnd: { type: MarkerType.ArrowClosed, color: line },
+    style: { stroke: line },
     data: { crosses },
   }));
+}
 
 /** Lays out what a frame holds, in its stage's colour. A folded or an empty frame holds nothing. */
 function flowed(
@@ -237,11 +216,12 @@ function flowed(
       .map((node) => [node.id, flowed(node, colour, depth + 1, given)]),
   );
   const { places, adds, size } = placesIn(frame, nodes, inner, given);
-  const sidesOf = sidesIn(wires, nodes, given.far?.stacked === true);
+  const isStacked = given.far?.stacked === true;
+  const sidesOf = sidesIn(wires, nodes, isStacked);
   const held: FlowedFrame = {
     nodes: [],
     // Vue Flow draws a frame's boxes one level above the frame, and its wires go there too.
-    edges: drawnIn(wires, colour, depth, false),
+    edges: drawnIn(uncovered(wires, places, isStacked), colour, depth, false),
     holders: new Map(nodes.map((node) => [node.id, { node, holder: frame.id }])),
     wires: [...wires],
     size,
@@ -409,7 +389,7 @@ export function cornerIn(nodes: Node<PlacedNode>[], id: string): XYPosition {
 }
 
 /** Where each node of a layout sits, by its id, from the layout's own corner. */
-function placesOf(nodes: Node<PlacedNode>[]): Map<string, Rect> {
+export function placesOf(nodes: Node<PlacedNode>[]): Map<string, Rect> {
   const every = new Map(nodes.map((node) => [node.id, node]));
   return new Map(
     nodes.map((node) => [node.id, { ...cornerOf(node, every), ...node.data!.staged!.size }]),

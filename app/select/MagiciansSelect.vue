@@ -67,8 +67,15 @@ const shown = computed(() =>
 const swatched = computed(() => props.items.some(({ swatch }) => swatch !== undefined));
 const chosen = computed(() => props.items.find(({ value }) => value === model.value));
 
-/** The value shown dimmed, when the row chosen is. */
-const valueLook = computed(() => (chosen.value?.dimmed === true ? { value: DIMMED } : undefined));
+/** The open list is as wide as its longest row, where the select is narrower. */
+const LIST =
+  'w-auto min-w-(--reka-select-trigger-width) max-w-(--reka-select-content-available-width)';
+
+/** The width of the list, and the value shown dimmed, when the row chosen is. */
+const look = computed(() => ({
+  content: LIST,
+  ...(chosen.value?.dimmed === true ? { value: DIMMED } : {}),
+}));
 
 /**
  * Nuxt UI's rows take only the look and handlers they get. So while the list is open, each
@@ -109,7 +116,7 @@ watchPostEffect(() => {
     v-model="model"
     :items="shown"
     :title="title"
-    :ui="valueLook"
+    :ui="look"
   >
     <template v-if="swatched" #leading>
       <MagiciansSwatch v-if="chosen?.swatch" :colour="chosen.swatch" />

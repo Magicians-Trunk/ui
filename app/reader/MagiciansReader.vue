@@ -168,6 +168,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     <MagiciansPanelPlace
       :id="pagesGroup.group.id"
       v-model:open="pagesOpen"
+      under-title-bar
       side="left"
       :upright="pagesGroup.upright"
       :collapsed="pagesGroup.folded"
@@ -217,6 +218,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
       v-if="contentsGroup && contentsPanel"
       :id="contentsGroup.group.id"
       v-model:open="contentsOpen"
+      under-title-bar
       side="right"
       :upright="contentsGroup.upright"
       :collapsed="contentsGroup.folded"

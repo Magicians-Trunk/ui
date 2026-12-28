@@ -5,8 +5,8 @@
  * it, so it grows with the zoom and the text size, as the system's own tooltip does not. The
  * pointer's tooltip sits where the pointer was as it showed, below the cursor, as the system's help
  * tags do. The keyboard's sits beside its control, and a menu item's beside the menu. The pointer
- * can cross onto it and rest there, and it stays. It goes when what is under it uses the wheel for
- * itself, as a node editor that pans does, since its control then moves away.
+ * can cross onto it and rest there, and it stays. It takes nothing from the pointer: a press and a
+ * turn of the wheel there reach what is under it, and take it away.
  * Mount one per page. An app with tooltip groups gives them. An area with the
  * `data-tooltip-group` mark then shows its tooltips as its group says. With none, every tooltip
  * shows. An app that replaces its groups as a whole gives a getter of them. The tooltip then reads
@@ -25,7 +25,7 @@ const props = withDefaults(
   defineProps<{ textSize?: string; groups?: MaybeRefOrGetter<TooltipGroups> }>(),
   { textSize: '1rem', groups: () => ({}) },
 );
-const { id, open, target, said, pointer, close } = useTooltip(() => toValue(props.groups));
+const { id, open, target, said, pointer, drawnAt } = useTooltip(() => toValue(props.groups));
 
 /** What the tooltip sits beside as it shows: the pointer, its row of a menu, or its control. */
 const beside = shallowRef<Beside>();
@@ -55,8 +55,7 @@ watch([open, target, pointer], (_now, _before, onCleanup) => {
       :rect="beside.rect"
       :by="beside.by"
       :text-size="textSize"
-      holds
-      @wheeled="close"
+      @placed="drawnAt = $event"
     />
   </Teleport>
 </template>

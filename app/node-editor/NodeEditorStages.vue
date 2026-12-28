@@ -8,6 +8,7 @@
 import { UIcon } from '#components';
 import { computed } from 'vue';
 import MagiciansStepper from '../stepper/MagiciansStepper.vue';
+import { stageLine } from './network.ts';
 import type { EditorNode } from './types.ts';
 
 const props = defineProps<{
@@ -27,7 +28,7 @@ const steps = computed(() =>
   props.stages.map(({ label, colour, icon }) => ({
     title: label,
     says: `Goes to the top of ${label}`,
-    colour,
+    colour: colour && stageLine(colour),
     icon,
   })),
 );
@@ -38,7 +39,7 @@ const steps = computed(() =>
     <nav class="flex min-w-0 flex-1" :aria-label="`Stages of ${props.label}`">
       <button
         type="button"
-        class="mx-2 my-1 flex shrink-0 items-center gap-1.5 rounded-md pe-1 outline-primary/25 focus-visible:outline-3"
+        class="mx-2 my-1 flex shrink-0 items-center gap-1.5 rounded-md pe-1 outline-offset-2 outline-primary focus-visible:outline-3"
         title="Shows every stage"
         :aria-current="props.at === -1 ? 'true' : undefined"
         @click="emit('every')"

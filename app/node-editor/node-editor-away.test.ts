@@ -108,6 +108,8 @@ async function goTo(page: Page, name: string) {
   await step.trigger('click');
   await settled();
 }
+const press = (target: Element, type: string) =>
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true }));
 async function open(page: Page, id: string, label = 'Dough') {
   await heading(page, id, label).trigger('click');
   await settled();
@@ -167,6 +169,34 @@ describe('the rows of a box that the person can not see', () => {
     note.blur();
     await settled();
     expect(count(page, 'one')).toBe(0);
+  });
+
+  it('stay as the person presses an empty place in the form, and leave on a press elsewhere', async () => {
+    const page = await editor();
+    await goTo(page, 'Label one');
+    await open(page, 'one');
+    const note = rows(page, 'one').querySelector<HTMLInputElement>('input:not([role=switch])')!;
+    note.focus();
+    press(rows(page, 'one'), 'pointerdown');
+    note.blur();
+    press(rows(page, 'one'), 'pointerup');
+    await goTo(page, 'Label five');
+    expect(count(page, 'one')).toBe(2);
+    press(document.body, 'pointerdown');
+    await settled();
+    expect(count(page, 'one')).toBe(0);
+  });
+
+  it('stay as the app turns off the field that has the focus', async () => {
+    const page = await editor();
+    await goTo(page, 'Label one');
+    await open(page, 'one');
+    const note = rows(page, 'one').querySelector<HTMLInputElement>('input:not([role=switch])')!;
+    note.focus();
+    note.disabled = true;
+    note.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await goTo(page, 'Label five');
+    expect(count(page, 'one')).toBe(2);
   });
 
   it('stay while the app has not answered a value, and then leave', async () => {

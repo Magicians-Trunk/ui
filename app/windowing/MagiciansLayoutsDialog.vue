@@ -19,8 +19,12 @@ const props = defineProps<{
   saved: readonly SavedLayout[];
   /** The app whose built-in layouts they are, as "GrimSpec". */
   app: string;
-  /** Where the app keeps its layouts, under the dialog's title. */
+  /** What a layout holds, and what Restore does, under the dialog's title. */
   description: string;
+  /** What a built-in layout is for, by its name, which its Restore's tooltip says. */
+  says?: Readonly<Record<string, string>>;
+  /** Whether the app saves a layout now. */
+  saving?: boolean;
 }>();
 const emit = defineEmits<{
   save: [name: string];
@@ -39,8 +43,14 @@ const replacing = computed(() => layoutNamed(props.saved, name.value) !== undefi
 const isBuiltIn = (each: string) => props.builtIn.includes(each);
 /** Why a built-in layout's Delete does nothing, which its tooltip says. */
 const kept = (each: string) => `${each} comes with ${props.app}, so you can't delete it.`;
+/** What Restore does with a layout, and what a built-in one is for. */
+const restores = (each: string) =>
+  [`Lays the panels out as ${each} has them`, props.says?.[each]].filter(Boolean).join('. ');
 /** Why the person can't save under the name they typed, if they can't. */
 const unsaved = computed(() => {
+  if (props.saving) {
+    return 'The app saves a layout now.';
+  }
   if (layoutName(name.value).key === '') {
     return 'Type a name for the layout first.';
   }
@@ -73,9 +83,10 @@ function restore(chosen: string) {
 
 <template>
   <UModal v-model:open="open" title="Layouts" :description="description">
-    <template #close>
+    <template #close="{ ui }">
       <UButton
         aria-label="Close"
+        :class="ui.close()"
         color="neutral"
         icon="i-lucide-x"
         title="Closes Layouts"
@@ -98,7 +109,7 @@ function restore(chosen: string) {
               data-testid="layout-restore"
               label="Restore"
               size="xs"
-              :title="`Lays the panels out as ${each} has them`"
+              :title="restores(each)"
               variant="outline"
               @click="restore(each)"
             />
@@ -116,7 +127,7 @@ function restore(chosen: string) {
           </li>
         </ul>
         <form class="flex items-end gap-2" @submit.prevent="save">
-          <UFormField class="min-w-0 flex-1" label="Name">
+          <UFormField class="min-w-0 flex-1" label="Save this layout as">
             <UInput
               v-model="name"
               class="w-full"
@@ -127,7 +138,8 @@ function restore(chosen: string) {
           <UButton
             :aria-disabled="unsaved !== undefined"
             data-testid="layout-save"
-            :label="replacing ? 'Replace' : 'Save'"
+            :label="saving ? 'Saving...' : replacing ? 'Replace' : 'Save'"
+            :loading="saving"
             :title="
               unsaved ??
               (replacing

@@ -338,33 +338,25 @@ describe('the tooltip bubble', () => {
         'pointer-events-none',
       ]),
     );
-    // One drawn in a window of its own, which the pointer never reaches, never takes it.
     expect(text.classes()).not.toContain('pointer-events-auto');
-    expect(text.classes().some((name) => name.startsWith('before:'))).toBe(false);
   });
 
   it.each([
-    ['below', { x: 300, y: 100, w: 40, h: 30 }, 'bottom', 'before:bottom-full'],
-    ['above', { x: 300, y: 560, w: 40, h: 30 }, 'top', 'before:top-full'],
-    ['right of', { x: 300, y: 10, w: 40, h: 580 }, 'right', 'before:right-full'],
-    ['left of', { x: 720, y: 10, w: 40, h: 580 }, 'left', 'before:left-full'],
-  ] as const)(
-    'holds the pointer when it sits %s its control, across the gap between them',
-    async (_, rect, side, bridge) => {
-      const bubble = await mountSuspended(MagiciansTooltipBubble, {
-        props: { text: 'Does a thing', rect, by: 'control', room, holds: true },
-      });
-      await flushPromises();
-      const text = bubble.get<HTMLElement>('[data-testid=tooltip]');
-      expect(text.element.parentElement!.dataset.side).toBe(side);
-      expect(text.classes()).toEqual(
-        expect.arrayContaining(['pointer-events-auto', 'relative', 'before:absolute', bridge]),
-      );
-      expect(text.element.style.getPropertyValue('--tooltip-gap')).toBe(
-        `${TOOLTIP_GAP / BASE_REM}rem`,
-      );
-    },
-  );
+    ['below', { x: 300, y: 100, w: 40, h: 30 }, 'bottom'],
+    ['above', { x: 300, y: 560, w: 40, h: 30 }, 'top'],
+    ['right of', { x: 300, y: 10, w: 40, h: 580 }, 'right'],
+    ['left of', { x: 720, y: 10, w: 40, h: 580 }, 'left'],
+  ] as const)('says that it sits %s its control', async (_, rect, side) => {
+    const bubble = await mountSuspended(MagiciansTooltipBubble, {
+      props: { text: 'Does a thing', rect, by: 'control', room },
+    });
+    await flushPromises();
+    const text = bubble.get<HTMLElement>('[data-testid=tooltip]');
+    expect(text.element.parentElement!.dataset.side).toBe(side);
+    expect(text.element.style.getPropertyValue('--tooltip-gap')).toBe(
+      `${TOOLTIP_GAP / BASE_REM}rem`,
+    );
+  });
 
   it('wraps its text at 24 of its letters, or short of the edges of a narrower room', async () => {
     const bubble = await mountSuspended(MagiciansTooltipBubble, {

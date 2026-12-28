@@ -8,6 +8,16 @@ import MagiciansPoppedPlaces from './MagiciansPoppedPlaces.vue';
 import { cutOff } from '../../test/cut-off.ts';
 import { otherWindow } from '../../test/other-window.ts';
 
+/** The rule of an icon, as the icon module writes it. */
+const ruleOf = (icon: string) => `.i-${icon}{--svg:url("data:image/svg+xml,${icon}")}`;
+/** Puts a style in the head of the page, until the test ends. */
+function styled(css: string) {
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.append(style);
+  onTestFinished(() => style.remove());
+}
+
 describe('the way back from a window of its own', () => {
   it('names where the panel goes back to, and asks for it to go back', async () => {
     const back = await mountSuspended(MagiciansPoppedBack, { props: { back: 'the side panel' } });
@@ -49,6 +59,23 @@ describe('MagiciansPoppedPlaces', () => {
     expect(tree.textContent).toBe('');
     tree.remove();
     note.remove();
+  });
+
+  it('shows its icons in its window, with the rule of each, and leaves no rule once it goes', async () => {
+    const { page } = otherWindow();
+    const rules = () => [...page.head.querySelectorAll('style')].map((each) => each.textContent);
+    styled(ruleOf('bold'));
+    styled('p{color:red}');
+    const places = await mountSuspended(MagiciansPoppedPlaces, {
+      props: { places: [{ pane: 'tree', place: page.body, back: 'the binder' }] },
+    });
+    expect(rules()).toContain(ruleOf('bold'));
+    expect(rules()).not.toContain('p{color:red}');
+    styled(ruleOf('italic'));
+    await Promise.resolve();
+    expect(rules()).toContain(ruleOf('italic'));
+    places.unmount();
+    expect(rules()).toEqual([]);
   });
 
   it("goes by the tabs' room in the window that shows them, also once they move on", async () => {

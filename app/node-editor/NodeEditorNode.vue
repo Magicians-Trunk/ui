@@ -120,7 +120,7 @@ const faded = computed(() =>
 const stagedStyle = computed(
   () =>
     props.staged && {
-      borderTop: `0.25rem solid ${stageEdge(props.node, props.staged.colour)}`,
+      '--stage': stageEdge(props.node, props.staged.colour),
       height: editor.far ? `${props.staged.size.height}px` : undefined,
     },
 );
@@ -175,6 +175,7 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
           ]
     "
     class="pointer-events-auto"
+    :data-staged="props.staged ? '' : undefined"
     :style="[width, stagedStyle]"
     :data-node="props.node.id"
     :data-on="onPath || undefined"
@@ -321,3 +322,10 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
     />
   </div>
 </template>
+
+<style>
+[data-node][data-staged] {
+  border-top: 0.25rem solid
+    color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
+}
+</style>

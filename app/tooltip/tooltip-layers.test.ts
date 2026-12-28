@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { UModal } from '#components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, shallowRef } from 'vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
 import { tooltipGap } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
@@ -116,6 +116,34 @@ describe('an open menu in the Trunk', () => {
     expect(tooltip()).toBeNull();
     await restOn(document.querySelector('[role=menuitem]')!);
     expect(tooltip()!.textContent).toBe('Opens the logs');
+  });
+
+  it.each([
+    ['menu', undefined],
+    ['menu', 'open'],
+    ['listbox', 'open'],
+  ])('takes away the tooltip showing as a %s opens with no press', async (role, state) => {
+    const shown = shallowRef(false);
+    const list = () => (shown.value ? [h('div', { role, 'data-state': state })] : []);
+    pages.push(
+      await withTooltip(() => [h('button', { title: 'Opens the row' }, 'Row'), ...list()]),
+    );
+    await restOn(document.querySelector('button[title]')!);
+    expect(tooltip()).not.toBeNull();
+    shown.value = true;
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+  });
+
+  it('shows the tooltip beside a list that is always on the page', async () => {
+    pages.push(
+      await withTooltip(() => [
+        h('button', { title: 'Opens the row' }, 'Row'),
+        h('ul', { role: 'listbox' }),
+      ]),
+    );
+    await restOn(document.querySelector('button[title]')!);
+    expect(tooltip()!.textContent).toBe('Opens the row');
   });
 
   it('shows the tooltip outside a menu going away', async () => {

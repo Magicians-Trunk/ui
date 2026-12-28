@@ -108,6 +108,15 @@ describe('MagiciansSelect', () => {
     page.unmount();
   });
 
+  it('opens a list as wide as its longest row, and no narrower than itself', async () => {
+    const page = await opened();
+    const { classList } = document.body.querySelector('[data-slot=content]')!;
+    expect(classList).toContain('w-auto');
+    expect(classList).toContain('min-w-(--reka-select-trigger-width)');
+    expect([...classList].filter((name) => name.startsWith('w-'))).toEqual(['w-auto']);
+    page.unmount();
+  });
+
   it('marks a row no longer unavailable, or described, as the items change while open', async () => {
     const page = await opened();
     const draft = row('Draft');

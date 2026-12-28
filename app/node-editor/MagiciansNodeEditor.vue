@@ -4,34 +4,34 @@
  * nothing of what the nodes do: it takes the nodes, the wires and the node kinds as props, and
  * emits each change the person asks for, for its parent to make. The parent hears which node the
  * person chose, so an inspector beside it can show that node's settings. Where `chooseSeveral` is
- * on, Shift-click or Command-click, Ctrl-click off the Mac, chooses more nodes of the same network besides that one, as Houdini's network
- * editor does, for the parent to act on them together. A group node opens to
- * the network it holds, and the path above the network leads back out. Where `expandInPlace` is
- * on, a group instead expands in place: its card grows to show the nodes it holds, the nodes beside
- * it and under it move aside, and the same button collapses it. Where `readOnly` gives a
- * reason, every control stays, disabled, with that reason in its tooltip. The parent can draw the
- * body of each node in the `node` slot, and the editor still draws its ports. Or it can add to the
- * editor's own body, under the label and the rows, in the `contents` slot, such as what the node
- * holds that the person drags to another node. The parent can also
- * fix where the nodes sit, set how far the network zooms, fit it by the parent's own layout, and
- * add controls after the zoom buttons in the `controls` slot. Or it puts Zoom in and Zoom out in a
- * bar of its own, which call the editor's `zoomIn` and `zoomOut`, and turns `zoomButtons` off.
- * Scroll zooms the network, or with
- * `scrollPans` it pans, and a touchpad pinch or Command-scroll, Ctrl-scroll off the Mac, zooms.
- * The network fits again as its pane changes size, until the person moves or zooms it.
- * Tab moves through the nodes in the `order` the parent gives. Below the `listBelow` width, the
- * network shows as a list of its nodes in that order. When the forms swap, the network fits and
- * the person's focus stays on the same node. With `stages`, the top network's nodes are the stages
- * of a process. Each is a frame in its own colour, with a fat arrow on to the next, and
- * the editor lays out the boxes in it. The stages follow one another from left to right, or with the
- * `direction` down, from top to bottom. A turn keeps the stage in view. A step menu over the network goes to each stage, and marks
- * the one in the middle of the view. A node with `settings` shows them as a form in its box, and the
- * parent hears each value that the person changes. With `marked`, each row, heading and box shows
- * the marks of its options. Over stages, a press on a box's title zooms to it, and a press on
- * anything lights the path of what it is on, which the parent gives in `lit`. The rest fades. A second
- * press, the empty canvas or Escape puts the light out. The line at the foot says what the parent
- * gives in `says`. A node with `moves` has a grip, which moves it to one of the places that
- * `placesOf` gives.
+ * on, Shift-click or Command-click, Ctrl-click off the Mac, chooses more nodes of the same network
+ * besides that one, as Houdini's network editor does, for the parent to act on them together. A
+ * group node opens to the network it holds, and the path above the network leads back out. Where
+ * `expandInPlace` is on, a group instead expands in place: its card grows to show the nodes it
+ * holds, the nodes beside it and under it move aside, and the same button collapses it. Where
+ * `readOnly` gives a reason, every control stays, disabled, with that reason in its tooltip. The
+ * parent can draw the body of each node in the `node` slot, and the editor still draws its ports.
+ * Or it can add to the editor's own body, under the label and the rows, in the `contents` slot,
+ * such as what the node holds that the person drags to another node. The parent can also fix where
+ * the nodes sit, set how far the network zooms, fit it by the parent's own layout, and add controls
+ * after the zoom buttons in the `controls` slot. Or it puts Zoom in and Zoom out in a bar of its
+ * own, which call the editor's `zoomIn` and `zoomOut`, and turns `zoomButtons` off. Scroll zooms
+ * the network, or with `scrollPans` it pans, and a touchpad pinch or Command-scroll, Ctrl-scroll
+ * off the Mac, zooms. The network fits again as its pane changes size, until the person moves or
+ * zooms it. Tab moves through the nodes in the `order` the parent gives. Below the `listBelow`
+ * width, the network shows as a list of its nodes in that order. When the forms swap, the network
+ * fits and the person's focus stays on the same node. With `stages`, the top network's nodes are
+ * the stages of a process. Each is a frame in its own colour, with a fat arrow on to the next, and
+ * the editor lays out the boxes in it. The stages follow one another from left to right, or with
+ * the `direction` down, from top to bottom. A turn keeps the stage in view. A step menu over the
+ * network goes to each stage, and marks the one in the middle of the view. A node with `settings`
+ * shows them as a form in its box, and the parent hears each value that the person changes. With
+ * `marked`, each row, heading and box shows the marks of its options. Over stages, a press on a
+ * box's title zooms to it, and a press on anything lights the path of what it is on, which the
+ * parent gives in `lit`. The rest fades. A second press, the empty canvas or Escape puts the light
+ * out. The line at the foot says what the parent gives in `says`. There, the arrow keys go from box
+ * to box, and Tab stops at one box of each stage. A node with `moves` has a grip, which moves it to
+ * one of the places that `placesOf` gives.
  */
 import { ConnectionMode, Panel, VueFlow, useVueFlow } from '@vue-flow/core';
 import type {
@@ -287,7 +287,7 @@ const { flow, toggle, measure, forget, ownPlace, apart, ...drawn } = useExpandIn
 );
 const glide = useGlide(flowPane);
 const view = useStageView(props, drawn, flowPane, glide);
-const gestures = usePaneGestures(props, flowPane, view.zoomByWheel, glide);
+const gestures = usePaneGestures(props, flowPane, view.zoomByWheel, glide, flow);
 /** Whether scroll pans the network, which it always does over stages. */
 const pans = computed(() => props.scrollPans || props.stages);
 /** Whether the person can place each node. The editor lays out the nodes of a stage. */
@@ -397,6 +397,7 @@ const context: EditorContext & FormContext = {
   get unwireRefusal() {
     return props.unwireRefusal;
   },
+  height: () => dimensions.value.height / drawn.rem.value,
   wireFrom,
   refusal: (to) => refused(wireFrom.value!, to),
   wiredFrom: (to) => wiresTo(to).map((wire) => nodeOf(wire.from.node)!),
@@ -422,9 +423,7 @@ provide(formContextKey, context);
 const dragged = ({ node }: NodeDragEvent) => emit('move', node.id, ownPlace(node));
 
 /** Goes back out to the network `depth` groups down, the top network at 0. */
-function backTo(depth: number) {
-  path.value = path.value.slice(0, depth);
-}
+const backTo = (depth: number) => (path.value = path.value.slice(0, depth));
 
 /**
  * Fits a network that the person opens whole. The nodes of the one before leave the drawn nodes, so

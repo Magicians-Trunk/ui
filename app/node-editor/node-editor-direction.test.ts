@@ -317,6 +317,29 @@ describe('a box that the person goes to', () => {
     expect(current(page)).toEqual(['Label second']);
   });
 
+  it.each<NetworkDirection>(['right', 'down'])(
+    'stays where it is as a box above it in its stage comes, with the network to the %s',
+    async (direction) => {
+      const page = await editor({ nodes: TALL, direction });
+      await choose(page, 'second-6');
+      await drawn();
+      const before = shownAt(page, 'second-6');
+      const above = Array.from({ length: 3 }, (_, at) => node(`above-${at}`));
+      const nodes = TALL.map((stage) =>
+        stage.id === 'second' ? { ...stage, nodes: [...above, ...stage.nodes!] } : stage,
+      );
+      await page.setProps({ nodes });
+      await drawn();
+      expect(shownAt(page, 'second-6').y).toBeCloseTo(before.y);
+      // Once the person scrolls away, the stage keeps its place, and not the box.
+      await scroll(page, { deltaY: 40 });
+      const there = viewport(page);
+      await page.setProps({ nodes: TALL });
+      await drawn();
+      expect(viewport(page)).toEqual(there);
+    },
+  );
+
   it('stays in view as the network turns, at the foot of a tall stage', async () => {
     const page = await editor({ nodes: TALL });
     await choose(page, 'second-11');

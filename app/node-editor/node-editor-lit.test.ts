@@ -5,7 +5,7 @@ import { h } from 'vue';
 import { REM, drawn, stagedEditor, useStagedPages, viewport } from '../../test/staged-editor.ts';
 import type { Page } from '../../test/staged-editor.ts';
 import MagiciansNodeItem from './MagiciansNodeItem.vue';
-import { STAGE_ROOM } from './stage-layout.ts';
+import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 const PORTS = {
@@ -91,6 +91,11 @@ async function editor(props: Record<string, unknown> = {}, mixin: object = {}) {
 const box = (page: Page, id: string) => page.find(`[data-network] [data-node="${id}"]`);
 const title = (page: Page, id: string) => box(page, id).find('[data-choose]');
 const pressed = (page: Page) => [page.props('selected'), page.props('item')];
+async function goTo(page: Page, name: string) {
+  const steps = page.find('nav').findAll('button');
+  await steps.find((each) => each.text().endsWith(name))!.trigger('click');
+  await drawn();
+}
 const line = (page: Page) => page.find('[role=status]').text();
 const escape = (target: EventTarget) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -281,7 +286,20 @@ describe('the lit path', () => {
     expect(wires()).toEqual(['a-b', 'c-d']);
     await page.setProps({ lit: { nodes: ['a', 'c'], wires: ['a-c'] } });
     expect(wires()).toEqual(['a-b', 'a-c', 'c-d']);
+    await goTo(page, 'Label second');
     expect(page.find('[data-wire][data-on]').text()).toBe('Crosses');
+  });
+
+  it('shows no words on a wire zoomed out to the titles, whichever way the network runs', async () => {
+    const page = await editor({ lit: { nodes: ['a', 'c'], wires: ['a-c'] } });
+    for (const direction of ['right', 'down'] as const) {
+      await page.setProps({ direction });
+      await goTo(page, 'Label second');
+      expect(page.find('[data-id="a-c"]').text()).toBe('Crosses');
+      await goTo(page, 'Everything');
+      expect(viewport(page).zoom).toBeLessThan(FAR_ZOOM);
+      expect(page.find('[data-id="a-c"]').text()).toBe('');
+    }
   });
 
   it('draws a lit wire between two stages round the boxes, from top to bottom', async () => {
@@ -294,9 +312,10 @@ describe('the lit path', () => {
     await drawn();
     // Straight lines through the points of its way, with no curve.
     expect(lineOf('a-c')).toMatch(/^M[\d. ]+(L[\d. ]+)+$/);
-    expect(page.find('[data-id="a-c"]').text()).toBe('Crosses');
     expect(page.find('[data-id="a-c"] .vue-flow__edge-interaction').exists()).toBe(false);
     expect(lineOf('a-b')).toBe(inside);
+    await goTo(page, 'Label second');
+    expect(page.find('[data-id="a-c"]').text()).toBe('Crosses');
   });
 
   it('says what the app says at its foot, which a screen reader hears', async () => {

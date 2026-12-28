@@ -1,7 +1,7 @@
 import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { defineComponent, h, inject, nextTick } from 'vue';
 import {
   BOX,
   PANE,
@@ -14,6 +14,7 @@ import {
 } from '../../test/staged-editor.ts';
 import type { Page } from '../../test/staged-editor.ts';
 import NodeEditorChoose from './NodeEditorChoose.vue';
+import { formContextKey } from './editor-context.ts';
 import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
 import { ZOOM_STEP } from './network.ts';
 import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
@@ -394,7 +395,8 @@ describe('MagiciansNodeEditor over stages', () => {
     });
     const card = (id: string) => page.find<HTMLElement>(`[data-node="${id}"]`).element;
     const title = (id: string) => choose(page, id).find('span').classes();
-    const look = () => [card('a').style.borderTopColor, card('b').style.borderTopColor];
+    const edgeOf = (id: string) => card(id).style.getPropertyValue('--stage');
+    const look = () => [edgeOf('a'), edgeOf('b')];
     const isWeak = () => [title('a').includes('font-normal'), title('b').includes('font-normal')];
     expect(look()).toEqual(['var(--ui-border-accented)', 'red']);
     expect(isWeak()).toEqual([true, false]);
@@ -496,6 +498,20 @@ describe('MagiciansNodeEditor over stages', () => {
       expect(end()).toBeCloseTo(width - EVERY_MARGIN * REM);
       expect(current(page)).toEqual(['Everything']);
     }
+  });
+
+  it('gives what the app draws in a box the height of the view at a size to read', async () => {
+    const Tall = defineComponent({
+      setup() {
+        const form = inject(formContextKey)!;
+        return () => h('i', { 'data-height': form.height!() });
+      },
+    });
+    const page = await editor({ opensOn: 'first' }, { contents: () => h(Tall) });
+    const height = () => Number(page.find('[data-height]').attributes('data-height'));
+    expect(height()).toBe(PANE.height / REM);
+    await resizePane({ ...PANE, height: PANE.height * 2 });
+    expect(height()).toBe((PANE.height * 2) / REM);
   });
 
   it('opens on the top of a stage, at a size to read, and marks it', async () => {

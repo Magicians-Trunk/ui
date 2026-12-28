@@ -8,6 +8,7 @@ import MagiciansSelect from '../select/MagiciansSelect.vue';
 import MagiciansTooltip from './MagiciansTooltip.vue';
 import { useMagiciansUnavailable, useMagiciansUnavailableTabs } from './useMagiciansUnavailable.ts';
 import { CURSOR_HEIGHT, tooltipAt, tooltipGap } from './place.ts';
+import type { Point } from './place.ts';
 import { TOOLTIP_DELAY_MS } from './useTooltip.ts';
 import type { TooltipGroupChoice, TooltipGroups } from './useTooltip.ts';
 import { pass } from '../../test/clock.ts';
@@ -49,61 +50,45 @@ async function mounted(textSize?: string, groups?: MaybeRefOrGetter<TooltipGroup
   return page;
 }
 
-/** A turn of the wheel as browsers have it, which is a mouse event. The test page's is none. */
-class TurnedWheel extends MouseEvent {
-  static readonly DOM_DELTA_LINE = 1;
-  static readonly DOM_DELTA_PAGE = 2;
-  readonly deltaX: number;
-  readonly deltaY: number;
-  readonly deltaMode: number;
-  constructor(type: string, by: WheelEventInit) {
-    super(type, by);
-    this.deltaX = by.deltaX ?? 0;
-    this.deltaY = by.deltaY ?? 0;
-    this.deltaMode = by.deltaMode ?? 0;
-  }
+/** Sends the page a pointer's event on an element, at a point, and lets the page show the change. */
+async function points(type: string, on: Element, at: Point, relatedTarget?: Element) {
+  const [clientX, clientY] = [at.x, at.y];
+  on.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY, relatedTarget }));
+  await pass();
 }
 
-/** Lets a box scroll down by `room` pixels at most, as a real one stops at its end. */
-function scrolls(box: Element, room: number) {
-  box.scrollBy = vi.fn<(by?: ScrollToOptions | number) => void>((by) => {
-    const { top = 0, left = 0 } = Object(by);
-    box.scrollTop = Math.min(room, Math.max(0, box.scrollTop + top));
-    box.scrollLeft = Math.min(room, Math.max(0, box.scrollLeft + left));
-  });
+/** The pointer goes from one element into another, at a point. */
+async function goes(from: Element, into: Element, at: Point) {
+  await points('pointerout', from, at, into);
+  await points('pointerover', into, at);
+  await points('pointermove', into, at);
 }
 
-/** A list in a page, with a tooltip over one of its rows, and where each of them scrolls to. */
-async function covered() {
+/** Where the pointer rests on the control of `overTick`. */
+const REST = { x: 200, y: 100 };
+const DRAWN = { w: 120, h: 40 };
+/** A point on the tooltip that `REST` brings, over the tick box under it. */
+const ON_IT = { x: REST.x + TOOLTIP_GAP + 10, y: REST.y + CURSOR_HEIGHT + TOOLTIP_GAP + 10 };
+const OFF_IT = { x: 600, y: 400 };
+
+/** A control whose tooltip shows over the tick box beside it, and a place with neither. */
+async function overTick() {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, DRAWN.w, DRAWN.h),
+  );
   await mounted();
   const holder = placed(
-    '<div id="outer" style="overflow-y: scroll"><ul style="overflow-y: auto">' +
-      '<li style="overflow: hidden"><button class="truncate" title="Opens it">A row</button>' +
-      '</li></ul></div>',
+    '<button title="Chooses a folder">Which one</button>' +
+      '<input type="checkbox" title="Keeps the choice"><p>elsewhere</p>',
   );
-  cutOff(holder.querySelector('button')!);
-  const [row, list, outer] = ['li', 'ul', '#outer'].map((each) =>
-    holder.querySelector<HTMLElement>(each)!,
-  );
-  scrolls(row!, 500);
-  scrolls(list!, 50);
-  scrolls(outer!, 500);
-  scrolls(document.documentElement, 500);
-  pointerOver(holder.querySelector('button'));
+  const control = holder.querySelector('button')!;
+  await points('pointerover', control, REST);
   await pass(TOOLTIP_DELAY_MS);
-  const bubble = tooltip()!;
-  document.elementsFromPoint = () => [
-    bubble.querySelector('span')!,
-    bubble,
-    row!,
-    list!,
-    outer!,
-    document.documentElement,
-  ];
-  /** Turns the wheel on the tooltip, and says whether the browser may act on it too. */
-  const wheel = (by: WheelEventInit) =>
-    bubble.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...by }));
-  return { row: row!, list: list!, outer: outer!, wheel };
+  return {
+    control,
+    tick: holder.querySelector('input')!,
+    elsewhere: holder.querySelector('p')!,
+  };
 }
 
 beforeEach(() => {
@@ -322,167 +307,81 @@ describe('the tooltip, for every way in and out', () => {
     expect(control.title).toBe('Does a thing');
   });
 
-  it('stays while the pointer is on the tooltip itself, and goes on leaving both', async () => {
-    await mounted();
-    const holder = placed('<button title="Does a thing">x</button><p>elsewhere</p>');
-    const control = holder.querySelector('button')!;
-    const elsewhere = holder.querySelector('p')!;
-    pointerOver(control);
-    await pass(TOOLTIP_DELAY_MS);
-    // The page's tooltip takes the pointer, across the gap from its control too.
-    expect([...tooltip()!.classList]).toEqual(
-      expect.arrayContaining(['pointer-events-auto', 'relative', 'before:bottom-full']),
-    );
-    await leaves(control, tooltip()!);
-    pointerOver(tooltip());
-    await pass();
-    expect(tooltip()!.textContent).toBe('Does a thing');
-    expect(control.title).toBe('');
-    await leaves(tooltip()!, control);
-    expect(tooltip()!.textContent).toBe('Does a thing');
-    await leaves(control, tooltip()!);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await pass();
-    expect(tooltip()).toBeNull();
-    expect(control.title).toBe('Does a thing');
-    pointerOver(control);
-    await pass(TOOLTIP_DELAY_MS);
-    await leaves(control, tooltip()!);
-    await leaves(tooltip()!, elsewhere);
-    expect(tooltip()).toBeNull();
-    expect(control.title).toBe('Does a thing');
-    pointerOver(control);
-    await pass(TOOLTIP_DELAY_MS);
-    await leaves(control, elsewhere);
-    expect(tooltip()).toBeNull();
-  });
-
-  describe('under the wheel', () => {
-    beforeEach(() => {
-      vi.stubGlobal('WheelEvent', TurnedWheel);
-    });
-
+  describe('with the pointer on the tooltip', () => {
     afterEach(() => {
-      vi.unstubAllGlobals();
-      Reflect.deleteProperty(document, 'elementsFromPoint');
-      Reflect.deleteProperty(document.documentElement, 'scrollBy');
-      document.documentElement.scrollTop = 0;
-      document.documentElement.scrollLeft = 0;
-      document.documentElement.style.overflowX = '';
-      document.body.style.overflowX = '';
+      vi.restoreAllMocks();
     });
 
-    it('scrolls the list that it covers, and then what holds the list', async () => {
-      const { row, list, outer, wheel } = await covered();
-      expect(wheel({ deltaY: 50 })).toBe(false);
-      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 0]);
-      wheel({ deltaY: 30 });
-      expect([row.scrollTop, list.scrollTop, outer.scrollTop]).toEqual([0, 50, 30]);
+    it('takes no press: what is under it gets the press, and the tooltip goes', async () => {
+      const { control, tick } = await overTick();
+      expect(tooltip()!.closest('.pointer-events-none')).not.toBeNull();
+      expect(tooltip()!.classList).not.toContain('pointer-events-auto');
+      await goes(control, tick, ON_IT);
+      expect(tooltip()!.textContent).toBe('Chooses a folder');
+      await points('pointerdown', tick, ON_IT);
+      expect(tooltip()).toBeNull();
+      await points('pointermove', tick, { x: ON_IT.x + 1, y: ON_IT.y });
+      await pass(TOOLTIP_DELAY_MS);
+      expect(tooltip()).toBeNull();
+      expect(tick.title).toBe('Keeps the choice');
     });
 
-    it('scrolls the page where nothing else scrolls that way', async () => {
-      const { list, outer, wheel } = await covered();
-      wheel({ deltaX: 20 });
-      expect([list.scrollLeft, outer.scrollLeft]).toEqual([0, 0]);
-      expect(document.documentElement.scrollLeft).toBe(20);
+    it('stays, and what is under it brings no tooltip of its own', async () => {
+      const { control, tick } = await overTick();
+      await goes(control, tick, ON_IT);
+      await pass(TOOLTIP_DELAY_MS);
+      expect(tooltip()!.textContent).toBe('Chooses a folder');
+      expect(control.title).toBe('');
+      await goes(tick, control, REST);
+      expect(tooltip()!.textContent).toBe('Chooses a folder');
     });
 
-    it('gives the wheel to what is under it, which may use it for itself', async () => {
-      const { row, list, wheel } = await covered();
-      const heard = vi.fn<(event: WheelEvent) => void>((event) => event.preventDefault());
-      row.addEventListener('wheel', heard);
-      expect(wheel({ deltaY: 50, clientX: 7 })).toBe(false);
-      expect(heard.mock.lastCall![0]).toMatchObject({ deltaY: 50, clientX: 7 });
-      expect(list.scrollTop).toBe(0);
-      // What it covers has moved by its own means, with no scroll for the page to hear.
-      await pass();
+    it('goes as the pointer leaves it, for the tooltip of what is under it', async () => {
+      const { control, tick } = await overTick();
+      await goes(control, tick, ON_IT);
+      await points('pointermove', tick, { x: ON_IT.x + 1, y: ON_IT.y });
+      expect(tooltip()!.textContent).toBe('Chooses a folder');
+      await points('pointermove', tick, OFF_IT);
+      expect(tooltip()?.textContent).not.toBe('Chooses a folder');
+      await pass(TOOLTIP_DELAY_MS);
+      expect(tooltip()!.textContent).toBe('Keeps the choice');
+      expect(control.title).toBe('Chooses a folder');
+    });
+
+    it('goes on leaving onto what has none, or out of the window', async () => {
+      const { control, elsewhere } = await overTick();
+      await goes(control, elsewhere, ON_IT);
+      expect(tooltip()).not.toBeNull();
+      await points('pointermove', elsewhere, OFF_IT);
+      expect(tooltip()).toBeNull();
+      await points('pointerover', control, REST);
+      await pass(TOOLTIP_DELAY_MS);
+      await points('pointerout', control, ON_IT);
       expect(tooltip()).toBeNull();
     });
 
-    it.each([
-      ['html', 'hidden'],
-      ['html', 'clip'],
-      ['body', 'hidden'],
-      ['body', 'clip'],
-    ] as const)('leaves the page where it is while its %s is %s', async (locked, overflow) => {
-      const { wheel } = await covered();
-      const box = locked === 'html' ? document.documentElement : document.body;
-      box.style.overflowX = overflow;
-      wheel({ deltaX: 20 });
-      expect(document.documentElement.scrollLeft).toBe(0);
+    it('stays on a move from it back onto its control', async () => {
+      const { control, tick } = await overTick();
+      await goes(control, tick, ON_IT);
+      await points('pointermove', control, REST);
+      expect(tooltip()!.textContent).toBe('Chooses a folder');
     });
 
-    it.each(['contain', 'none'])(
-      'goes no further than a box whose overscroll is %s',
-      async (is) => {
-        const { list, outer, wheel } = await covered();
-        list.style.setProperty('overscroll-behavior-y', is);
-        wheel({ deltaY: 50 });
-        wheel({ deltaY: 30 });
-        expect([list.scrollTop, outer.scrollTop]).toEqual([50, 0]);
-      },
-    );
-
-    it('goes past a box that asks for the same and scrolls nothing', async () => {
-      const { row, outer, list, wheel } = await covered();
-      list.style.overflowY = 'visible';
-      list.style.setProperty('overscroll-behavior-y', 'contain');
-      row.style.overflowY = 'visible';
-      wheel({ deltaY: 30 });
-      expect(outer.scrollTop).toBe(30);
+    it('goes on a turn of the wheel on it, and stays on one elsewhere', async () => {
+      const { control, tick } = await overTick();
+      await points('wheel', control, REST);
+      expect(tooltip()).not.toBeNull();
+      await points('wheel', tick, ON_IT);
+      expect(tooltip()).toBeNull();
     });
 
-    it('scrolls by lines and by pages where the wheel turns in them', async () => {
-      const { list, outer, wheel } = await covered();
-      list.style.lineHeight = '18px';
-      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
-      expect(list.scrollTop).toBe(36);
-      list.scrollTop = 0;
-      list.style.lineHeight = 'normal';
-      list.style.fontSize = '10px';
-      wheel({ deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
-      expect(list.scrollTop).toBe(24);
-      list.style.overflowY = 'visible';
-      Object.defineProperty(outer, 'clientHeight', { value: 200 });
-      Object.defineProperty(outer, 'clientWidth', { value: 90 });
-      wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
-      expect(outer.scrollTop).toBe(200);
-      outer.style.overflowX = 'auto';
-      wheel({ deltaX: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
-      expect(outer.scrollLeft).toBe(90);
-    });
-
-    it('lets what holds the page hear each turn once', async () => {
-      const { wheel } = await covered();
-      const heard = vi.fn<(event: Event) => void>();
-      const stops = [document.body, document, window].flatMap((at) =>
-        [true, false].map((capture) => {
-          at.addEventListener('wheel', heard, capture);
-          return () => at.removeEventListener('wheel', heard, capture);
-        }),
-      );
-      wheel({ deltaY: 10 });
-      expect(heard).toHaveBeenCalledTimes(stops.length);
-      for (const stop of stops) {
-        stop();
-      }
-    });
-
-    it('leaves a turn elsewhere on the page alone, and every turn once the tooltip is gone', async () => {
-      const { list, outer, wheel } = await covered();
-      const turn = { bubbles: true, cancelable: true, deltaY: 10 };
-      expect(outer.dispatchEvent(new WheelEvent('wheel', turn))).toBe(true);
-      expect(outer.scrollTop).toBe(0);
+    it('goes on Escape', async () => {
+      const { control, tick } = await overTick();
+      await goes(control, tick, ON_IT);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await pass();
-      expect(wheel(turn)).toBe(true);
-      expect(list.scrollTop).toBe(0);
-    });
-
-    it('leaves a zoom to the browser', async () => {
-      const { list, wheel } = await covered();
-      expect(wheel({ deltaY: 50, ctrlKey: true })).toBe(true);
-      expect(list.scrollTop).toBe(0);
+      expect(tooltip()).toBeNull();
+      expect(control.title).toBe('Chooses a folder');
     });
   });
 

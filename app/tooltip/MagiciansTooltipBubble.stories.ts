@@ -12,7 +12,6 @@ const meta: Meta<typeof MagiciansTooltipBubble> = {
     lead: undefined,
     room: undefined,
     textSize: '1rem',
-    holds: false,
   },
   render: (args) => ({
     components: { MagiciansTooltipBubble },

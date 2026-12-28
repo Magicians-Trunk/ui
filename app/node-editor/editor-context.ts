@@ -152,6 +152,8 @@ export type FormContext = Pick<
   | 'afterPress'
   | 'reorder'
 > & {
+  /** The height of the view at a size to read, in rem. None on a page of forms, which has no view. */
+  height?: () => number;
   /** Whether a node is in the view, or near it, so its rows draw. */
   inView(node: string): boolean;
   /** The row of a node's form that the page asks to see, until its form shows it. */

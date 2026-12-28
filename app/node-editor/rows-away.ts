@@ -3,7 +3,7 @@
  * They stay while the focus is in the form, while the app has not answered a value, or while the page
  * asks to see one of them.
  */
-import { computed, inject, shallowRef, watch } from 'vue';
+import { computed, inject, nextTick, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import { isElement } from '../windowing/follow-press.ts';
 import { useOnPage } from '../windowing/on-page.ts';
@@ -21,6 +21,9 @@ export function formAround(element: Element): Element | null {
   return from?.closest('[data-node-settings]') ?? null;
 }
 
+/** What the page takes the focus from by itself: a control that is off now, or that takes no press. */
+const TAKES_NONE = ':disabled, [inert], [inert] *';
+
 /** Follows the form that `root` marks with `data-node-settings`, in the box that `node` names. */
 export function useRowsAway(
   root: Readonly<Ref<HTMLElement | null>>,
@@ -36,17 +39,42 @@ export function useRowsAway(
   // A press opens a list with no focus in the form first, so the whole page is heard.
   const took = ({ target }: FocusEvent) => (focused.value = isIn(target));
   useOnPage(root, (page) => {
-    /** Hears the focus leave for nothing, and not as the window loses it. */
-    function lost({ target, relatedTarget }: FocusEvent) {
-      if (relatedTarget === null && isIn(target) && page.hasFocus()) {
+    /** Whether the press under way began in the form. */
+    let isPressed = false;
+    /** A press away from the form leaves it, also where the form's field lost the focus before. */
+    function pressed({ target }: PointerEvent) {
+      isPressed = isIn(target);
+      if (!isPressed && !isIn(page.activeElement)) {
+        focused.value = false;
+      }
+    }
+    const released = () => (isPressed = false);
+    /**
+     * Hears the focus leave for nothing, and not as the window loses it. The person stays in the form
+     * where they press an empty place in it, and where the app draws the field anew or turns it off.
+     */
+    async function lost({ target, relatedTarget }: FocusEvent) {
+      if (relatedTarget !== null || !isElement(target) || !isIn(target) || !page.hasFocus()) {
+        return;
+      }
+      const stays = isPressed;
+      await nextTick();
+      const isTaken = !target.isConnected || target.matches(TAKES_NONE);
+      if (!stays && !isTaken && !isIn(page.activeElement)) {
         focused.value = false;
       }
     }
     page.addEventListener('focusin', took, true);
     page.addEventListener('focusout', lost, true);
+    page.addEventListener('pointerdown', pressed, true);
+    page.addEventListener('pointerup', released, true);
+    page.addEventListener('pointercancel', released, true);
     return () => {
       page.removeEventListener('focusin', took, true);
       page.removeEventListener('focusout', lost, true);
+      page.removeEventListener('pointerdown', pressed, true);
+      page.removeEventListener('pointerup', released, true);
+      page.removeEventListener('pointercancel', released, true);
     };
   });
 

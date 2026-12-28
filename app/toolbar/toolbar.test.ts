@@ -1,9 +1,13 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import MagiciansToolButton from './MagiciansToolButton.vue';
+import MagiciansToolMore from './MagiciansToolMore.vue';
 import MagiciansToolToggle from './MagiciansToolToggle.vue';
-import { TOOL_ICON } from './tool-look.ts';
+import { TOOL_GAP, TOOL_ICON, TOOL_SIZE } from './tool-look.ts';
+import { useToolsFit } from './useToolsFit.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
+import { remIn } from '../theme/rem.ts';
 
 const REASON = 'Open a document first';
 /** The greyed-out look of a control that the person can't use now, class by class. */
@@ -102,5 +106,95 @@ describe('MagiciansToolToggle', () => {
       'aria-disabled:cursor-not-allowed',
       'aria-disabled:[--disabled-opacity:1]',
     ]);
+  });
+});
+
+describe('MagiciansToolMore', () => {
+  it('lists its items at the end of the bar, each with its tooltip, and takes the attributes', async () => {
+    const items = [
+      { label: 'Bold', title: 'Makes the text bold', type: 'checkbox' as const, checked: true },
+      { label: 'Link', title: REASON, 'aria-disabled': 'true' as const },
+    ];
+    const more = await mountSuspended(MagiciansToolMore, {
+      attachTo: document.body,
+      props: { items },
+      attrs: { tabindex: -1 },
+    });
+    const button = more.find('button');
+    expect(button.attributes()).toMatchObject({
+      'aria-label': 'More',
+      title: 'Lists the controls that the bar has no room for',
+      tabindex: '-1',
+    });
+    const menu = more.findComponent({ name: 'UDropdownMenu' });
+    expect(menu.props('content')).toMatchObject({ align: 'end' });
+    menu.vm.$emit('update:open', true);
+    await button.trigger('keydown', { key: 'Enter' });
+    await nextTick();
+    const said = [...document.querySelectorAll('[role=menu] [title]')];
+    expect(said.map((each) => [each.textContent, each.getAttribute('title')])).toEqual(
+      expect.arrayContaining([
+        ['Bold', 'Makes the text bold'],
+        ['Link', REASON],
+      ]),
+    );
+    more.unmount();
+  });
+});
+
+describe('useToolsFit', () => {
+  /** The least that the rest of the bar takes, in rem. */
+  const OTHERS = 8;
+  const COUNT = 7;
+
+  /** A bar of seven tools, and how many of them it shows at each width, in rem. */
+  async function fitting() {
+    const watchers: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: () => void) {
+          watchers.push(told);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    let shown!: ReturnType<typeof useToolsFit>;
+    const bar = await mountSuspended(
+      defineComponent({
+        setup() {
+          const strip = ref<HTMLElement | null>(null);
+          shown = useToolsFit(strip, () => COUNT, OTHERS);
+          return () => h('div', { ref: strip });
+        },
+      }),
+      { attachTo: document.body },
+    );
+    onTestFinished(() => bar.unmount());
+    return (rem: number) => {
+      const value = rem * remIn(document);
+      Object.defineProperty(bar.element, 'clientWidth', { configurable: true, value });
+      watchers.at(-1)!();
+      return shown.value;
+    };
+  }
+
+  it('shows every tool while the row has room, and keeps the place of More where it has not', async () => {
+    const shownAt = await fitting();
+    const each = TOOL_SIZE + TOOL_GAP;
+    expect(shownAt(OTHERS + COUNT * each)).toBe(COUNT);
+    expect(shownAt(OTHERS + COUNT * each - 0.1)).toBe(COUNT - 2);
+    expect(shownAt(OTHERS + 3 * each)).toBe(2);
+    expect(shownAt(OTHERS + each)).toBe(0);
+    expect(shownAt(OTHERS)).toBe(0);
+  });
+
+  it('shows every tool while the page does not show the bar', async () => {
+    const shownAt = await fitting();
+    expect(shownAt(0)).toBe(COUNT);
   });
 });

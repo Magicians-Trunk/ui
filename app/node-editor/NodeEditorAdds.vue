@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** The buttons that add a node at the place where they stand, such as under a box. */
+/**
+ * The buttons that add a node at the place where they stand, such as under a box. In a frame, they
+ * stand one under another.
+ */
 import { computed, inject } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
@@ -22,7 +25,12 @@ const buttons = computed(() =>
 </script>
 
 <template>
-  <div v-if="buttons !== undefined && !editor.far" class="add-buttons flex gap-1" data-adds>
+  <div
+    v-if="buttons !== undefined && !editor.far"
+    class="add-buttons flex gap-1"
+    :class="{ 'flex-col items-start': props.frame }"
+    data-adds
+  >
     <button
       v-for="{ id, label, says, reason } in buttons"
       :key="id"

@@ -43,6 +43,13 @@ export const MUTED_NODE =
 export const stageEdge = ({ muted }: EditorNode, colour: string | undefined) =>
   muted === true ? 'var(--ui-border-accented)' : colour;
 
+/**
+ * A stage's colour as a line on the page, which reads there in light mode too: a pale colour takes
+ * some of the text's own. The theme sets how much.
+ */
+export const stageLine = (colour: string) =>
+  `color-mix(in oklab, ${colour} var(--stage-share), var(--ui-text-highlighted))`;
+
 /** The class a muted wire draws with. */
 export const MUTED_WIRE = 'opacity-40';
 

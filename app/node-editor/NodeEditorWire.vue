@@ -2,7 +2,8 @@
 /**
  * One wire over stages. A wire inside a stage always draws. A wire from one stage to another draws
  * only while it is on the lit path, with what it says. From top to bottom, that one goes through the
- * points that the layout gives, round the boxes.
+ * points that the layout gives, round the boxes. Zoomed out to the titles, where the boxes would cover
+ * them, a wire shows no words.
  */
 import { BaseEdge, BezierEdge } from '@vue-flow/core';
 import type { EdgeProps } from '@vue-flow/core';
@@ -13,6 +14,8 @@ import type { DrawnWire } from './stage-layout.ts';
 const props = defineProps<{ wire: EdgeProps<DrawnWire> }>();
 const editor = inject(editorContextKey)!;
 const on = computed(() => editor.litWire(props.wire.id));
+/** What the wire says, where the space between the boxes holds it. */
+const label = computed(() => (editor.far ? undefined : props.wire.label));
 /** How the wire draws where the layout gives its points: its line, and the middle of it for its words. */
 const round = computed(() => {
   const { way } = props.wire.data;
@@ -34,11 +37,11 @@ const round = computed(() => {
     <BaseEdge
       v-if="round"
       v-bind="round"
-      :label="props.wire.label"
+      :label="label"
       :marker-end="props.wire.markerEnd"
       :style="props.wire.style"
       :interaction-width="0"
     />
-    <BezierEdge v-else v-bind="props.wire" />
+    <BezierEdge v-else v-bind="props.wire" :label="label" />
   </g>
 </template>

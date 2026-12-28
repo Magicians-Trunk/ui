@@ -35,6 +35,8 @@ export interface StagesFit {
   turn: (from: NetworkDirection, glides: boolean, goal?: ViewportTransform) => void;
   /** Leaves the stage that holds a box where it draws, as the network turns. */
   holdBox: (from: NetworkDirection, box: string) => void;
+  /** Whether the view is still where the person went to a box. */
+  isAtBox: () => boolean;
   /** Leaves the stage of a box, or the one in view, where it draws, as the stages move. */
   hold: (shown: Layouts, way: NetworkDirection, box?: string) => void;
   /** Where the stages and the boxes sit, from near and from far. */
@@ -227,23 +229,27 @@ function useStagesKept(
 
   /** Whether every box had measured itself, so the network has its first view. */
   let isOpen = false;
-  /** What says where the stages sit, where a stage's place goes by the heights of those above it. */
+  /** What says where the stages and their boxes sit. */
   const stood = () =>
-    props.stages && props.direction === 'down'
-      ? { layouts: view.layouts.value, placed: placed.value }
+    props.stages
+      ? { layouts: view.layouts.value, placed: placed.value, way: props.direction }
       : undefined;
   /**
    * Keeps the stage in view as one above it changes its height, or fits the view again where it still
-   * fits. A box on the move makes room in the stages too, and there the view stays under the pointer.
+   * fits. From left to right no stage is above another, so only the box that the person went to can
+   * move. A box on the move makes room in the stages too, and there the view stays under the pointer.
    */
   function moved(now: ReturnType<typeof stood>, before: ReturnType<typeof stood>) {
     if (!isOpen || !now || !before || now.placed !== undefined || before.placed !== undefined) {
       return;
     }
-    const form = formBox();
+    if (now.way !== before.way || (now.way === 'right' && !view.isAtBox())) {
+      return;
+    }
+    const form = now.way === 'down' ? formBox() : undefined;
     const home = form === undefined ? fitted.homeNow() : undefined;
     if (home === undefined) {
-      view.hold(before.layouts, 'down', form);
+      view.hold(before.layouts, now.way, form);
     } else if (!isSame(home.view, glide.headed.value)) {
       glide.jump(home.view);
       fitted.keep(home);

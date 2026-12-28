@@ -63,7 +63,7 @@ const place = computed(() => {
 
 <style>
 .stage-arrow {
-  fill: var(--stage);
+  fill: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
 }
 .stage-arrow:hover {
   background: color-mix(in oklab, var(--stage) 20%, transparent);

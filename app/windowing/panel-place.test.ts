@@ -178,6 +178,21 @@ describe('MagiciansPanelPlace', () => {
     place.unmount();
   });
 
+  it('starts its drawer under a title bar that the window has, which stays uncovered', async () => {
+    const place = await placeOf({ open: true, underTitleBar: true });
+    await flushPromises();
+    const drawer = document.body.querySelector('[role=dialog]')!;
+    const under = 'top-(--windowing-row)';
+    expect(classesOf(drawer)).toContain(under);
+    expect(classesOf(document.body.querySelector('[data-slot=overlay]')!)).toContain(under);
+    // A drawer from the bottom is as high as what it holds, with no top of its own.
+    await place.setProps({ side: 'bottom' });
+    expect(classesOf(drawer)).not.toContain(under);
+    await place.setProps({ side: 'left', underTitleBar: false });
+    expect(classesOf(drawer)).not.toContain(under);
+    place.unmount();
+  });
+
   it('goes by Escape, saying it has gone', async () => {
     const place = await placeOf({ open: true });
     await flushPromises();

@@ -24,7 +24,10 @@
    colour. Light mode's come first, and dark mode sets each of them again. A part marked light or
    dark, such as an editor's source in its chosen colours, takes that theme's. The icon of an
    icon button that the person cannot use is grey, at full strength: 3:1 on the page and on an
-   elevated surface, well short of an enabled icon's. */
+   elevated surface, well short of an enabled icon's.
+   The colour of a stage of a network draws its frame, its arrow and its icon. In light mode it
+   takes some of the text's own, so even a white one reads at 3:1 on the page. In dark mode it
+   stays as it is, and the frame, a softer line, mixes with the page. */
 :root,
 .light {
   color-scheme: light;
@@ -39,6 +42,8 @@
   --ui-text: var(--ui-color-neutral-800);
   --ui-border-accented: oklch(52% 0.016 286);
   --ui-icon-disabled: oklch(60% 0.016 286);
+  --stage-share: 55%;
+  --stage-edge-share: 100%;
 }
 .dark {
   color-scheme: dark;
@@ -52,6 +57,8 @@
   --ui-text: var(--ui-color-neutral-200);
   --ui-border-accented: oklch(68% 0.012 286);
   --ui-icon-disabled: oklch(58% 0.014 286);
+  --stage-share: 100%;
+  --stage-edge-share: 60%;
 }
 
 /* Where the computer asks for more contrast, as macOS's Increase Contrast does, text and edges go

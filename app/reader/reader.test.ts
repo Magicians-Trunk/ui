@@ -52,6 +52,9 @@ const pagesWidth = (reader: Awaited<ReturnType<typeof readerOf>>) =>
 
 /** What the panel slid over the window holds, or nothing while none is. */
 const drawer = () => document.querySelector('[role=dialog]')?.textContent ?? '';
+/** Whether that panel leaves the title bar uncovered. */
+const underTitleBar = () =>
+  document.querySelector('[role=dialog]')!.classList.contains('top-(--windowing-row)');
 
 afterEach(() => {
   wideNow = true;
@@ -162,11 +165,14 @@ describe('MagiciansReader', () => {
     await reader.find('button[title="Brings back Pages"]').trigger('click');
     await flushPromises();
     expect(drawer()).toContain('the list of pages');
+    // It starts under the title bar, so the window's own buttons stay in reach.
+    expect(underTitleBar()).toBe(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await flushPromises();
     await reader.find('button[title="Brings back On this page"]').trigger('click');
     await flushPromises();
     expect(drawer()).toContain('the headings');
+    expect(underTitleBar()).toBe(true);
     expect(drawer()).not.toContain('the list of pages');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await flushPromises();

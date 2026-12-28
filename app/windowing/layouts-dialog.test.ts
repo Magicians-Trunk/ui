@@ -73,6 +73,37 @@ describe('MagiciansLayoutsDialog', () => {
     dialog.unmount();
   });
 
+  it('says what a built-in layout is for, in the tooltip of its Restore', async () => {
+    const dialog = await dialogOf();
+    await dialog.setProps({ says: { Review: 'It splits the side in two' } });
+    expect(inDialog('[data-testid=layout-restore]').map(({ title }) => title)).toEqual([
+      'Lays the panels out as Default has them',
+      'Lays the panels out as Review has them. It splits the side in two',
+      'Lays the panels out as Writing has them',
+    ]);
+    dialog.unmount();
+  });
+
+  it('has its close button in its corner, and says what its field is for', async () => {
+    const dialog = await dialogOf();
+    await flushPromises();
+    expect([...inDialog('[aria-label=Close]')[0]!.classList]).toContain('absolute');
+    expect(inDialog('form label')[0]!.textContent).toBe('Save this layout as');
+    dialog.unmount();
+  });
+
+  it('says that it saves, and saves nothing more meanwhile', async () => {
+    const dialog = await dialogOf();
+    await typed('Drafting');
+    await dialog.setProps({ saving: true });
+    expect(saveButton().textContent.trim()).toBe('Saving...');
+    expect(saveButton().getAttribute('aria-disabled')).toBe('true');
+    expect(saveButton().title).toBe('The app saves a layout now.');
+    await submit();
+    expect(dialog.emitted('save')).toBeUndefined();
+    dialog.unmount();
+  });
+
   it('closes by Escape, saying it has', async () => {
     const dialog = await dialogOf();
     await flushPromises();

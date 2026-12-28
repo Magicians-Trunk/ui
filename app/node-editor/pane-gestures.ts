@@ -5,6 +5,8 @@ import type { Ref } from 'vue';
 import { onMac } from '../platform/on-mac.ts';
 import { remIn } from '../theme/rem.ts';
 import { isElement } from '../windowing/follow-press.ts';
+import { useBoxKeys } from './box-keys.ts';
+import type { LaidOutNetwork } from './expand.ts';
 import type { Glide } from './glide.ts';
 import { pinchedAt } from './network.ts';
 
@@ -16,14 +18,30 @@ export function shift([from, to]: [number, number], [start, end]: [number, numbe
   return to > end ? Math.max(end - to, start - from) : 0;
 }
 
-/** Zooms and pans the network that `pane` shows. `zoomStages` zooms a network of stages. */
+/** The least that an element moves to show in the pane, clear of its edges. */
+function shiftInto(element: Element, pane: HTMLElement): XYPosition {
+  const focused = element.getBoundingClientRect();
+  const box = pane.getBoundingClientRect();
+  const margin = remIn(element.ownerDocument);
+  return {
+    x: shift([focused.left, focused.right], [box.left + margin, box.right - margin]),
+    y: shift([focused.top, focused.bottom], [box.top + margin, box.bottom - margin]),
+  };
+}
+
+/**
+ * Zooms and pans the network that `pane` shows, laid out as `flow` has it. `zoomStages` zooms a
+ * network of stages.
+ */
 export function usePaneGestures(
   props: { stages: boolean; scrollPans: boolean; minZoom: number; maxZoom: number },
   pane: Readonly<Ref<HTMLElement | null>>,
   zoomStages: (event: WheelEvent, point: XYPosition) => void,
   glide: Glide,
+  flow: Readonly<Ref<LaidOutNetwork>>,
 ) {
   const { viewport } = useVueFlow();
+  const boxKeys = useBoxKeys(props, pane, () => flow.value.nodes);
 
   /**
    * Zooms on a touchpad pinch off the Mac, where scroll pans. A pinch arrives as a wheel with Ctrl
@@ -59,13 +77,7 @@ export function usePaneGestures(
       return;
     }
     glide.stop();
-    const focused = active.getBoundingClientRect();
-    const box = pane.value!.getBoundingClientRect();
-    const margin = remIn(active.ownerDocument);
-    const by = {
-      x: shift([focused.left, focused.right], [box.left + margin, box.right - margin]),
-      y: shift([focused.top, focused.bottom], [box.top + margin, box.bottom - margin]),
-    };
+    const by = shiftInto(active, pane.value!);
     if (by.x !== 0 || by.y !== 0) {
       const { x, y, zoom } = viewport.value;
       glide.jump({ x: x + by.x, y: y + by.y, zoom });
@@ -77,9 +89,11 @@ export function usePaneGestures(
   /** How many times the view had gone somewhere at that press. */
   let asked = 0;
 
-  function keyed() {
+  /** Hears a press of a key in the pane. Over stages, an arrow key or Tab can move the focus. */
+  function keyed(event: KeyboardEvent) {
     byKey = true;
     asked = glide.asked();
+    boxKeys.pressed(event);
   }
 
   function pointed({ target }: PointerEvent) {
@@ -98,7 +112,7 @@ export function usePaneGestures(
      * Shows what takes the focus after a key, such as a row of a tree that an arrow key goes to.
      * Where the key took the view somewhere, the focus follows the view, and moves nothing.
      */
-    focused: () => byKey && asked === glide.asked() && showFocus(),
+    focused: () => boxKeys.focused() && byKey && asked === glide.asked() && showFocus(),
     /** Zooms the network on a pinch, or on a scroll with the key that zooms. */
     pinched,
     /** Shows what a press of Tab gave the focus, also where it came from outside the pane. */

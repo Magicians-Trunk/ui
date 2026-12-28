@@ -4,8 +4,9 @@
  * port draws a wire. Its button wires with the keyboard: a press on an output port starts a wire,
  * and a press on an input port ends it there. With no wire started, a press on an input port takes
  * off the wires that end there, unless the editor refuses it. A port that can't take the press is
- * `aria-disabled`, and its tooltip says why. In a network the person can't change, the ports
- * leave the Tab order, so Tab moves from node to node.
+ * `aria-disabled`, and its tooltip says why. In a network the person can't change, and
+ * over stages whose wires the app keeps as they are, the ports leave the Tab order, so Tab moves
+ * from node to node.
  */
 import { Handle, Position } from '@vue-flow/core';
 import { computed, inject } from 'vue';
@@ -35,6 +36,11 @@ const sources = computed(() => editor.wiredFrom(end.value));
 
 /** Why the port takes no wire at all, where it takes none. */
 const blocked = computed(() => props.unavailable ?? editor.readOnly);
+
+/** Whether no wire changes by hand here, so Tab has nothing to do at the port. */
+const unwired = computed(
+  () => editor.readOnly !== undefined || (editor.stages && editor.unwireRefusal !== undefined),
+);
 
 /** Why a press on the port does nothing, or nothing when it does something. */
 const reason = computed(() => {
@@ -90,7 +96,7 @@ function pressed() {
       :aria-label="name"
       :aria-pressed="props.input ? undefined : started"
       :aria-disabled="reason === undefined ? undefined : 'true'"
-      :tabindex="editor.readOnly === undefined ? undefined : -1"
+      :tabindex="unwired ? -1 : undefined"
       :title="reason ?? says"
       @click="pressed"
     />

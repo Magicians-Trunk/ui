@@ -560,6 +560,8 @@ describe('the buttons of a frame and a box', () => {
     });
     const button = page.find('button[aria-label="Add a file, in Label first"]');
     expect(button.attributes()).toMatchObject({ 'aria-disabled': 'true', title: 'No files.' });
+    // They stand one under another in a frame, which can be narrower than both.
+    expect(page.find('[data-adds]').classes()).toContain('flex-col');
     await button.trigger('click');
     await page.find('button[aria-label="Add a step, in Label first"]').trigger('click');
     expect(page.emitted('add')).toEqual([['first', 'next']]);

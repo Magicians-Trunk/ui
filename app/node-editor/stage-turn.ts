@@ -90,6 +90,20 @@ function useKeptStage(
 }
 
 /**
+ * Gives the view that leaves a box where it draws, or else its stage, as the stages move from
+ * `shown` to `now`. The stage is `place` in the first and `next` in the second.
+ */
+function heldIn(shown: Layouts, now: Layouts, [place, next]: [number, number], box = '') {
+  const [was, is] = [shown, now].map(({ near }) => near.boxes.get(box));
+  return (at: ViewportTransform): ViewportTransform => {
+    const look = lookOf(at);
+    return look === 'near' && was !== undefined && is !== undefined
+      ? heldAt(at, was, is)
+      : heldAt(at, shown[look].stages[place]!, now[look].stages[next]!);
+  };
+}
+
+/**
  * Keeps a stage in view as the network turns to run the other way, or as its stages move. The boxes
  * in a stage keep their places as the network turns. So the stage stays where it is, or its top or
  * the box that the person went to comes into view.
@@ -153,19 +167,16 @@ export function useStageTurn(
 
   /**
    * Leaves the stage that holds `box`, or else the one that the view keeps, where it draws, as the
-   * stages move from where they were. `way` is how the network ran there.
+   * stages move from where they were. The box that the person went to stays where it draws, also as one
+   * above it in its stage changes its height. `way` is how the network ran there.
    */
   function hold(shown: Layouts, way: NetworkDirection, box?: string) {
     const now = glide.headed.value;
     const place = keptIn(now, shown, way, box);
     const next = layouts.value.near.ids.indexOf(shown.near.ids[place] ?? '');
+    const own = box === undefined ? goneTo(now) : undefined;
     if (next !== -1) {
-      keepsGone(() =>
-        glide.shift((at) => {
-          const look = lookOf(at);
-          return heldAt(at, shown[look].stages[place]!, layouts.value[look].stages[next]!);
-        }),
-      );
+      keepsGone(() => glide.shift(heldIn(shown, layouts.value, [place, next], own)));
     }
   }
 
@@ -178,6 +189,8 @@ export function useStageTurn(
     hold,
     /** Leaves the stage that holds a box where it draws, as the network turns. */
     holdBox: (from: NetworkDirection, box: string) => hold(rectsIn(from), from, box),
+    /** Whether the view is still where the person went to a box. */
+    isAtBox: () => goneTo(glide.headed.value) !== undefined,
     /** Remembers the box that the person went to, once the view goes there. */
     went,
   };

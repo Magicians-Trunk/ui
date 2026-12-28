@@ -4,9 +4,10 @@
  * the control, the page empties its `title`. That keeps the system from drawing a second,
  * unscaled tooltip over the page's. The `title` comes back when the pointer leaves. While the
  * tooltip shows, it is the control's description. The pointer can go from the control onto the
- * tooltip, where the page lets the tooltip take the pointer, and the tooltip stays while it is
- * there. A menu item's tooltip sits beside the menu, and stays while the pointer crosses the menu
- * to it.
+ * tooltip, and the tooltip stays while it is there. The tooltip takes nothing from the pointer: a
+ * press, a hover and a turn of the wheel there go to what is under it. So the page knows by the
+ * pointer's place, never by its target, that it is on the tooltip. A menu item's tooltip sits
+ * beside the menu, and stays while the pointer crosses the menu to it.
  * A tooltip that the pointer brought gives where the pointer was as it showed, to sit there, as
  * the system's own help tags do. It stays there as the pointer moves on. One that the keyboard
  * brought gives none, and sits beside its control. When the pointer rests on a control that the
@@ -27,16 +28,18 @@
  * waits for its whole delay, so the submenu is open and it sits on the side away from it.
  * The groups are the app's own: an area in a group the app does not name shows its tooltips.
  *
- * While a menu is open, only its own items' tooltips show, beside it. A tooltip of a control
- * elsewhere on the page would be over or under the menu. A menu that opens takes away the tooltip
- * that shows.
+ * While a menu or a select's list is open, only its own items' tooltips show, beside it. A tooltip
+ * of a control elsewhere on the page would be over or under it. One that opens takes away the
+ * tooltip that shows.
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId } from 'vue';
 import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
-import { heldIn, submenuItem, toldOf, tooltipAt } from './place.ts';
+import { heldIn, submenuItem, toldOf, tooltipAt, tooltipGap } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
-import { wholeName } from './whole-name.ts';
+import { remIn } from '../theme/rem.ts';
+import { cutIn, saidOf } from './tooltip-words.ts';
 import { CARRYING, isElement } from '../windowing/follow-press.ts';
+import type { Rect } from '../windowing/layout.ts';
 
 /** How long the pointer rests on a control before its tooltip shows, near the system's own. */
 export const TOOLTIP_DELAY_MS = 700;
@@ -67,8 +70,11 @@ export interface TooltipGroupChoice {
 /** An app's tooltip groups by the name its areas carry in `data-tooltip-group`. */
 export type TooltipGroups = Readonly<Record<string, TooltipGroupChoice>>;
 
-/** A menu open on the page, a right-click menu among them, and not one on its way out. */
-const OPEN_MENU = '[role=menu]:not([data-state=closed])';
+/**
+ * A menu open on the page, a right-click menu among them, and not one on its way out. Or the list
+ * of a select, which says that it is open. A list that is always on the page says nothing.
+ */
+const OPEN_MENU = '[role=menu]:not([data-state=closed]), [role=listbox][data-state=open]';
 
 /** Whether a menu is open and the control is not in it, so that its tooltip would meet the menu. */
 const besideOpenMenu = ({ told, anchor }: Tooltip) =>
@@ -78,47 +84,6 @@ const besideOpenMenu = ({ told, anchor }: Tooltip) =>
 
 /** What the person cannot use now, and says why. */
 const DISABLED = '[aria-disabled=true], :disabled';
-
-/** What cuts its text off with an ellipsis where it runs out of room. */
-const CUT = '.truncate';
-
-/** The names cut off to fit in a control or in what shows its tooltip, each whole. */
-function cutIn({ told, anchor }: Tooltip) {
-  const boxes = new Set(
-    [told, anchor].flatMap((at) =>
-      at.matches(CUT) ? [at] : [...at.querySelectorAll<HTMLElement>(CUT)],
-    ),
-  );
-  return [...boxes]
-    .filter((box) => box.scrollWidth > box.clientWidth)
-    .map(wholeName)
-    .filter((name) => name !== '');
-}
-
-/** What already ends a sentence, so that a name that ends in it takes no period of its own. */
-const ENDED = /[.?!…]$/u;
-
-/** A name as the sentence that starts a tooltip. */
-const sentenceOf = (name: string) => (ENDED.test(name) ? name : `${name}.`);
-
-/** Whether what a control says starts with a name, as a line or a sentence of its own. */
-const startsWith = (said: string, name: string) =>
-  [`${name}\n`, `${sentenceOf(name)}\n`, `${sentenceOf(name)} `].some((start) =>
-    `${said}\n`.startsWith(start),
-  );
-
-/**
- * What a control's tooltip shows before its `title`: the whole of each name cut off to fit, unless
- * the `title` starts with it.
- */
-const leadOf = (found: Tooltip, said: string) =>
-  cutIn(found)
-    .filter((name) => !startsWith(said, name))
-    .map((name) => `${sentenceOf(name)} `)
-    .join('');
-
-/** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */
-const saidOf = (found: Tooltip, said: string) => ({ lead: leadOf(found, said), text: said });
 
 /** What the app chose for the group that a control is in, if it is in one that the app names. */
 function choiceFor({ anchor }: Tooltip, groups: TooltipGroups) {
@@ -152,11 +117,25 @@ function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
 const within = (into: EventTarget | null, ...held: (HTMLElement | null | undefined)[]) =>
   isElement(into) && held.some((each) => each?.contains(into));
 
+/**
+ * Whether a point is on a tooltip drawn at `box`, or on the gap between it and what it sits beside.
+ * The pixel more than the gap is the edge of what it sits beside, so the pointer never leaves both.
+ */
+function isOn(box: Rect, { x, y }: Point) {
+  const reach = tooltipGap(remIn(document)) + 1;
+  return (
+    x >= box.x - reach &&
+    x <= box.x + box.w + reach &&
+    y >= box.y - reach &&
+    y <= box.y + box.h + reach
+  );
+}
+
 /** What the page's changes to a held control do to its tooltip. */
 interface TitleHeard {
   /** The page gave the control this `title`, which the tooltip now says. */
-  said(now: string): void;
-  /** The page took the `title` or the control away. */
+  said(now: string): unknown;
+  /** The page took the `title` or the control away, or opened a menu that the tooltip would meet. */
   gone(): void;
 }
 
@@ -180,8 +159,7 @@ function retitled(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
 /**
  * Holds a control's `title` for its tooltip, empty while it is under the pointer, and hears the page
  * change it, to show the new text and keep it held. Hears the control, or what says its
- * tooltip, leave the page too. Gives back
- * what stops hearing.
+ * tooltip, leave the page too, and a menu open elsewhere on it. Gives back what stops hearing.
  */
 function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHeard) {
   told.dataset.heldTitle = toldOf(told);
@@ -191,7 +169,7 @@ function holdTitle({ told, anchor }: Tooltip, emptied: boolean, heard: TitleHear
   const titles = new MutationObserver(() => retitled(told, emptied, heard));
   titles.observe(told, { attributes: true, attributeFilter: ['title'] });
   const page = new MutationObserver(() => {
-    if (!told.isConnected || !anchor.isConnected) {
+    if (!told.isConnected || !anchor.isConnected || besideOpenMenu({ told, anchor })) {
       heard.gone();
     }
   });
@@ -222,8 +200,11 @@ export interface PageTooltip {
   said: Ref<{ lead: string; text: string }>;
   /** Where the pointer was as the tooltip showed, while the pointer brought it. */
   pointer: ShallowRef<Point | undefined>;
-  /** Closes the tooltip, and lets its control go. */
-  close: () => void;
+  /**
+   * Where the page drew the tooltip, which the page gives. The pointer can then go onto it. A page
+   * that draws it in another view gives none.
+   */
+  drawnAt: ShallowRef<Rect | undefined>;
 }
 
 /** The page's tooltip, for the controls whose tooltip the app's `groups` show: all, with none. */
@@ -235,6 +216,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
   const open = ref(false);
   /** Where the pointer was as the tooltip showed, while the pointer brought it. */
   const pointer = shallowRef<Point>();
+  const drawnAt = shallowRef<Rect>();
   /** Where the pointer is now, as the page last heard it. */
   let lastPointer: Point = { x: 0, y: 0 };
   let held: HTMLElement | undefined;
@@ -257,13 +239,12 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
     held = undefined;
     target.value = undefined;
     pointer.value = undefined;
+    drawnAt.value = undefined;
   }
 
   function close() {
     clearTimeout(waiting);
-    if (open.value) {
-      closedAt = Date.now();
-    }
+    closedAt = open.value ? Date.now() : closedAt;
     open.value = false;
     release();
   }
@@ -279,9 +260,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
     target.value = anchor;
     emptied = underPointer;
     stopHearing = holdTitle({ told, anchor }, emptied, {
-      said: (now) => {
-        said.value = saidOf({ told, anchor }, now);
-      },
+      said: (now) => (said.value = saidOf({ told, anchor }, now)),
       gone: close,
     });
     said.value = saidOf({ told, anchor }, toldOf(told));
@@ -310,10 +289,11 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
       lastPointer = at;
     },
     close,
-    left: (into) => emptied && !within(into, heldIn(target.value!), document.getElementById(id)),
+    left: (into) => emptied && !within(into, heldIn(target.value!)),
+    under: (at) => emptied && drawnAt.value !== undefined && isOn(drawnAt.value, at),
     heldByKeys: () => !emptied,
   });
-  return { id, open, target, said, pointer, close };
+  return { id, open, target, said, pointer, drawnAt };
 }
 
 /** Hears the page while the tooltip is mounted, and closes the tooltip as it goes. */
@@ -334,8 +314,10 @@ interface TooltipControl {
   /** The pointer is at this point of the page. */
   pointed(at: Point): void;
   close(): void;
-  /** Whether the pointer that brought the tooltip, gone into this, is off its control and off it. */
+  /** Whether the pointer that brought the tooltip, gone into this, is off its control. */
   left(into: EventTarget | null): boolean;
+  /** Whether this point is under the tooltip that the pointer brought. */
+  under(at: Point): boolean;
   /** Whether the keyboard brought the tooltip, if one shows. */
   heldByKeys(): boolean;
 }
@@ -349,38 +331,59 @@ function hear<K extends keyof DocumentEventMap>(
   return () => document.removeEventListener(type, heard, true);
 }
 
+/** Where the pointer is in the page. */
+const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({ x: clientX, y: clientY });
+
 /** Whether a press carries a tab or a group now (`windowing/follow-press.ts`). */
 const carrying = () => document.documentElement.dataset[CARRYING] !== undefined;
 
 /**
  * Shows a tooltip when the pointer rests on a control or the keyboard reaches it. Takes it away
  * when the pointer leaves both the control and the tooltip, and on a press, a key that closes, a
- * scroll, or a right-click menu that opens. A focus that a click gives shows nothing. While a press
+ * scroll, a turn of the wheel on the tooltip, or a right-click menu that opens. While the pointer
+ * is on the tooltip, no control under it brings its own. A focus that a click gives shows nothing. While a press
  * carries a tab, nothing shows, the carried tab's own tooltip included, so none covers the drop's
  * words. Gives back what stops hearing.
  */
 function heardBy(tooltip: TooltipControl) {
   let byKeys = false;
+  /** Whether the pointer is on the tooltip, over something other than its control. */
+  let resting = false;
+
+  /** The pointer came to something, or off the tooltip onto it. */
+  function over(event: PointerEvent) {
+    resting = tooltip.left(event.target) && tooltip.under(pointOf(event));
+    const found = resting ? undefined : tooltipAt(event.target);
+    if (found) {
+      tooltip.hold(found, true);
+    }
+  }
+
   return [
     hear('pointermove', (event) => {
       if (carrying()) {
         tooltip.close();
-      } else {
-        tooltip.pointed({ x: event.clientX, y: event.clientY });
+        return;
       }
+      tooltip.pointed(pointOf(event));
+      if (!resting || tooltip.under(pointOf(event))) {
+        return;
+      }
+      if (tooltip.left(event.target)) {
+        tooltip.close();
+      }
+      over(event);
     }),
     hear('pointerover', (event) => {
       if (carrying()) {
         return;
       }
-      tooltip.pointed({ x: event.clientX, y: event.clientY });
-      const found = tooltipAt(event.target);
-      if (found) {
-        tooltip.hold(found, true);
-      }
+      tooltip.pointed(pointOf(event));
+      over(event);
     }),
     hear('pointerout', (event) => {
-      if (tooltip.left(event.relatedTarget)) {
+      const onto = event.relatedTarget !== null && tooltip.under(pointOf(event));
+      if (!onto && tooltip.left(event.relatedTarget)) {
         tooltip.close();
       }
     }),
@@ -403,9 +406,16 @@ function heardBy(tooltip: TooltipControl) {
     }),
     hear('pointerdown', () => {
       byKeys = false;
+      resting = false;
       tooltip.close();
     }),
     hear('scroll', () => tooltip.close()),
+    // What is under the tooltip can use the turn for itself, and move with no scroll.
+    hear('wheel', (event) => {
+      if (tooltip.under(pointOf(event))) {
+        tooltip.close();
+      }
+    }),
     // A right-click menu, from the pointer or the keyboard, opens over where the tooltip was.
     hear('contextmenu', () => tooltip.close()),
   ];

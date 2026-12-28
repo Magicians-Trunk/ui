@@ -48,6 +48,8 @@ const props = defineProps<{
    * It then has no strip and no drawer.
    */
   fills?: boolean;
+  /** Whether its drawer starts under the window's title bar, which is a row high, and leaves it be. */
+  underTitleBar?: boolean;
   /** Its tabs, each a button on its strip that brings it back on that tab. */
   tabs?: { id: string; title: string }[];
 }>();
@@ -72,7 +74,11 @@ const held = computed(() => {
 const ACROSS = 'max-w-[min(var(--container-md),calc(100%-var(--windowing-row)))]';
 const DOWN = 'max-h-[calc(100%-var(--windowing-row))]';
 const DRAWER_LIMIT: Record<Side, string> = { left: ACROSS, right: ACROSS, top: DOWN, bottom: DOWN };
-const drawerLimit = computed(() => DRAWER_LIMIT[props.menu?.side ?? props.side]);
+const drawerSide = computed(() => props.menu?.side ?? props.side);
+const drawerLimit = computed(() => DRAWER_LIMIT[drawerSide.value]);
+/** Where the shade beside its drawer starts, and the drawer, unless it comes up from the bottom. */
+const shadeTop = computed(() => (props.underTitleBar ? 'top-(--windowing-row)' : ''));
+const drawerTop = computed(() => (drawerSide.value === 'bottom' ? '' : shadeTop.value));
 /** Below `PANES_BESIDE` only the strip is beside the document: the rest is in the drawer. */
 const NARROW_AWAY = 'max-panes-beside:hidden';
 /** What its parts hide by in a narrow window: nothing, where it fills the window. */
@@ -142,7 +148,10 @@ function closed(event: Event) {
     :side="side"
     :title="label"
     v-bind="menu"
-    :ui="{ content: `panes-beside:hidden ${drawerLimit}`, overlay: 'panes-beside:hidden' }"
+    :ui="{
+      content: `panes-beside:hidden ${drawerLimit} ${drawerTop}`,
+      overlay: `panes-beside:hidden ${shadeTop}`,
+    }"
     :content="{ onCloseAutoFocus: closed }"
     @after:leave="over = false"
   >

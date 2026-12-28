@@ -3,7 +3,7 @@ import { Position } from '@vue-flow/core';
 import type { Rect } from '@vue-flow/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LetterCanvas } from '../../test/letter-canvas.ts';
-import { MUTED_NODE, positionOf, zoomedAt } from './network.ts';
+import { MUTED_NODE, positionOf, stageLine, zoomedAt } from './network.ts';
 import { EVERY_MARGIN, EVERY_ZOOM, farLook } from './far-look.ts';
 import { FAR_ZOOM, STAGE_ROOM, layStages, rectsOf } from './stage-layout.ts';
 import type { FarLook } from './stage-layout.ts';
@@ -73,6 +73,45 @@ const at = (given: Laid, id: string) => given.nodes.find((each) => each.id === i
 const sizeOf = (given: Laid, id: string) => at(given, id).data!.staged!.size;
 
 describe('the layout of a network of stages', () => {
+  it('draws no wire past the next box where the boxes of a frame stack in one column', () => {
+    const ways = frame(
+      'first',
+      [step('a'), step('b', { column: 1 }), step('c'), step('d', { column: 1 })],
+      { wires: [wire('a', 'b'), wire('a', 'c'), wire('b', 'd')] },
+    );
+    const drawnWires = (stacked: boolean) =>
+      layStages(
+        { nodes: [ways], wires: [] },
+        {
+          kinds: KINDS,
+          order: [],
+          open: ['first'],
+          heads: HEADS,
+          rem: REM,
+          far: { ...FAR, stacked },
+        },
+      ).edges.map(({ id }) => id);
+    expect(drawnWires(false)).toEqual(['a-b', 'a-c', 'b-d']);
+    expect(drawnWires(true)).toEqual(['a-c', 'b-d']);
+  });
+
+  it('leaves room in a frame for each of its buttons that add a node, one under another', () => {
+    const heightWith = (count: number) => {
+      const adds = Array.from({ length: count }, (_, id) => ({
+        id: `${id}`,
+        label: `Add ${id}`,
+        says: 'Adds a step here',
+      }));
+      const given = layStages(
+        { nodes: [frame('first', [step('a')], { adds })], wires: [] },
+        { kinds: KINDS, order: [], open: ['first'], heads: HEADS, rem: REM, far: undefined },
+      );
+      return sizeOf(given, 'first').height;
+    };
+    expect(heightWith(2) - heightWith(1)).toBeCloseTo(STAGE_ROOM.adds * REM);
+    expect(heightWith(3) - heightWith(2)).toBeCloseTo(STAGE_ROOM.adds * REM);
+  });
+
   it('puts the frames in a row, on one top line and at one height', () => {
     const given = laid();
     const { stages } = rectsOf(given.nodes);
@@ -143,12 +182,14 @@ describe('the layout of a network of stages', () => {
     // Vue Flow measures the ports again as a side changes.
     expect(at(given, 'b')).toMatchObject({ sourcePosition: 'right', targetPosition: 'top' });
     expect(given.edges.map(({ id, zIndex, style }) => [id, zIndex, style])).toEqual([
-      ['a-b', 1, { stroke: 'red' }],
-      ['a-c', 1, { stroke: 'red' }],
-      ['general-yours', 1, { stroke: 'blue' }],
-      ['f-g', 2, { stroke: 'blue' }],
+      ['a-b', 1, { stroke: stageLine('red') }],
+      ['a-c', 1, { stroke: stageLine('red') }],
+      ['general-yours', 1, { stroke: stageLine('blue') }],
+      ['f-g', 2, { stroke: stageLine('blue') }],
     ]);
     expect(given.wires).toHaveLength(4);
+    // The arrow at the end of a wire has the colour of its line.
+    expect(given.edges[0]!.markerEnd).toMatchObject({ color: stageLine('red') });
   });
 
   it('folds a frame to its heading, and keeps a folded stage as tall as the others', () => {

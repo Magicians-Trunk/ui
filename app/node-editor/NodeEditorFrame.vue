@@ -114,6 +114,7 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
           editor.far ? 'line-clamp-2' : 'truncate',
           { 'flex-1': props.node.outOfOrder === undefined },
         ]"
+        data-frame-title
         data-stage-name
         :title="`Goes to the top of ${props.node.label}`"
         @click="editor.goTo(props.node.id, false)"
@@ -125,6 +126,7 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
         type="button"
         class="min-w-0 rounded-md px-[0.2em] text-left hover:underline"
         :class="editor.far ? 'line-clamp-2' : 'truncate'"
+        data-frame-title
         :aria-pressed="pressed"
         :title="`${props.node.label}\nLights the path of the frame`"
         @click="editor.light(props.node.id)"
@@ -169,7 +171,8 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
 /* The edge keeps its width on the screen as the network zooms out. */
 .stage-frame {
   border-width: max(0.125rem, 0.0625rem / var(--zoom));
-  border-color: color-mix(in oklab, var(--stage) 60%, var(--ui-bg));
+  --line: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
+  border-color: color-mix(in oklab, var(--line) var(--stage-edge-share), var(--ui-bg));
   background: color-mix(in oklab, var(--stage) 5%, var(--ui-bg));
 }
 /* The stage's colour, mixed with the text's own, so a pale or a dark one still reads. */

@@ -101,6 +101,30 @@ const over = (top: Rgb, under: Rgb, strength: number): Rgb => [
   top[2] * strength + under[2] * (1 - strength),
 ];
 
+/** A colour in Oklab: its lightness, and its two axes of colour. */
+function oklab(colour: Rgb) {
+  const [red, green, blue] = [decoded(colour[0]), decoded(colour[1]), decoded(colour[2])];
+  const long = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const medium = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const short = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  return [
+    0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short,
+    1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short,
+    0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short,
+  ];
+}
+
+/** Two colours mixed as `color-mix(in oklab, …)` mixes them, with a part of the first. */
+function mixed(one: Rgb, other: Rgb, share: number): Rgb {
+  const [ones, others] = [oklab(one), oklab(other)];
+  const [light, a, b] = ones.map((part, at) => part * share + others[at]! * (1 - share));
+  const hue = (Math.atan2(b!, a!) * 180) / Math.PI;
+  const [red, green, blue] = linear(
+    `oklch(${light! * 100}% ${Math.hypot(a!, b!)} ${(hue + 360) % 360})`,
+  );
+  return [encoded(red), encoded(green), encoded(blue)];
+}
+
 const luminance = ([red, green, blue]: Rgb) =>
   0.2126 * decoded(red) + 0.7152 * decoded(green) + 0.0722 * decoded(blue);
 
@@ -172,4 +196,30 @@ describe('the marks on the cards of a catalog', () => {
       expect(contrast(text, over(info, page, TINT))).toBeGreaterThanOrEqual(AA);
     },
   );
+});
+
+/** A share that a token gives, such as `55%`, from 0 to 1. */
+const shareOf = (token: string, theme: Asked['theme']) =>
+  Number.parseFloat(tokensOf({ theme, more: false }).get(token)!) / 100;
+
+describe('the frame, the arrow and the icon of a stage', () => {
+  it.each([
+    ['white', [1, 1, 1]],
+    ['yellow', [1, 1, 0]],
+    ['pale grey', [0.95, 0.95, 0.97]],
+  ] satisfies [string, Rgb][])(
+    'read on the page in light mode, also in a stage of %s',
+    (_name, stage) => {
+      const page = colourOf('--ui-bg');
+      const share = shareOf('--stage-share', 'light');
+      const line = mixed(stage, colourOf('--ui-text-highlighted'), share);
+      expect(contrast(line, page)).toBeGreaterThanOrEqual(AA_ICON);
+      const edge = mixed(line, page, shareOf('--stage-edge-share', 'light'));
+      expect(contrast(edge, page)).toBeGreaterThanOrEqual(AA_ICON);
+    },
+  );
+
+  it('keep the colour of the stage in dark mode', () => {
+    expect(shareOf('--stage-share', 'dark')).toBe(1);
+  });
 });
