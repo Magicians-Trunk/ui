@@ -56,12 +56,21 @@ function paneLook(view: StagesFit) {
   };
 }
 
-/** What the fit reads of the editor's props. */
-interface FitProps {
+/**
+ * What the fit reads of the editor's props.
+ *
+ * @public
+ */
+export interface FitProps {
+  /** The way that the network runs. */
   direction: NetworkDirection;
+  /** Whether the network is of stages. */
   stages: boolean;
+  /** The least zoom. */
   minZoom: number;
+  /** The most zoom. */
   maxZoom: number;
+  /** The viewport that shows the whole network in a pane of a size, where the parent gives one. */
   fitViewport?: (pane: Dimensions) => ViewportTransform;
 }
 
@@ -304,6 +313,7 @@ export function usePaneFit(
     fit,
     /** Glides to every stage, and shows it again as the pane changes size, until the person moves the view. */
     showEvery,
+    /** Zooms in, or out, by one step about the middle of the view. */
     zoomBy: zoomSteps(props, view, showEvery, glide),
   };
 }

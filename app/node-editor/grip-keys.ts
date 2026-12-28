@@ -11,20 +11,29 @@ import { isElement } from '../windowing/follow-press.ts';
 import { remIn } from '../theme/rem.ts';
 import { metrics } from '../windowing/sizes.ts';
 
-/** What the grip knows of what it moves. */
-interface Gripped {
+/**
+ * What the grip knows of what it moves.
+ *
+ * @public
+ */
+export interface Gripped {
   /** Whether the person carries it now. */
   carried: boolean;
   /** Why the person can't move it, where they can't. */
   reason?: string | undefined;
 }
 
-/** What the keys and the presses do. */
-interface GripMoves {
+/**
+ * What the keys and the presses do.
+ *
+ * @public
+ */
+export interface GripMoves {
   /** Lifts it with no drag. */
   lift: () => void;
   /** Moves it to the next place, or to the one before. */
   step: (by: 1 | -1) => void;
+  /** Puts it down where it is. */
   drop: () => void;
   /** Puts it down where a press is, and says whether a place is there. */
   put: (target: HTMLElement, at: XYPosition) => boolean;
@@ -107,6 +116,7 @@ function usePressesBeside(
   onBeforeUnmount(stop);
 }
 
+/** Lifts, moves and puts down what a grip moves, with the keys and with presses that don't drag. */
 export function useGripKeys(
   props: Gripped,
   grip: Readonly<Ref<HTMLElement | null>>,

@@ -48,8 +48,12 @@ export function useKept<Value>(getter: () => Value): ComputedRef<Value> {
   });
 }
 
-/** The value of a choice that the person can't pick, and why. */
-type ClosedChoice = [value: unknown, reason: string];
+/**
+ * The value of a choice that the person can't pick, and why.
+ *
+ * @public
+ */
+export type ClosedChoice = [value: unknown, reason: string];
 
 /** What a row shows besides its field. */
 export interface RowLook {

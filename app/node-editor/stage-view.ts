@@ -243,7 +243,9 @@ function useStageZoom(
   }
 
   return {
+    /** Zooms by a wheel with Ctrl held, as a pinch arrives, or with Command held. */
     zoomByWheel,
+    /** Zooms in, or out, by one press of its button, about the middle of the view. */
     zoomByButton,
     /** Why the network zooms out no further, or none while a zoom out would show more of it. */
     zoomEnd: computed(() =>

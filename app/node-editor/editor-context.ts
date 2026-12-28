@@ -158,7 +158,9 @@ export type FormContext = Pick<
   readonly asked: ShallowRef<AskedRow | undefined>;
   /** What a press on a row that only shows a text does, where the page takes one. */
   readonly press?: {
+    /** What a press on the row of this name does, in words, or none where the page takes no press on it. */
     says: (name: string) => string | undefined;
+    /** Does what a press on the row of this name does. */
     run: (node: string, name: string) => void;
   };
 };

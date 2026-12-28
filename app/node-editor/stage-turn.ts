@@ -20,8 +20,12 @@ const heldAt = (now: ViewportTransform, before: Rect, after: Rect): ViewportTran
   zoom: now.zoom,
 });
 
-/** The viewports that the turn goes to. */
-interface TurnGoals {
+/**
+ * The viewports that the turn goes to.
+ *
+ * @public
+ */
+export interface TurnGoals {
   /** The viewport that shows the top of a stage. */
   stageTop: (stage: Rect) => ViewportTransform;
   /** The viewport that shows a box at a size to read. */
@@ -110,7 +114,6 @@ export function useStageTurn(
     return { ...every, [along]: every[along] + by };
   }
 
-  /** The view that shows what a view showed while the network ran `from` the other way. */
   function turned(now: ViewportTransform, from: NetworkDirection): ViewportTransform {
     const kept = keptBefore(now, from);
     if (kept === undefined) {
@@ -167,11 +170,15 @@ export function useStageTurn(
   }
 
   return {
+    /** The view that shows what a view showed while the network ran the other way. */
     turned,
+    /** Goes on from the other way to a view, or to one that keeps the stage in view. */
     turn,
+    /** Leaves the stage of a box, or the one in view, where it draws, as the stages move. */
     hold,
     /** Leaves the stage that holds a box where it draws, as the network turns. */
     holdBox: (from: NetworkDirection, box: string) => hold(rectsIn(from), from, box),
+    /** Remembers the box that the person went to, once the view goes there. */
     went,
   };
 }

@@ -77,13 +77,11 @@ export function usePaneGestures(
   /** How many times the view had gone somewhere at that press. */
   let asked = 0;
 
-  /** Hears a press of a key in the pane. */
   function keyed() {
     byKey = true;
     asked = glide.asked();
   }
 
-  /** Hears a press of a pointer in the pane, which stops a glide, but not on the buttons over it. */
   function pointed({ target }: PointerEvent) {
     byKey = false;
     if (isElement(target) && target.closest('.vue-flow__panel') === null) {
@@ -92,7 +90,9 @@ export function usePaneGestures(
   }
 
   return {
+    /** Hears a press of a key in the pane. */
     keyed,
+    /** Hears a press of a pointer in the pane, which stops a glide, but not on the buttons over it. */
     pointed,
     /**
      * Shows what takes the focus after a key, such as a row of a tree that an arrow key goes to.

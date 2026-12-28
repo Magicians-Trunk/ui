@@ -3,8 +3,12 @@ import type { FormContext } from './editor-context.ts';
 import { holds } from './network.ts';
 import type { EditorNode } from './types.ts';
 
-/** How a component tells its parent of a change in a form. */
-interface FormEmit {
+/**
+ * How a component tells its parent of a change in a form.
+ *
+ * @public
+ */
+export interface FormEmit {
   (event: 'setting', node: string, name: string, value: unknown): void;
   (event: 'rowSetting', node: string, row: string, name: string, value: unknown): void;
   (event: 'bypassRow', node: string, row: string, bypassed: boolean): void;
