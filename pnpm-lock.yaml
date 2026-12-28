@@ -78,8 +78,8 @@ importers:
         specifier: 1.2.139
         version: 1.2.139
       '@magicians/config':
-        specifier: 0.1.0
-        version: 0.1.0(@nuxt/test-utils@4.5.0(70582371502665a6d3ea258ab6c9b52a))(@vitest/coverage-v8@5.1.2)(@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.47)(vue@3.5.47(typescript@6.0.3)))(typescript@6.0.3)(vite-plus@1.11.0(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))
+        specifier: 0.2.0
+        version: 0.2.0(@nuxt/test-utils@4.5.0(70582371502665a6d3ea258ab6c9b52a))(@vitest/coverage-v8@5.1.2)(@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.47)(vue@3.5.47(typescript@6.0.3)))(typescript@6.0.3)(vite-plus@1.11.0(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))
       '@nuxt/schema':
         specifier: 4.7.1
         version: 4.7.1
@@ -888,13 +888,13 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@magicians/config@0.1.0':
-    resolution: {integrity: sha512-gQWcsC7n5DnkeKh59PCBkE7ZGSvLQTQ6onY3kejBNLw3Dv9cqH0YWC2ruVTptRBUZzT8rrADZn9EHpqY76AMQg==}
+  '@magicians/config@0.2.0':
+    resolution: {integrity: sha512-AHCjBG+8UmlVuZ7He9YFO1K4Pm/gZyRBlOMEuLvX2OQyImMLaChfnQOlcMSWAgUmBv2KYIrCrsjSnQC190Qw7A==}
     peerDependencies:
-      '@nuxt/test-utils': 4.4.0
-      '@vitest/coverage-v8': 5.1.2
-      '@vue/test-utils': 2.6.0
-      vite-plus: 1.10.0
+      '@nuxt/test-utils': ^4.5.0
+      '@vitest/coverage-v8': ^5.1.2
+      '@vue/test-utils': ^2.6.0
+      vite-plus: ^1.11.0
     peerDependenciesMeta:
       '@nuxt/test-utils':
         optional: true
@@ -4686,6 +4686,10 @@ packages:
     resolution: {integrity: sha512-wHTUcDUoZ1H5/0iVqEudYW4/kAlN5cZ3j/bXn0Dpbizl9iaUVeWSHqiOjsgk6OW2bkLclbBjzewBz6weQ1zA2Q==}
     engines: {node: '>=18'}
 
+  globals@17.0.0:
+    resolution: {integrity: sha512-gv5BeD2EssA793rlFWVPMMCqefTlpusw6/2TbAVMy0FzcG8wKJn4O+NqJ4+XWmmwrayJgw5TzrmWjFgmz1XPqw==}
+    engines: {node: '>=18'}
+
   globby@16.2.4:
     resolution: {integrity: sha512-c8B/VNLmxRcmqqenRA9t+9IyOjf9+V6lTxPaUJLqOCONdQkWZ0ETYgX0qbtJqPsgCNusT9MZ5Jeidw8Eb9tn2g==}
     engines: {node: '>=20'}
@@ -7783,9 +7787,10 @@ snapshots:
   '@keyv/serialize@1.1.1':
     optional: true
 
-  '@magicians/config@0.1.0(@nuxt/test-utils@4.5.0(70582371502665a6d3ea258ab6c9b52a))(@vitest/coverage-v8@5.1.2)(@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.47)(vue@3.5.47(typescript@6.0.3)))(typescript@6.0.3)(vite-plus@1.11.0(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))':
+  '@magicians/config@0.2.0(@nuxt/test-utils@4.5.0(70582371502665a6d3ea258ab6c9b52a))(@vitest/coverage-v8@5.1.2)(@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.47)(vue@3.5.47(typescript@6.0.3)))(typescript@6.0.3)(vite-plus@1.11.0(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))':
     dependencies:
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      globals: 17.0.0
       vite-plus: 1.11.0(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1)
       vue: 3.5.47(typescript@6.0.3)
     optionalDependencies:
@@ -11733,6 +11738,8 @@ snapshots:
     dependencies:
       ini: 4.1.1
     optional: true
+
+  globals@17.0.0: {}
 
   globby@16.2.4:
     dependencies:
