@@ -17,14 +17,6 @@ export const ICON_DISABLED_LOOK =
   'aria-disabled:cursor-not-allowed aria-disabled:text-(--ui-icon-disabled) aria-disabled:[--disabled-opacity:1]';
 
 /**
- * How the app draws a filled icon button that the person cannot use, such as a pressed toggle,
- * with the `aria-disabled` mark: its fill goes grey and its icon muted, as the theme draws a
- * filled Nuxt UI icon-only button, so it stays apart from an enabled one.
- */
-export const FILLED_DISABLED_LOOK =
-  'aria-disabled:cursor-not-allowed aria-disabled:bg-accented aria-disabled:text-muted';
-
-/**
  * How the app draws an area that still loads, `inert` and `aria-busy`: its text in the muted
  * colour, which reads at 4.5:1 in both themes. A dim over the whole area would not.
  */

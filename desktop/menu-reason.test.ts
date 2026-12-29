@@ -1,6 +1,6 @@
 import { Menu } from 'electron';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { unreasonedItems, withoutSublabels, withReason } from './menu-reason.ts';
+import { plainNames, unreasonedItems, withoutSublabels, withReason } from './menu-reason.ts';
 
 // A built menu, as Electron's Menu makes one: its items, here none.
 vi.mock('electron', () => ({
@@ -48,6 +48,24 @@ describe('withoutSublabels()', () => {
   it('leaves a template with no sublabels as it is', () => {
     const template = [{ label: 'Open', toolTip: 'Opens it' }, { type: 'separator' as const }];
     expect(withoutSublabels(template)).toEqual(template);
+  });
+});
+
+describe('plainNames()', () => {
+  it('keeps each ampersand of a name, at any depth, and all else as it is', () => {
+    expect(
+      plainNames([
+        { type: 'separator' },
+        { label: 'View', submenu: [{ label: 'Comments & Footnotes', enabled: false }] },
+      ]),
+    ).toEqual([
+      { type: 'separator' },
+      { label: 'View', submenu: [{ label: 'Comments && Footnotes', enabled: false }] },
+    ]);
+    const built = new Menu();
+    expect(plainNames([{ role: 'help', submenu: built }])).toEqual([
+      { role: 'help', submenu: built },
+    ]);
   });
 });
 

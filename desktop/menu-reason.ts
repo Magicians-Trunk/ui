@@ -13,6 +13,22 @@ export function withReason(
 }
 
 /**
+ * A native menu's template with each name as written: Electron reads one `&` as the mark of a key to
+ * press, and leaves it out, so a name that holds one gives it twice.
+ */
+export function plainNames(
+  template: readonly MenuItemConstructorOptions[],
+): MenuItemConstructorOptions[] {
+  return template.map(({ label, submenu, ...item }) => ({
+    ...item,
+    ...(label === undefined ? {} : { label: label.replaceAll('&', '&&') }),
+    ...(submenu === undefined
+      ? {}
+      : { submenu: Array.isArray(submenu) ? plainNames(submenu) : submenu }),
+  }));
+}
+
+/**
  * A native menu's template as the code builds it: no item, at any depth, carries a `sublabel`,
  * which a Mac prints under its name. One that had one says it as its tooltip instead, unless it
  * has its own. Every native menu goes through `buildMenu`, which passes its template through

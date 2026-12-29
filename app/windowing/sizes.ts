@@ -57,7 +57,7 @@ export const metrics = {
   markerWidth: 0.25,
   /** How far the marker stays in from the top and the bottom of its tab row. */
   markerInset: 0.25,
-  /** How far right of the pointer, and below it, the words of a drop show. */
+  /** How far beside the pointer, and above or below it, the words of a drop show. */
   dropWords: 0.75,
 };
 

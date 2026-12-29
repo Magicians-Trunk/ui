@@ -127,7 +127,7 @@ useOnPage(inlineRow, (page) => {
       />
       <button
         type="button"
-        class="flex items-center rounded-md outline-offset-2 outline-primary focus-visible:outline-3"
+        class="flex items-center rounded-md outline-offset-2 outline-primary focus-visible:outline-2"
         :class="props.inline ? 'gap-1.5' : 'mx-auto max-w-full flex-col gap-2.5 text-center'"
         :title="step.says"
         :aria-current="index === props.modelValue ? 'step' : undefined"

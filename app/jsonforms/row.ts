@@ -18,7 +18,7 @@ export interface Mark {
   /** Why it carries the mark, in sentences, as the mark's tooltip says it. */
   reason: string;
   colour: 'error' | 'warning' | 'info';
-  /** Whether a choice of a list says it at all times, also while the app asks for no marks. */
+  /** Whether it shows at all times, also while the app asks for no marks. */
   always?: boolean;
 }
 

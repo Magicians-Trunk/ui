@@ -2,7 +2,6 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw } from 'vue';
 import type { Ref } from 'vue';
 import { activate, find, groupsOf, must } from './layout.ts';
 import { collapse, restore } from './layout-fold.ts';
-import { evenSizes } from './layout-commands.ts';
 import type { Group, Layout, Rect, Side } from './layout.ts';
 import type { Rects } from './layout-rects.ts';
 import { drawnAt, groupOf, narrowPlaces, sideOf } from './split-window.ts';
@@ -61,10 +60,10 @@ export interface SplitWindowOptions {
 
 /**
  * Moves the sash between two groups, by a drag or by its keys (`resizeSplit`). Enter on it folds
- * the node it names, or brings it back, and a double-click evens its split.
+ * the node it names, or brings it back, and a double-click gives the two parts beside it the same room.
  */
 function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
-  const { start, move, end, by } = resizeSplit({
+  const { start, move, end, by, even } = resizeSplit({
     layout: () => toRaw(layout.value),
     box: () => fit().box,
     fit: () => fitOf(fit()),
@@ -84,8 +83,8 @@ function edgeMover(layout: Ref<Layout>, fit: () => WindowFit) {
       const raw = toRaw(layout.value);
       layout.value = find(raw, node)?.node.collapsed ? restore(raw, node) : collapse(raw, node);
     },
-    /** Shares the room of the split `splitId` evenly among its parts. */
-    even: (splitId: string) => (layout.value = evenSizes(toRaw(layout.value), splitId)),
+    /** Gives the two parts beside a sash the same room. */
+    even,
   };
 }
 

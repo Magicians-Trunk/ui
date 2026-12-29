@@ -92,8 +92,8 @@
     opacity: var(--disabled-opacity, 0.9);
   }
   :focus-visible {
-    outline: 3px solid var(--ui-primary);
-    outline-offset: 2px;
+    outline-style: solid;
+    outline-width: 3px;
   }
 }
 
@@ -101,6 +101,20 @@
   /* Every dashboard's text, one step larger than the browser's 16px. */
   html {
     font-size: 112.5%;
+  }
+
+  /* Whatever has the keyboard's focus and draws no ring of its own has this one. It is inside the
+     edge, so nothing around it cuts it off. */
+  :focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: -2px;
+  }
+
+  /* On a control filled with a colour, the ring takes the colour of its text, and some of the fill
+     shows on both sides of it. */
+  .text-inverted:focus-visible {
+    outline-color: var(--ui-text-inverted);
+    outline-offset: -4px;
   }
 
   /* Tailwind 4 dropped the pointer from buttons; an enabled one shows it again. */

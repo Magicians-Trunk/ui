@@ -250,7 +250,7 @@ describe('where the tooltip shows', () => {
     await pass(TOOLTIP_DELAY_MS);
     expect([tooltipBox().left, tooltipBox().top]).toStrictEqual([
       `${230 + TOOLTIP_GAP}px`,
-      `${110 + CURSOR_HEIGHT + TOOLTIP_GAP}px`,
+      `${130 + TOOLTIP_GAP}px`,
     ]);
     add.dispatchEvent(
       new PointerEvent('pointermove', { bubbles: true, clientX: 260, clientY: 120 }),

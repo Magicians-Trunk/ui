@@ -337,6 +337,10 @@ describe('every window', () => {
   });
 });
 
+/** A window whose page is zoomed. */
+const electronWindow = (zoom: number): Parameters<typeof chooseFrom>[0] =>
+  Object.assign(Object.create(null), { webContents: { getZoomFactor: () => zoom } });
+
 describe('a menu of choices', () => {
   const popup = vi.fn<(options: object) => void>();
   /** Closes the menu shown last, as the system says it did. */
@@ -362,6 +366,28 @@ describe('a menu of choices', () => {
     closed();
     click(itemOf(shown(), 'Move into New Window'));
     await expect(chosen).resolves.toBe('pop');
+  });
+
+  it('shows a name with an ampersand whole', () => {
+    void chooseFrom(undefined, [{ id: 'notes', label: 'Comments & Footnotes', enabled: true }]);
+    expect(shown()[0]!.label).toBe('Comments && Footnotes');
+  });
+
+  it('parts the choices with a line where one asks for it', () => {
+    void chooseFrom(undefined, [choices[0]!, { ...choices[1]!, line: true }]);
+    expect(shown().map(({ type, label }) => type ?? label)).toEqual([
+      'Move into New Window',
+      'separator',
+      'Move into Main Window',
+    ]);
+  });
+
+  it('opens at a place of the page as its zoom puts it, or at the pointer', () => {
+    const window = electronWindow(1.5);
+    void chooseFrom(window, choices, { x: 101, y: 20 });
+    expect(popup.mock.lastCall![0]).toMatchObject({ window, x: 152, y: 30 });
+    void chooseFrom(window, choices);
+    expect(popup.mock.lastCall![0]).not.toHaveProperty('x');
   });
 
   it('gives nothing when the menu closes with no choice', async () => {

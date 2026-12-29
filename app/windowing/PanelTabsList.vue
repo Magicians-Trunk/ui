@@ -9,7 +9,7 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 import { computed } from 'vue';
 import MagiciansDropdownMenu from '../menus/MagiciansDropdownMenu.vue';
 import MagiciansToolButton from '../toolbar/MagiciansToolButton.vue';
-import type { PanelTab } from './panel-tabs.ts';
+import type { PanelTab, TabsListWords } from './panel-tabs.ts';
 import { heardOf, nameLook, PREVIEW_ICON } from './tab-marks.ts';
 
 const props = defineProps<{
@@ -17,14 +17,12 @@ const props = defineProps<{
   active: string | null;
   /** Whether the app shows the list itself. */
   own: boolean;
+  /** The button's accessible name, and its tooltip. */
+  words: TabsListWords;
 }>();
 const emit = defineEmits<{ choose: [panel: string]; ask: [] }>();
 
-const BUTTON = {
-  icon: 'i-lucide-ellipsis',
-  label: 'Open tabs',
-  says: 'Lists every open tab of this group',
-};
+const button = computed(() => ({ icon: 'i-lucide-ellipsis', ...props.words }));
 
 const items = computed<DropdownMenuItem[]>(() =>
   props.tabs.map((tab) => ({
@@ -43,8 +41,8 @@ const items = computed<DropdownMenuItem[]>(() =>
 </script>
 
 <template>
-  <MagiciansToolButton v-if="own" v-bind="BUTTON" aria-haspopup="menu" @click="emit('ask')" />
+  <MagiciansToolButton v-if="own" v-bind="button" aria-haspopup="menu" @click="emit('ask')" />
   <MagiciansDropdownMenu v-else :items="items" :content="{ align: 'end' }">
-    <MagiciansToolButton v-bind="BUTTON" />
+    <MagiciansToolButton v-bind="button" />
   </MagiciansDropdownMenu>
 </template>

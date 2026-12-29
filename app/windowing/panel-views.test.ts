@@ -42,6 +42,16 @@ describe('MagiciansPanelDrop', () => {
     expect(drop.findAll('[data-testid=panel-drop] > div')).toHaveLength(0);
   });
 
+  it('keeps its words inside the window at the right and the bottom edge', async () => {
+    const pointer = { x: globalThis.innerWidth - 10, y: globalThis.innerHeight - 10 };
+    const picture = { rect: undefined, marker: undefined, says: 'Joins it', pointer, title: 'A' };
+    const drop = await mountSuspended(MagiciansPanelDrop, { props: { picture } });
+    const style = drop.find('[role=status]').attributes('style');
+    expect(style).toContain(`right: calc(100% - ${pointer.x}px + ${GAP})`);
+    expect(style).toContain(`bottom: calc(100% - ${pointer.y}px + ${GAP})`);
+    expect(style).not.toMatch(/left|top/u);
+  });
+
   it('says what letting go does in the window under the pointer, by where it is on the screen', async () => {
     vi.stubGlobal('screenX', 1000);
     vi.stubGlobal('screenY', 100);

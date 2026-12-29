@@ -217,16 +217,24 @@ function weigh({ node, lengthOf }: DrawnSplit, changed: ReadonlyMap<number, numb
   });
 }
 
-/** Moves an edge of a drawn split between its open children, and says whether it moved. */
-function resizeDrawn(drawn: DrawnSplit, index: number, delta: number): boolean {
-  const { node, lengthOf, sizing } = drawn;
+/** The nearest open child on each side of an edge of a drawn split, with its length, if each side has one. */
+function openBeside({ node, lengthOf }: DrawnSplit, index: number) {
   const open = node.children.flatMap((_, i) => (lengthOf(i) === undefined ? [] : [i]));
   const before = open.findLast((i) => i <= index);
   const after = open.find((i) => i > index);
-  if (before === undefined || after === undefined) {
+  return before === undefined || after === undefined
+    ? undefined
+    : { before, after, sizeA: must(lengthOf(before)), sizeB: must(lengthOf(after)) };
+}
+
+/** Moves an edge of a drawn split between its open children, and says whether it moved. */
+function resizeDrawn(drawn: DrawnSplit, index: number, delta: number): boolean {
+  const { node, sizing } = drawn;
+  const beside = openBeside(drawn, index);
+  if (!beside) {
     return false;
   }
-  const [sizeA, sizeB] = [must(lengthOf(before)), must(lengthOf(after))];
+  const { before, after, sizeA, sizeB } = beside;
   const least = (i: number) => leastOf(must(node.children[i]), node.dir, sizing);
   const [leastA, leastB] = [least(before), least(after)];
   if (sizeA + sizeB < leastA + leastB) {
@@ -261,6 +269,24 @@ export function resizeEdge(
 ): Layout {
   const held = hold(state, splitId, box, fit);
   return held && resizeDrawn(held.drawn, index, delta) ? held.next : state;
+}
+
+/**
+ * Gives the two open children beside an edge of a split the same room, as a double-click on the edge
+ * does. Every other child keeps its own.
+ */
+export function evenEdge(
+  state: Layout,
+  splitId: string,
+  index: number,
+  box: Rect,
+  fit: Fit = {},
+): Layout {
+  const held = hold(state, splitId, box, fit);
+  const beside = held && openBeside(held.drawn, index);
+  return beside && resizeDrawn(held.drawn, index, (beside.sizeB - beside.sizeA) / 2)
+    ? held.next
+    : state;
 }
 
 /**

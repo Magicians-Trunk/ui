@@ -2,7 +2,8 @@
 /**
  * The one tooltip's look: `text` beside what it sits `by` at `rect`, where `placeTooltip` says it
  * fits in `room` (the page's own size unless the caller gives one). For the pointer it sits at the
- * cursor's box. For an item in a list it sits beside the list first, else beside the control. It
+ * cursor's box. For an item in a list it sits beside the list first, else beside the control, clear
+ * of the `others` where it can. It
  * only draws, in the tooltip's layer over every menu, modal and toast. What shows it, and when,
  * belongs to the page. It says where it went, for a view that sizes itself to the tooltip.
  * Its box has the shared theme's tooltip frame, and its text wraps to the width of its room. It
@@ -29,6 +30,7 @@ const props = withDefaults(
     id?: string;
     textSize?: string;
     by: TooltipBy;
+    others?: Rect[];
   }>(),
   { textSize: '1rem' },
 );
@@ -42,7 +44,8 @@ function place() {
   const tooltip = drawn.value!;
   const { width, height } = tooltip.getBoundingClientRect();
   const gap = tooltipGap(remIn(tooltip.ownerDocument));
-  box.value = placeTooltip(props.rect, { w: width, h: height }, roomOf(), props.by, gap);
+  const size = { w: width, h: height };
+  box.value = placeTooltip(props.rect, size, roomOf(), props.by, gap, props.others);
   emit('placed', box.value);
 }
 onMounted(place);

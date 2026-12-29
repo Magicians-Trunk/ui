@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, Menu } from 'electron';
 import type { ContextMenuParams, MenuItemConstructorOptions, WebContents } from 'electron';
-import { withoutSublabels, withReason } from './menu-reason.ts';
+import { plainNames, withoutSublabels, withReason } from './menu-reason.ts';
 
 /**
  * Builds a native menu, as every Magicians app builds one: no item prints a reason under its name,
@@ -10,6 +10,15 @@ import { withoutSublabels, withReason } from './menu-reason.ts';
  */
 export const buildMenu = (template: readonly MenuItemConstructorOptions[]) =>
   Menu.buildFromTemplate(withoutSublabels(template));
+
+/**
+ * Builds a native menu whose names are plain words, which show each `&` that they hold. In
+ * `buildMenu`, one `&` marks the key of an item.
+ *
+ * @public
+ */
+export const plainMenu = (template: readonly MenuItemConstructorOptions[]) =>
+  buildMenu(plainNames(template));
 
 /** What is under a right click. */
 export type RightClick = Pick<
@@ -175,7 +184,7 @@ export function offerNativeMenus(own?: OwnMenu): void {
       const added = own?.(contents, params);
       const template = nativeMenu(process.platform, params, pageActions(contents), added, learned);
       const window = BrowserWindow.fromWebContents(contents) ?? undefined;
-      buildMenu(template).popup({ window });
+      plainMenu(template).popup({ window });
     };
     contents.on('context-menu', (_clicked, params) => {
       const word = unlearnable(params);
@@ -210,26 +219,48 @@ export interface MenuChoice {
   label: string;
   enabled: boolean;
   says?: string;
+  /** Whether a line parts it from the choice before it. */
+  line?: boolean;
+}
+
+/** A place in a page, in its own pixels, which the zoom of the page scales. */
+export interface PagePlace {
+  x: number;
+  y: number;
+}
+
+/** A place of a window's page as a menu takes it: in the window's whole pixels. */
+function inWindow({ webContents }: BrowserWindow, { x, y }: PagePlace) {
+  const zoom = webContents.getZoomFactor();
+  return { x: Math.round(x * zoom), y: Math.round(y * zoom) };
 }
 
 /**
- * Shows a menu of choices at the pointer, as the system's own, and gives the one chosen. It gives
- * nothing when the person closes the menu without a choice. The menu says it closed before it
- * says what the person chose in it, so the code hears its close a turn later.
+ * Shows a menu of choices, as the system's own, and gives the one chosen. It opens at the pointer,
+ * or `at` a place of the window's page, as for a key. It gives nothing when the person closes the
+ * menu without a choice. The menu says it closed before it says what the person chose in it, so the
+ * code hears its close a turn later.
  */
 export function chooseFrom(
   window: BrowserWindow | undefined,
   choices: readonly MenuChoice[],
+  at?: PagePlace,
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const template = choices.map(({ id, label, enabled, says }) => ({
-      label,
-      enabled,
-      ...(says === undefined ? {} : { toolTip: says }),
-      click: () => resolve(id),
-    }));
-    buildMenu(template).popup({
+    const template = choices.flatMap(
+      ({ id, label, enabled, says, line }): MenuItemConstructorOptions[] => [
+        ...(line ? [{ type: 'separator' as const }] : []),
+        {
+          label,
+          enabled,
+          ...(says === undefined ? {} : { toolTip: says }),
+          click: () => resolve(id),
+        },
+      ],
+    );
+    plainMenu(template).popup({
       window,
+      ...(window && at ? inWindow(window, at) : {}),
       callback: () => setImmediate(() => resolve(undefined)),
     });
   });

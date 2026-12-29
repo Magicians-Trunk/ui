@@ -5,7 +5,7 @@ import { usePanelDrag } from './usePanelDrag.ts';
 import type { Layout } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import { groupOf, paneId } from './split-window.ts';
-import { groupsOf } from './layout.ts';
+import { groupsOf, movePanel } from './layout.ts';
 import { BASE_REM, pixels } from './sizes.ts';
 import { first } from '../../test/split-app.ts';
 
@@ -24,7 +24,8 @@ function dragging(
     leave,
     rules = () => ({ drawers: false, splits: true }),
     choose,
-  }: Partial<Pick<Options, 'land' | 'leave' | 'rules' | 'choose'>> = {},
+    groupName = (_, id) => `<${id}>`,
+  }: Partial<Pick<Options, 'land' | 'leave' | 'rules' | 'choose' | 'groupName'>> = {},
 ) {
   const held = ref<Layout>(layout);
   const drag = usePanelDrag({
@@ -33,7 +34,7 @@ function dragging(
     layout: held,
     fit: () => ({ box, fold: true, keep: 'page', rem: BASE_REM }),
     title: (panel) => panel.toUpperCase(),
-    groupName: (_, id) => `<${id}>`,
+    groupName,
     rules,
     ...(land ? { land } : {}),
   });
@@ -59,6 +60,65 @@ const allButA = (panel: string) => ({ leaves: panel !== 'a' });
 afterEach(() => {
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+});
+
+const point = (x: number, y: number) => ({ x, y, screenX: x, screenY: y });
+
+describe('usePanelDrag, over the group that the tab is in', () => {
+  it('names the group by the tab that goes on in it, not by the one carried', () => {
+    wide(true);
+    const layout = movePanel(first(), 'b', { kind: 'tab', groupId: 'page' });
+    expect(groupOf(layout, 'b')).toMatchObject({ id: 'page', active: 'b' });
+    const { at, drag } = dragging(layout, {
+      groupName: (now, id) => groupsOf(now.root).find((each) => each.id === id)!.active!,
+    });
+    const { x, y, h } = computeRects(layout, box).nodes.page!;
+    at('pointerdown', x + 5, y + 5);
+    at('pointermove', x + 60, y + h / 2);
+    at('pointermove', x + 30, y + h / 2);
+    expect(drag.picture.value!.says).toBe('Sits on the left of page');
+    at('pointercancel', x + 30, y + h / 2);
+  });
+});
+
+describe('usePanelDrag, for a thing from outside the layout', () => {
+  it('shows where it lands, and gives the place, until the app lets it go', () => {
+    wide(true);
+    const { held, drag } = dragging();
+    const before = held.value;
+    const { x, y, w, h } = centre();
+    expect(drag.bring('Install', point(x + w - 2, y + h / 2))).toMatchObject({
+      kind: 'split',
+      groupId: 'page',
+      side: 'right',
+    });
+    expect(drag.picture.value).toMatchObject({
+      title: 'Install',
+      says: 'Sits on the right of <page>',
+    });
+    expect(held.value).toBe(before);
+    expect(drag.bring('Install', point(-10, -10))).toBeUndefined();
+    expect(drag.picture.value).toBeUndefined();
+    drag.bring('Install', point(x + w / 2, y + h / 2));
+    drag.letGo();
+    expect(drag.picture.value).toBeUndefined();
+  });
+
+  it('says the drop in another window, and shows nothing in a narrow one', () => {
+    wide(true);
+    const { drag } = dragging();
+    const away = { says: 'Opens in the window of History', window: 'history' };
+    expect(drag.bring('Install', point(5, 6), away)).toBeUndefined();
+    expect(drag.picture.value).toMatchObject({
+      says: away.says,
+      rect: undefined,
+      away: { window: 'history', screenX: 5, screenY: 6 },
+    });
+    drag.letGo();
+    wide(false);
+    expect(drag.bring('Install', point(5, 6))).toBeUndefined();
+    expect(drag.picture.value).toBeUndefined();
+  });
 });
 
 describe('usePanelDrag', () => {

@@ -108,7 +108,7 @@ describe('MagiciansPaneEdge', () => {
       end: [[true]],
       by: [[-16]],
       fold: [['tree']],
-      even: [[gutters[0]!.splitId]],
+      even: [[gutters[0]!.splitId, gutters[0]!.index]],
     });
   });
 });

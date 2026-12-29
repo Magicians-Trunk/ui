@@ -7,6 +7,7 @@ import { windowRects } from './window-rects.ts';
 import type { WindowFit } from './window-rects.ts';
 import { dropTargetAt } from './layout-drag.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
+import { afterLeaving } from './split-window.ts';
 import { describeDrop, LEAVES } from './drag.ts';
 import type { DropPicture } from './drag.ts';
 import { followPress, isElement } from './follow-press.ts';
@@ -28,6 +29,8 @@ export interface PanelDragOptions {
   groupName: (layout: Layout, groupId: string) => string;
   /** Where a carried panel may land, if not everywhere. */
   rules?: (panel: string) => DropRules;
+  /** Where a thing brought from outside the layout may land, if not everywhere. */
+  bringRules?: DropRules;
   /** The layout a drop makes. With nothing said, it moves the panel there. */
   land?: (layout: Layout, panel: string, target: DropTarget) => Layout;
   /**
@@ -157,7 +160,8 @@ function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: 
     const now = toRaw(layout.value);
     const away = awayAt(what, at, front);
     const hit = away ? undefined : dropAt(what, at);
-    const says = leaving(what, at) ? LEAVES : describeDrop(hit, (id) => groupName(now, id));
+    const stays = what.kind === 'panel' ? afterLeaving(now, what.panel) : now;
+    const says = leaving(what, at) ? LEAVES : describeDrop(hit, (id) => groupName(stays, id));
     return {
       rect: hit?.rect,
       marker: hit?.marker,
@@ -170,6 +174,51 @@ function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: 
 
   return { dropAt, leaving, awayAt, pictured };
 }
+
+/**
+ * Shows where a thing from outside the layout, such as an item that a list's own drag carries, lands
+ * at a point, and gives the place, for the app to open it there. Over a window of its own, `away`
+ * gives what a drop there does and the window's name, and the words show in that window.
+ */
+function bringer(
+  { layout, fit, groupName, bringRules }: PanelDragOptions,
+  picture: Ref<DropPicture | undefined>,
+) {
+  return (
+    title: string,
+    at: Point,
+    away?: Pick<Elsewhere, 'says' | 'window'>,
+  ): DropTarget | undefined => {
+    if (!globalThis.matchMedia(WIDE).matches) {
+      return undefined;
+    }
+    const pointer = { x: at.x, y: at.y };
+    if (away) {
+      const { says, window } = away;
+      const { screenX, screenY } = at;
+      const over = { window, screenX, screenY };
+      picture.value = { rect: undefined, marker: undefined, says, pointer, title, away: over };
+      return undefined;
+    }
+    const now = toRaw(layout.value);
+    const hit = dropTargetAt(now, drawnTabs(windowRects(now, fit())), '', at.x, at.y, bringRules);
+    const says = describeDrop(hit, (id) => groupName(now, id));
+    picture.value = hit && { rect: hit.rect, marker: hit.marker, says, pointer, title };
+    return hit?.target;
+  };
+}
+
+/** The drag of what comes in from outside the panels. */
+const bringing = (
+  options: PanelDragOptions,
+  picture: Ref<DropPicture | undefined>,
+  clear: () => void,
+) => ({
+  /** Shows where a drop lands, and gives the place. */
+  bring: bringer(options, picture),
+  /** Ends the drag, and takes its picture away. */
+  letGo: clear,
+});
 
 /**
  * A drag of a tab, or of a whole editor group, to anywhere in a window of free splits
@@ -261,5 +310,13 @@ export function usePanelDrag(options: PanelDragOptions) {
     carried.value?.kind === 'group' ? carried.value.groupId : undefined,
   );
 
-  return { carried, carriedPanel, carriedGroup, picture, press, pressGroup };
+  return {
+    carried,
+    carriedPanel,
+    carriedGroup,
+    picture,
+    press,
+    pressGroup,
+    ...bringing(options, picture, clear),
+  };
 }

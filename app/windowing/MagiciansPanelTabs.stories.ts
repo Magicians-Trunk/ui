@@ -45,6 +45,11 @@ export const Main: StoryObj<typeof MagiciansPanelTabs> = {
         closable: true,
         icon: { name: 'i-lucide-shield', label: 'Sandboxed' },
       },
+      {
+        id: 'stopped',
+        title: 'Warnings (4)',
+        icon: { name: 'i-lucide-circle-alert', label: 'The compile stops.', error: true },
+      },
       { id: 'slow', title: 'Loading', closable: true, loading: true },
     ],
   },

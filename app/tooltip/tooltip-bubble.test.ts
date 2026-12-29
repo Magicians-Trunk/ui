@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MagiciansTooltipBubble from './MagiciansTooltipBubble.vue';
 import {
   besideWhat,
+  CLEARED_REM,
   CURSOR_HEIGHT,
   cursorAt,
   firstSide,
@@ -12,6 +13,7 @@ import {
   tooltipGap,
 } from './place.ts';
 import type { TooltipBy } from './tooltip-by.ts';
+import type { Rect } from '../windowing/layout.ts';
 import { BASE_REM } from '../windowing/sizes.ts';
 
 const TOOLTIP_GAP = tooltipGap(BASE_REM);
@@ -112,11 +114,79 @@ describe('where a tooltip the pointer brought goes', () => {
   it('is at the pointer for a control, and beside the control with no pointer', () => {
     const page = document.createElement('button');
     vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 40, 30));
-    expect(besideWhat(page, { x: 15, y: 25 })).toStrictEqual({
-      rect: cursorAt({ x: 15, y: 25 }),
-      by: 'pointer',
+    expect(besideWhat(page, { x: 15, y: 25 })).toMatchObject({ rect: { x: 15 }, by: 'pointer' });
+    expect(besideWhat(page)).toStrictEqual({
+      rect: { x: 10, y: 20, w: 40, h: 30 },
+      by: 'control',
+      others: [],
     });
-    expect(besideWhat(page)).toStrictEqual({ rect: { x: 10, y: 20, w: 40, h: 30 }, by: 'control' });
+    vi.restoreAllMocks();
+  });
+
+  it('leaves its whole control in sight, below it and above it, but for one as high as a card', () => {
+    const page = document.createElement('button');
+    const laid = vi.spyOn(page, 'getBoundingClientRect');
+    laid.mockReturnValue(new DOMRect(300, 100, 200, 50));
+    const shown = () => {
+      const { rect, by: beside } = besideWhat(page, { x: 310, y: 104 });
+      return placeTooltip(rect, size, room, beside, TOOLTIP_GAP);
+    };
+    expect(shown()).toMatchObject({ x: 310 + TOOLTIP_GAP, y: 150 + TOOLTIP_GAP });
+    laid.mockReturnValue(new DOMRect(300, 100, 200, CLEARED_REM * BASE_REM + 1));
+    expect(shown()).toMatchObject({ y: 104 + CURSOR_HEIGHT + TOOLTIP_GAP });
+    laid.mockReturnValue(new DOMRect(300, 545, 200, 50));
+    const { rect } = besideWhat(page, { x: 310, y: 580 });
+    expect(placeTooltip(rect, size, room, 'pointer', TOOLTIP_GAP).y).toBe(545 - TOOLTIP_GAP - 20);
+    vi.restoreAllMocks();
+  });
+});
+
+const byId = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
+
+describe("where the keyboard's tooltip goes among other controls", () => {
+  const control = { x: 300, y: 100, w: 40, h: 30 };
+  const place = (...others: Rect[]) =>
+    placeTooltip(control, size, room, 'control', TOOLTIP_GAP, others);
+  const below = { x: 200, y: 134, w: 300, h: 30 };
+  const above = { x: 200, y: 66, w: 300, h: 30 };
+
+  it('goes above a control with another below it, and beside one between two', () => {
+    expect(place(below).y).toBe(100 - TOOLTIP_GAP - 20);
+    expect(place(below, above)).toMatchObject({ x: 340 + TOOLTIP_GAP, y: 105 });
+    const right = { x: 344, y: 100, w: 40, h: 30 };
+    expect(place(below, above, right)).toMatchObject({ x: 300 - TOOLTIP_GAP - 100, y: 105 });
+  });
+
+  it('starts or ends level with its control, where that alone covers no other', () => {
+    const left = { x: 200, y: 134, w: 95, h: 30 };
+    expect(place(left, above)).toMatchObject({ x: 300, y: 130 + TOOLTIP_GAP });
+    const right = { x: 345, y: 134, w: 95, h: 30 };
+    expect(place(right, above)).toMatchObject({ x: 240, y: 130 + TOOLTIP_GAP });
+  });
+
+  it('covers the fewest where it can cover none', () => {
+    const under = [below, { ...below, x: 350, y: 140 }];
+    const beside = [
+      { x: 180, y: 90, w: 118, h: 60 },
+      { x: 342, y: 90, w: 118, h: 60 },
+    ];
+    expect(place(...under, above, { ...above, y: 80 }, ...beside).x).toBe(340 + TOOLTIP_GAP);
+  });
+
+  it('knows the controls that show in its dialog, or on the page, and none around or in it', () => {
+    document.body.innerHTML =
+      '<button id="page"></button><button id="hidden"></button>' +
+      '<div role="alertdialog"><label><button id="own"><a href="#in"></a></button></label><input id="near" /></div>';
+    for (const [id, box] of [
+      ['page', new DOMRect(1, 2, 3, 4)],
+      ['own', new DOMRect(10, 20, 30, 40)],
+      ['near', new DOMRect(5, 6, 7, 8)],
+    ] as const) {
+      vi.spyOn(byId(id), 'getBoundingClientRect').mockReturnValue(box);
+    }
+    expect(besideWhat(byId('own')).others).toStrictEqual([{ x: 5, y: 6, w: 7, h: 8 }]);
+    expect(besideWhat(byId('hidden')).others).toHaveLength(3);
+    document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
 });

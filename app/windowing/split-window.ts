@@ -4,7 +4,7 @@
  * document. It folds last for want of room. A narrow window gives it the whole window, and every
  * other group leaves a strip on the window's edge nearest to it, to slide over as a drawer.
  */
-import { find, groupsOf, must } from './layout.ts';
+import { find, groupsOf, must, removePanel } from './layout.ts';
 import type { Group, Layout, LayoutNode, Rect, Side } from './layout.ts';
 import type { GutterRects, Rects } from './layout-rects.ts';
 
@@ -14,6 +14,15 @@ export const paneId = (place: string) => `pane-${place}`;
 /** The group a panel is in, if it is in the window. */
 export function groupOf(layout: Layout, panel: string): Group | undefined {
   return groupsOf(layout.root).find((group) => group.panels.includes(panel));
+}
+
+/**
+ * The layout as a carried panel leaves it, to name its group by the tab that goes on there. A panel
+ * alone in its group is still what names it.
+ */
+export function afterLeaving(layout: Layout, panel: string): Layout {
+  const group = groupOf(layout, panel);
+  return group && group.panels.length > 1 ? removePanel(layout, panel) : layout;
 }
 
 /**

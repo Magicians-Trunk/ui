@@ -10,10 +10,11 @@ import MagiciansToolButton from './MagiciansToolButton.vue';
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ items: DropdownMenuItem[]; content?: DropdownMenuProps['content'] }>();
+const open = defineModel<boolean>('open', { default: false });
 </script>
 
 <template>
-  <MagiciansDropdownMenu :content="{ align: 'end', ...content }" :items="items">
+  <MagiciansDropdownMenu v-model:open="open" :content="{ align: 'end', ...content }" :items="items">
     <template #item-label="{ item }">
       <span :aria-disabled="item['aria-disabled']" :title="item.title">{{ item.label }}</span>
     </template>

@@ -5,7 +5,6 @@ import type { Layout, LayoutNode, Split } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import {
   evenGroups,
-  evenSizes,
   groupBeside,
   groupNumbered,
   isMaximized,
@@ -129,14 +128,6 @@ describe('a maximized group that goes', () => {
       ['right', false],
     ]);
     expect(toggleMaximize(closed, 'page').maximized?.group).toBe('page');
-  });
-});
-
-describe('evenSizes()', () => {
-  it('shares a split evenly, and leaves anything but a split alone', () => {
-    expect(splitOf(evenSizes(first(), 'row'), 'row').sizes).toEqual([1, 1, 1]);
-    const start = first();
-    expect(evenSizes(start, 'page')).toBe(start);
   });
 });
 

@@ -23,11 +23,11 @@ export interface PanelTab {
   place?: Record<string, string>;
   /** Whether its page still loads, which shows a skeleton for its name. */
   loading?: boolean;
-  /** A mark before the name, and what it means. */
-  icon?: { name: string; label: string };
+  /** A mark before the name, and what it means. One of an `error` has the error colour. */
+  icon?: { name: string; label: string; error?: boolean };
   /**
-   * The icon that stands for it while the strip has no room for every name in full, if each of its
-   * tabs has one. Its name is then its accessible name and starts its tooltip.
+   * The icon before its name. It stands for the tab while the strip has no room for every name in
+   * full, if each of its tabs has one. Its name is then its accessible name and starts its tooltip.
    */
   symbol?: string;
   /** Whether the tab has a close button. */
@@ -45,6 +45,14 @@ export interface PanelTab {
   /** What its tooltip says, when not its name, and whether that always shows, as a fact. */
   says?: string;
   always?: boolean;
+}
+
+/** The words of the button that lists the tabs of a bar whose tabs do not fit. */
+export interface TabsListWords {
+  /** Its accessible name. */
+  label: string;
+  /** What a click does, as its tooltip. */
+  says: string;
 }
 
 /**

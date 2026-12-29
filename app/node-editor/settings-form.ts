@@ -117,7 +117,7 @@ export const markedIn = ({ options = {} }: NodeSettings, names = Object.keys(opt
 
 /**
  * What a row shows at a value: its marks, while `marked` asks for them, and why it, or a choice of
- * it, is off. A choice shows a mark that always shows, with or without `marked`.
+ * it, is off. A mark that always shows does so with or without `marked`.
  */
 export function lookOf(
   { options = {}, unavailable = {}, unavailableChoices = {} }: NodeSettings,
@@ -125,18 +125,17 @@ export function lookOf(
   name: string,
   value: unknown,
 ): RowLook {
-  const all = (options[name] ?? []).filter(isMarked);
-  const own = marked ? all : [];
+  const all = (options[name] ?? [])
+    .filter(isMarked)
+    .filter(({ mark: { always } }) => marked || always);
   const choices = new Map<unknown, Mark[]>();
-  for (const { choices: its = [], mark } of all.filter(
-    ({ mark: { always } }) => marked || always,
-  )) {
+  for (const { choices: its = [], mark } of all) {
     for (const choice of its) {
       choices.set(choice, [...(choices.get(choice) ?? []), mark]);
     }
   }
   return {
-    marks: own
+    marks: all
       .filter(({ choices: its }) => its === undefined || its.includes(value))
       .map(({ mark }) => mark),
     choices: [...choices],

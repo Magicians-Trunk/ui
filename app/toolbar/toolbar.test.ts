@@ -2,9 +2,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import MagiciansToolButton from './MagiciansToolButton.vue';
+import MagiciansToolMenu from './MagiciansToolMenu.vue';
 import MagiciansToolMore from './MagiciansToolMore.vue';
 import MagiciansToolToggle from './MagiciansToolToggle.vue';
-import { TOOL_GAP, TOOL_ICON, TOOL_SIZE } from './tool-look.ts';
+import { TOOL_GAP, TOOL_ICON, TOOL_MENU_LEAST, TOOL_SIZE } from './tool-look.ts';
 import { useToolsFit } from './useToolsFit.ts';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { remIn } from '../theme/rem.ts';
@@ -109,6 +110,85 @@ describe('MagiciansToolToggle', () => {
   });
 });
 
+describe('MagiciansToolMenu', () => {
+  const props = {
+    name: 'Layout',
+    value: 'Side by side',
+    says: 'Chooses the layout, now Side by side',
+    items: [
+      { label: 'Side by side', title: 'Shows two columns', type: 'checkbox' as const },
+      { label: 'Inline', title: REASON, 'aria-disabled': 'true' as const },
+    ],
+  };
+  const mountMenu = (given: Record<string, unknown> = {}) =>
+    mountSuspended(MagiciansToolMenu, {
+      attachTo: document.body,
+      props: { ...props, ...given },
+      attrs: { 'data-testid': 'layout' },
+    });
+  const openOf = (menu: Awaited<ReturnType<typeof mountMenu>>) =>
+    menu.findComponent({ name: 'UDropdownMenu' }).props('open');
+
+  it('shows its value alone, and has its name in its accessible name', async () => {
+    const menu = await mountMenu();
+    const button = menu.get('button');
+    expect(button.text()).toBe('Side by side');
+    expect(button.attributes()).toMatchObject({
+      'aria-label': 'Layout, Side by side',
+      title: 'Chooses the layout, now Side by side',
+      'data-testid': 'layout',
+    });
+    expect(button.attributes()).not.toHaveProperty('aria-disabled');
+    expect(menu.attributes('style')).toContain(`min-width: ${TOOL_MENU_LEAST}rem`);
+    menu.unmount();
+  });
+
+  it('opens its choices, each with its tooltip', async () => {
+    const menu = await mountMenu();
+    const dropdown = menu.findComponent({ name: 'UDropdownMenu' });
+    expect(dropdown.props('content')).toMatchObject({ align: 'start' });
+    dropdown.vm.$emit('update:open', true);
+    await nextTick();
+    expect(openOf(menu)).toBe(true);
+    expect(menu.emitted('update:open')).toEqual([[true]]);
+    const said = [...document.querySelectorAll('[role=menu] [title]')];
+    expect(said.map((each) => [each.textContent, each.getAttribute('title')])).toEqual(
+      expect.arrayContaining([
+        ['Side by side', 'Shows two columns'],
+        ['Inline', REASON],
+      ]),
+    );
+    menu.unmount();
+  });
+
+  it('with a reason, stays in the Tab order, says why, and opens nothing', async () => {
+    const menu = await mountMenu({ reason: REASON });
+    const button = menu.get('button');
+    expect(button.attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-description': REASON,
+      title: REASON,
+    });
+    expect(button.attributes()).not.toHaveProperty('disabled');
+    menu.findComponent({ name: 'UDropdownMenu' }).vm.$emit('update:open', true);
+    await nextTick();
+    expect(openOf(menu)).toBe(false);
+    menu.unmount();
+  });
+
+  it('is as wide as its value where its values are short, and shares a narrow bar evenly', async () => {
+    const menu = await mountMenu();
+    expect(menu.classes()).toContain('before:w-40');
+    await menu.setProps({ short: true, least: 2 });
+    expect(menu.classes()).not.toContain('before:w-40');
+    expect(menu.classes()).toEqual(expect.arrayContaining(['max-w-max', 'flex-1']));
+    expect(menu.attributes('style')).toContain('min-width: 2rem');
+    await menu.setProps({ least: '30%' });
+    expect(menu.attributes('style')).toContain('min-width: 30%');
+    menu.unmount();
+  });
+});
+
 describe('MagiciansToolMore', () => {
   it('lists its items at the end of the bar, each with its tooltip, and takes the attributes', async () => {
     const items = [
@@ -146,9 +226,11 @@ describe('useToolsFit', () => {
   /** The least that the rest of the bar takes, in rem. */
   const OTHERS = 8;
   const COUNT = 7;
+  /** The least width of a menu button, in rem. */
+  const MENU = 3;
 
-  /** A bar of seven tools, and how many of them it shows at each width, in rem. */
-  async function fitting() {
+  /** A bar of seven tools, or of the controls given, and how many of them it shows at each width, in rem. */
+  async function fitting(widths = Array<number>(COUNT).fill(TOOL_SIZE)) {
     const watchers: (() => void)[] = [];
     vi.stubGlobal(
       'ResizeObserver',
@@ -168,7 +250,7 @@ describe('useToolsFit', () => {
       defineComponent({
         setup() {
           const strip = ref<HTMLElement | null>(null);
-          shown = useToolsFit(strip, () => COUNT, OTHERS);
+          shown = useToolsFit(strip, () => widths, OTHERS);
           return () => h('div', { ref: strip });
         },
       }),
@@ -191,6 +273,15 @@ describe('useToolsFit', () => {
     expect(shownAt(OTHERS + 3 * each)).toBe(2);
     expect(shownAt(OTHERS + each)).toBe(0);
     expect(shownAt(OTHERS)).toBe(0);
+  });
+
+  it('counts each control by its own least width, from the start of the row', async () => {
+    const shownAt = await fitting([MENU, MENU, TOOL_SIZE]);
+    const [menu, more] = [MENU + TOOL_GAP, TOOL_SIZE + TOOL_GAP];
+    expect(shownAt(OTHERS + 2 * menu + more)).toBe(3);
+    expect(shownAt(OTHERS + 2 * menu + more - 0.1)).toBe(1);
+    expect(shownAt(OTHERS + menu + more)).toBe(1);
+    expect(shownAt(OTHERS + menu + more - 0.1)).toBe(0);
   });
 
   it('shows every tool while the page does not show the bar', async () => {

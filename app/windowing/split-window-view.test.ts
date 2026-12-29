@@ -160,13 +160,18 @@ describe('useSplitWindow', () => {
     expect(placed.groups.value[0]!.rect.w).toBe(before + 40);
     placed.edge.by(edge!.splitId, edge!.index, -40);
     expect(placed.groups.value[0]!.rect.w).toBe(before);
-    // Enter on the sash folds the group it names, and again brings it back; a double-click evens.
+    // Enter on the sash folds the group it names, and again brings it back; a double-click evens the two parts
+    // beside it.
     placed.edge.fold('left');
     expect(collapsedOf(layout.value, 'left')).toBe(true);
     placed.edge.fold('left');
     expect(collapsedOf(layout.value, 'left')).toBe(false);
-    placed.edge.even(edge!.splitId);
-    expect(layout.value.root).toMatchObject({ sizes: [1, 1, 1] });
+    const [, , last] = placed.groups.value.map(({ rect }) => rect.w);
+    placed.edge.even(edge!.splitId, edge!.index);
+    const [one, two, three] = placed.groups.value.map(({ rect }) => rect.w);
+    // The layout draws whole pixels.
+    expect(Math.abs(one! - two!)).toBeLessThanOrEqual(1);
+    expect(three).toBe(last);
     const tree = placed.foldedOf(() => 'tree');
     tree.value = true;
     expect(tree.value).toBe(true);

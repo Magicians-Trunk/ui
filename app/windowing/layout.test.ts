@@ -20,7 +20,7 @@ import { computeRects } from './layout-rects.ts';
 import { flip, referenceNode } from './layout-commands.ts';
 import { checkLayout } from './layout-check.ts';
 import { pixels } from './sizes.ts';
-import { dropTargetAt, resizeDrawer, resizeEdge } from './layout-drag.ts';
+import { dropTargetAt, evenEdge, resizeDrawer, resizeEdge } from './layout-drag.ts';
 
 const box: Rect = { x: 76, y: 76, w: 1100, h: 700 };
 const base = () => createLayout(['a', 'b', 'c']);
@@ -611,6 +611,37 @@ describe('dropTargetAt()', () => {
     const state = beside();
     const gutter = must(rectsOf(state).gutters[0]).rect;
     expect(at(state, 'a', gutter.x + 2, gutter.y + 100)).toBeUndefined();
+  });
+});
+
+/** Three parts of a row, each a width of its own, and their ids. */
+function unevenRow() {
+  const row = movePanel(beside(), 'c', { kind: 'edge', side: 'right' });
+  const { id } = split(row);
+  const state = resizeEdge(resizeEdge(row, id, 0, -90, box), id, 1, 40, box);
+  return { state, id, parts: [0, 1, 2].map((index) => child(state, index).id) };
+}
+
+describe('evenEdge()', () => {
+  it('gives the two parts beside an edge the same room, and leaves every other its own', () => {
+    const { state, id, parts } = unevenRow();
+    const widths = (of: Layout) => parts.map((part) => nodes(of)[part]!.w);
+    const [first, second, last] = widths(state);
+    expect(first).not.toBe(second);
+    const even = widths(evenEdge(state, id, 0, box));
+    expect(even[0]).toBeCloseTo((first! + second!) / 2);
+    expect(even[1]).toBeCloseTo((first! + second!) / 2);
+    expect(even[2]).toBeCloseTo(last!);
+  });
+
+  it('goes past a folded part, and changes nothing where a side has no open part', () => {
+    const { state, id, parts } = unevenRow();
+    const folded = collapse(state, parts[1]!);
+    const shown = nodes(evenEdge(folded, id, 0, box));
+    expect(shown[parts[0]!]!.w).toBeCloseTo(shown[parts[2]!]!.w);
+    const alone = collapse(beside(), child(beside(), 1).id);
+    expect(evenEdge(alone, split(alone).id, 0, box)).toBe(alone);
+    expect(evenEdge(state, 'nope', 0, box)).toBe(state);
   });
 });
 

@@ -1,4 +1,4 @@
-import { locate, movePanel } from './layout.ts';
+import { groupsOf, locate, movePanel } from './layout.ts';
 import type { DropTarget, Edge, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects } from './layout-rects.ts';
@@ -6,6 +6,7 @@ import { dropTargetAt, resizeDrawer } from './layout-drag.ts';
 import { poppedOf } from './layout-popped.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
 import { resizeSplit } from './resize-split.ts';
+import { afterLeaving } from './split-window.ts';
 
 /** What a drop outside every window says it does, where the app gives the carried a window. */
 export const LEAVES = 'Opens in a window of its own';
@@ -84,10 +85,11 @@ export function describeDrop(hit: DropHit | undefined, name: (groupId: string) =
   return `Sits along the ${target.side} of the window`;
 }
 
-/** The name of a group: its active panel's, as the rects say. */
-function groupName(rects: Rects, title: (panel: string) => string) {
+/** The name of a group: that of the panel that shows in it, once the one `carried` has left. */
+function groupName(state: Layout, carried: string, title: (panel: string) => string) {
+  const { root } = afterLeaving(state, carried);
   return (groupId: string) => {
-    const group = rects.groups.find(({ id }) => id === groupId);
+    const group = groupsOf(root).find(({ id }) => id === groupId);
     return group?.active ? title(group.active) : 'this panel';
   };
 }
@@ -102,7 +104,7 @@ function dropNow(host: DragHost, panel: string, x: number, y: number) {
   const rects = host.drawn?.(laid) ?? laid;
   const here = locate(state, panel) !== undefined || poppedOf(state, panel) !== undefined;
   const hit = here ? dropTargetAt(state, rects, panel, x, y, host.rules?.(panel)) : undefined;
-  return { state, rects, hit };
+  return { state, hit };
 }
 
 /** Carries a panel: the overlay says where it would land, and a release lands it there. */
@@ -113,11 +115,11 @@ function carryPanel(host: DragHost) {
     if (carried === undefined) {
       return;
     }
-    const { rects, hit } = dropNow(host, carried, x, y);
+    const { state, hit } = dropNow(host, carried, x, y);
     host.draw({
       rect: hit?.rect,
       marker: hit?.marker,
-      says: describeDrop(hit, groupName(rects, host.title)),
+      says: describeDrop(hit, groupName(state, carried, host.title)),
       pointer: { x, y },
       title: host.title(carried),
     });
@@ -212,6 +214,8 @@ export function createDrag(host: DragHost) {
     resizeEnd: split.end,
     /** Moves a sash by `delta` pixels, as its keys do. */
     resizeBy: split.by,
+    /** Gives the two parts beside a sash the same room. */
+    resizeEven: split.even,
     ...dragDrawer(host),
   };
 }

@@ -1,6 +1,7 @@
 import { isElement } from '../windowing/follow-press.ts';
 import type { Rect } from '../windowing/layout.ts';
 import type { TooltipBy } from './tooltip-by.ts';
+import { remIn } from '../theme/rem.ts';
 
 /** What holds a tooltip: a control with a `title`, or one whose `title` the page holds now. */
 const TOLD = '[title], [data-held-title]';
@@ -115,6 +116,8 @@ export const CURSOR_HEIGHT = 18;
 export interface Beside {
   rect: Rect;
   by: TooltipBy;
+  /** The other controls around a control, which the tooltip covers only where it has no other place. */
+  others?: Rect[];
 }
 
 /**
@@ -123,30 +126,61 @@ export interface Beside {
  */
 export const cursorAt = (pointer: Point): Rect => ({ ...pointer, w: 0, h: CURSOR_HEIGHT });
 
+/** The tallest control that the pointer's tooltip keeps clear of, in rem. */
+export const CLEARED_REM = 4;
+
+/**
+ * The cursor's box, made as high as the control that it is on, so that a tooltip below or above it
+ * leaves the whole control in sight. A control higher than that, such as a card, has its tooltip at
+ * the cursor.
+ */
+function cursorOn({ y, height }: DOMRect, pointer: Point, rem: number): Rect {
+  const cursor = cursorAt(pointer);
+  if (pointer.y < y || pointer.y > y + height || height > CLEARED_REM * rem) {
+    return cursor;
+  }
+  return { ...cursor, y, h: Math.max(pointer.y + CURSOR_HEIGHT, y + height) - y };
+}
+
+/** What a person works with, apart from the text of a document. */
+const WORKED = 'button, a[href], input, select, textarea, summary, [role=tab], [role=treeitem]';
+
+/** The boxes of the other controls that show in the control's dialog, or on the page. */
+function othersAround(anchor: HTMLElement): Rect[] {
+  const place = anchor.closest('[role=dialog], [role=alertdialog]') ?? anchor.ownerDocument;
+  return [...place.querySelectorAll(WORKED)]
+    .filter((each) => !each.contains(anchor) && !anchor.contains(each))
+    .map((each) => each.getBoundingClientRect())
+    .filter(({ width, height }) => width > 0 && height > 0)
+    .map(({ x, y, width, height }) => ({ x, y, w: width, h: height }));
+}
+
 /**
  * What a control's tooltip sits beside. An item of a menu or a list has it beside the item's row
  * across the whole list, so that it goes to the list's side and covers no item. The row runs across
  * the item's open submenu too, and across each menu that the item's own opened from, so the tooltip
  * covers none of them. It tries first the side away from the menu next to the item's. Any other
- * control has it at the `pointer` that rested on it, where the pointer was as the tooltip showed. With no
- * pointer, as for the keyboard, it sits beside the control.
+ * control has it at the `pointer` that rested on it, where the pointer was as the tooltip showed, and
+ * clear of the control. With no pointer, as for the keyboard, it sits beside the control, and clear of
+ * the other controls around it.
  */
 export function besideWhat(anchor: HTMLElement, pointer?: Point): Beside {
-  const { x, y, width, height } = anchor.getBoundingClientRect();
+  const own = anchor.getBoundingClientRect();
+  const { x, y, width, height } = own;
   const list = anchor.closest(LIST);
   if (list) {
-    const own = list.getBoundingClientRect();
+    const whole = list.getBoundingClientRect();
     const submenu = openSubmenu(anchor);
     const others = [...(submenu ? [submenu] : []), ...menusBefore(list)];
-    const left = Math.min(own.left, ...others.map((menu) => menu.left));
-    const right = Math.max(own.right, ...others.map((menu) => menu.right));
-    const by = others[0] && others[0].left > own.left ? 'submenu' : 'list';
+    const left = Math.min(whole.left, ...others.map((menu) => menu.left));
+    const right = Math.max(whole.right, ...others.map((menu) => menu.right));
+    const by = others[0] && others[0].left > whole.left ? 'submenu' : 'list';
     return { rect: { x: left, y, w: right - left, h: height }, by };
   }
   if (pointer) {
-    return { rect: cursorAt(pointer), by: 'pointer' };
+    return { rect: cursorOn(own, pointer, remIn(anchor.ownerDocument)), by: 'pointer' };
   }
-  return { rect: { x, y, w: width, h: height }, by: 'control' };
+  return { rect: { x, y, w: width, h: height }, by: 'control', others: othersAround(anchor) };
 }
 
 /** Where a tooltip of `size` starts on `side` of `control`, before it moves into the view. */
@@ -175,10 +209,15 @@ function fits(side: Side, control: Rect, size: Size, room: Size, gap: number) {
   return at >= 0;
 }
 
-/** The sides that a tooltip tries, in order. Where none has room, it goes left. */
+/**
+ * The sides that a tooltip tries, in order. It goes below a control, or above it near the bottom edge,
+ * and else beside it. For an item in a list it tries beside first, so that it covers no other item
+ * while there is room beside the list. With the next menu on the right, it tries left first. Where no
+ * side has room, it goes left.
+ */
 const SIDES: Record<TooltipBy, readonly Side[]> = {
   pointer: ['bottom', 'top'],
-  control: ['bottom', 'top', 'right'],
+  control: ['bottom', 'top', 'right', 'left'],
   list: ['right', 'left', 'bottom', 'top'],
   submenu: ['left', 'right', 'bottom', 'top'],
 };
@@ -188,17 +227,6 @@ const SIDES: Record<TooltipBy, readonly Side[]> = {
  * menu next to the item's where there is one, else below.
  */
 export const firstSide = (by: TooltipBy): Side => SIDES[by][0]!;
-
-/**
- * The side of `control` that a tooltip of `size` goes on, in a view of `room`. It goes below it,
- * or above it near the bottom edge. When neither fits it goes beside it: right where it fits, and
- * else left. For an item in a list it tries beside first, right then left, and then below and
- * above, so that it covers no other item while there is room beside the list. With the next menu on
- * the right, it tries left first.
- */
-function sideFor(control: Rect, size: Size, room: Size, by: TooltipBy, gap: number): Side {
-  return SIDES[by].find((side) => fits(side, control, size, room, gap)) ?? 'left';
-}
 
 const within = (start: number, size: number, room: number) =>
   Math.max(0, Math.min(start, room - size));
@@ -217,22 +245,55 @@ function atCursor(cursor: Rect, size: Size, room: Size, gap: number): Rect {
   return { x: within(x, size.w, room.w), y: within(y, size.h, room.h), ...size };
 }
 
+/** Whether two boxes have any part of the page in common. */
+const meet = (one: Rect, other: Rect) =>
+  one.x < other.x + other.w &&
+  other.x < one.x + one.w &&
+  one.y < other.y + other.h &&
+  other.y < one.y + one.h;
+
+/** Where a tooltip lines up with a side of its control: at the middle, at the start and at the end. */
+const ALONG = [0.5, 0, 1] as const;
+
+/**
+ * The places of a tooltip on a side of a control, in the view: centred on the control, then from its
+ * start, then up to its end.
+ */
+function placesOn(side: Side, control: Rect, size: Size, room: Size, gap: number): Rect[] {
+  const at = edgeOn(side, control, size, gap);
+  return ALONG.map((share) =>
+    side === 'bottom' || side === 'top'
+      ? { x: within(control.x + (control.w - size.w) * share, size.w, room.w), y: at, ...size }
+      : {
+          x: within(at, size.w, room.w),
+          y: within(control.y + (control.h - size.h) * share, size.h, room.h),
+          ...size,
+        },
+  );
+}
+
 /**
  * Where a tooltip of `size` goes beside what it sits `by`, at `rect`, in a view of `room`. It
- * stays in the view. For the pointer it goes at the cursor's box, and else on the side that
- * `sideFor` gives. Beside a control it never covers the control while there is room around it.
+ * stays in the view. For the pointer it goes at the cursor's box, and else on a side of
+ * `SIDES`. Beside a control it never covers the control while there is room around it.
  * So the pointer that rests there stays on the control. `gap` pixels stay between the two
- * (`tooltipGap`).
+ * (`tooltipGap`). Of the places that fit, it takes the first that covers the fewest of the `others`.
  */
-export function placeTooltip(rect: Rect, size: Size, room: Size, by: TooltipBy, gap: number): Rect {
+export function placeTooltip(
+  rect: Rect,
+  size: Size,
+  room: Size,
+  by: TooltipBy,
+  gap: number,
+  others: readonly Rect[] = [],
+): Rect {
   if (by === 'pointer') {
     return atCursor(rect, size, room, gap);
   }
-  const side = sideFor(rect, size, room, by, gap);
-  const at = edgeOn(side, rect, size, gap);
-  if (side === 'bottom' || side === 'top') {
-    return { x: within(rect.x + (rect.w - size.w) / 2, size.w, room.w), y: at, ...size };
-  }
-  const y = within(rect.y + (rect.h - size.h) / 2, size.h, room.h);
-  return { x: within(at, size.w, room.w), y, ...size };
+  const sides = SIDES[by].filter((side) => fits(side, rect, size, room, gap));
+  const places = (sides.length > 0 ? sides : (['left'] as const)).flatMap((side) =>
+    placesOn(side, rect, size, room, gap),
+  );
+  const covers = (place: Rect) => others.filter((other) => meet(place, other)).length;
+  return places.toSorted((one, other) => covers(one) - covers(other))[0]!;
 }

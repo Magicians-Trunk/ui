@@ -123,7 +123,7 @@ function keyed(event: KeyboardEvent) {
     :aria-disabled="enabled ? undefined : 'true'"
     tabindex="0"
     data-panel-gutter
-    class="bg-accented outline-primary transition-colors focus-visible:z-10 focus-visible:outline-2"
+    class="bg-accented outline-primary transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2"
     :class="[
       drags && 'hover:bg-primary active:bg-primary focus-visible:bg-primary',
       drags && (dir === 'row' ? 'cursor-col-resize' : 'cursor-row-resize'),

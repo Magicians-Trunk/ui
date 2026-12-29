@@ -1,6 +1,6 @@
 /** A resize of a split at one of its sashes, by the pointer or the keys, as every frame does it. */
 import type { Layout, Rect } from './layout.ts';
-import { dragEdge, putSharesBack, resizeEdge, sharesOf } from './layout-drag.ts';
+import { dragEdge, evenEdge, putSharesBack, resizeEdge, sharesOf } from './layout-drag.ts';
 import type { SplitShares } from './layout-drag.ts';
 import type { Fit } from './layout-rects.ts';
 
@@ -77,6 +77,10 @@ export function resizeSplit(host: ResizeHost) {
     /** Moves the sash `index` of the split `splitId` by `delta` pixels, as its keys do. */
     by: (splitId: string, index: number, delta: number): void => {
       host.commit(resizeEdge(host.layout(), splitId, index, delta, host.box(), host.fit()));
+    },
+    /** Gives the two parts beside the sash `index` of the split `splitId` the same room. */
+    even: (splitId: string, index: number): void => {
+      host.commit(evenEdge(host.layout(), splitId, index, host.box(), host.fit()));
     },
   };
 }

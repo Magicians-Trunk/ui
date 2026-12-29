@@ -58,14 +58,32 @@ describe("MagiciansPanelTabs' widths", () => {
     const tab = wrapper.get<HTMLElement>('[data-panel-tab]');
     const set = (name: string) => tab.element.style.getPropertyValue(name);
     expect(set('--tab-most')).toBe(`${metrics.maxTab}rem`);
-    expect(tab.classes()).toContain(
-      'w-[clamp(var(--tab-least),calc(100%/var(--tabs)),var(--tab-most))]',
+    expect(tab.classes()).toEqual(
+      expect.arrayContaining(['flex-auto', 'min-w-(--tab-least)', 'max-w-(--tab-most)']),
     );
     wrapper.unmount();
   });
+
+  it('keep room for the close button of the chosen tab alone', async () => {
+    const closing = [
+      { ...symbolled[0]!, closable: true },
+      { ...symbolled[1]!, closable: true },
+    ];
+    const wrapper = await mountTabs({ tabs: closing });
+    const closeOf = (name: string) => wrapper.get(`[aria-label="Close ${name}"]`).classes();
+    // The one of another tab lies over the end of its name, so nothing moves as it shows.
+    const over = ['absolute', 'bg-muted', 'opacity-0', 'group-hover:opacity-100'];
+    expect(closeOf('History')).toEqual(expect.arrayContaining(over));
+    expect(closeOf('Inspector')).not.toContain('absolute');
+    expect(closeOf('Inspector')).not.toContain('opacity-0');
+    await wrapper.setProps({ active: 'history' });
+    expect(closeOf('Inspector')).toEqual(expect.arrayContaining(over));
+    expect(closeOf('History')).not.toContain('absolute');
+  });
 });
 
-const rightClick = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+const rightClick = () =>
+  new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
 
 describe("MagiciansPanelTabs' button that adds a tab", () => {
   it('stands right after the last tab, and the rest of the bar still carries the group', async () => {
@@ -111,7 +129,6 @@ describe('MagiciansPanelTabs', () => {
   it('shares the strip out between its tabs, unless each says where it goes', async () => {
     const wrapper = await mountTabs();
     const holder = tabOf(wrapper, 'History').element.parentElement!;
-    expect(holder.style.getPropertyValue('--tabs')).toBe('2');
     expect(holder.classList).toContain('relative');
     const place = { left: '10px', top: '0px', width: '100px', height: '34px' };
     const placedTabs = await mountTabs({ tabs: [{ ...tabs[0], place }] });
@@ -216,9 +233,20 @@ describe('MagiciansPanelTabs', () => {
         { id: 'slow', title: 'Slow', loading: true, always: true },
       ],
     });
-    expect(wrapper.findAll('[aria-label="Sandboxed"]')).toHaveLength(1);
+    const mark = wrapper.findAll('[aria-label="Sandboxed"]');
+    expect(mark).toHaveLength(1);
+    expect(mark[0]!.classes()).not.toContain('text-error');
     expect(wrapper.findComponent({ name: 'USkeleton' }).exists()).toBe(true);
     expect(wrapper.find('[data-tooltip=always]').attributes('title')).toBe('Slow');
+    wrapper.unmount();
+  });
+
+  it('draws the mark of a tab with an error in the error colour', async () => {
+    const icon = { name: 'i-lucide-circle-alert', label: 'The compile stops.', error: true };
+    const wrapper = await mountTabs({ tabs: [{ id: 'out', title: 'Warnings', icon }] });
+    const mark = wrapper.find('[data-slot=tab-mark]');
+    expect(mark.classes()).toContain('text-error');
+    expect(mark.attributes('aria-label')).toBe('The compile stops.');
     wrapper.unmount();
   });
 
@@ -234,6 +262,10 @@ describe('MagiciansPanelTabs', () => {
     tabOf(menus, 'History').element.dispatchEvent(second);
     expect(second.defaultPrevented).toBe(true);
     expect(menus.emitted('menu')).toEqual([['history']]);
+    // A key sends no button, and has the menu open at the tab.
+    const keyed = new MouseEvent('contextmenu', { cancelable: true, clientX: 40, clientY: 30 });
+    tabOf(menus, 'History').element.dispatchEvent(keyed);
+    expect(menus.emitted('menu')!.at(-1)).toEqual(['history', { x: 40, y: 30 }]);
     menus.unmount();
   });
 
@@ -376,6 +408,14 @@ async function narrowed(wrapper: Awaited<ReturnType<typeof mountTabs>>, width: n
   await nextTick();
 }
 
+/** Cuts each name to 20 pixels, in a tab 50 wide. The first needs 60, and each next one 20 more. */
+function cut(wrapper: Awaited<ReturnType<typeof mountTabs>>) {
+  wrapper.findAll('[data-slot=tab-name]').forEach((name, at) => {
+    laid(name.element, { scrollWidth: 60 + at * 20, clientWidth: 20 });
+    laid(name.element.closest('[data-panel-tab]')!, { offsetWidth: 50 });
+  });
+}
+
 describe("MagiciansPanelTabs' names, in a strip too narrow for them", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -410,6 +450,50 @@ describe("MagiciansPanelTabs' names, in a strip too narrow for them", () => {
     await nextTick();
     expect(shownNames(wrapper)).toEqual(['Inspector', 'History']);
     expect(wrapper.find('[role=tab]').attributes('aria-label')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it.each([
+    { bar: 'that shares out its room', place: undefined, needed: 200 },
+    { bar: 'whose frame places its tabs', place: { left: '0px', width: '50px' }, needed: 220 },
+  ])('shows the names again once each fits, in a bar $bar', async ({ place, needed }) => {
+    const wrapper = await mountTabs({ tabs: symbolled.map((tab) => ({ ...tab, place })) });
+    const list = wrapper.get('[role=tablist]').element;
+    cut(wrapper);
+    for (const [width, names] of [
+      [100, []],
+      [needed - 10, []],
+      [needed, ['Inspector', 'History']],
+    ] as const) {
+      laid(list, { clientWidth: width });
+      resized();
+      await nextTick();
+      expect(shownNames(wrapper)).toEqual(names);
+    }
+  });
+
+  it('measures its names again when the chosen tab takes room for its close button', async () => {
+    const wrapper = await mountTabs({
+      tabs: symbolled.map((tab) => ({ ...tab, closable: true })),
+      active: null,
+    });
+    cut(wrapper);
+    await wrapper.setProps({ active: 'history' });
+    // The strip draws the button, measures its names, and then draws the symbols.
+    await nextTick();
+    await nextTick();
+    expect(shownNames(wrapper)).toEqual([]);
+  });
+
+  it('shows each symbol beside its name while every name fits', async () => {
+    const wrapper = await mountTabs({ tabs: symbolled });
+    const [inspector, history] = wrapper.findAll('[role=tab]');
+    expect(inspector!.text()).toBe('Inspector');
+    expect(inspector!.find('[data-slot=tab-symbol]').classes()).toContain('i-lucide:info');
+    expect(history!.find('[data-slot=tab-symbol]').classes()).toContain('i-lucide:history');
+    await narrowed(wrapper, 120);
+    expect(wrapper.findAll('[data-slot=tab-symbol]')).toHaveLength(symbolled.length);
+    expect(shownNames(wrapper)).toEqual([]);
     wrapper.unmount();
   });
 

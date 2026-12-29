@@ -19,8 +19,8 @@ const props = defineProps<{
   saved: readonly SavedLayout[];
   /** The app whose built-in layouts they are, as "GrimSpec". */
   app: string;
-  /** What a layout holds, and what Restore does, under the dialog's title. */
-  description: string;
+  /** A line under the dialog's title, where the app has one. */
+  description?: string;
   /** What a built-in layout is for, by its name, which its Restore's tooltip says. */
   says?: Readonly<Record<string, string>>;
   /** Whether the app saves a layout now. */
@@ -122,6 +122,7 @@ function restore(chosen: string) {
               size="xs"
               :title="isBuiltIn(each) ? kept(each) : `Deletes the ${each} layout`"
               variant="ghost"
+              data-lasting
               @click="remove(each)"
             />
           </li>

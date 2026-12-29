@@ -34,8 +34,8 @@ const emit = defineEmits<{
   by: [delta: number];
   /** Folds the node the sash names, or brings it back. */
   fold: [node: string];
-  /** Shares its split's room evenly. */
-  even: [splitId: string];
+  /** Gives the two parts beside it the same room. */
+  even: [splitId: string, index: number];
 }>();
 
 const named = computed(() => edgeName(props.layout, props.edge, props.keep, props.nameOf));
@@ -59,6 +59,6 @@ const named = computed(() => edgeName(props.layout, props.edge, props.keep, prop
     @end="emit('end', $event)"
     @by="emit('by', $event)"
     @fold="emit('fold', named.folds)"
-    @even="emit('even', edge.splitId)"
+    @even="emit('even', edge.splitId, edge.index)"
   />
 </template>

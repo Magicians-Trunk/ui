@@ -154,6 +154,13 @@ describe('the list of the open tabs', () => {
     expect(await laidIn(bar, edge - 0.2)).toEqual([false, false]);
   });
 
+  it('has the name and the tooltip that the app gives it', async () => {
+    const bar = await mountBar({ list: { label: 'All modes', says: 'Lists every mode' } });
+    await laidIn(bar, tabs.length * TAB - 10);
+    expect(moreIn(bar).exists()).toBe(false);
+    expect(bar.get('[aria-label="All modes"]').attributes('title')).toBe('Lists every mode');
+  });
+
   it('comes and goes as tabs open and close', async () => {
     const bar = await mountBar({ tabs: tabs.slice(0, 2) });
     await laidIn(bar, 3 * TAB);

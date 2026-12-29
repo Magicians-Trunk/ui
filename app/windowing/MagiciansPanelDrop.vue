@@ -35,11 +35,23 @@ const pointer = computed(() => {
   return { x: screenX - view.screenX, y: screenY - view.screenY - bar };
 });
 
-/** Where the words start: right of the pointer and below it, by the text size of this window. */
-const wordsAt = computed(() => ({
-  left: `calc(${pointer.value.x}px + ${metrics.dropWords}rem)`,
-  top: `calc(${pointer.value.y}px + ${metrics.dropWords}rem)`,
-}));
+/**
+ * Where the words stand: beside the pointer, on the side of it with the more room, by the text size
+ * of this window. So they stay inside the window at each of its edges.
+ */
+const wordsAt = computed(() => {
+  const { x, y } = pointer.value;
+  const view = drop.value?.ownerDocument.defaultView;
+  const gap = `${metrics.dropWords}rem`;
+  return {
+    ...(view && x > view.innerWidth / 2
+      ? { right: `calc(100% - ${x}px + ${gap})` }
+      : { left: `calc(${x}px + ${gap})` }),
+    ...(view && y > view.innerHeight / 2
+      ? { bottom: `calc(100% - ${y}px + ${gap})` }
+      : { top: `calc(${y}px + ${gap})` }),
+  };
+});
 </script>
 
 <template>

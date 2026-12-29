@@ -3,26 +3,24 @@ import { TOOLTIP_FRAME, TOOLTIP_TEXT } from './tooltip/frame.ts';
 import { DISABLED_LOOK } from './theme/disabled-look.ts';
 
 /**
- * A focused control's outline, by its colour: the full colour, 2px wide and 2px off its edge. The
- * page shows between the two, and the outline reaches 3:1 against it. Nuxt UI's 3px in a quarter
- * of the colour falls short.
+ * A focused control's outline: the primary colour, whatever the control's own, 2px wide and 2px off
+ * its edge. So one sign says where the keyboard is. The page shows between the two, and the outline
+ * reaches 3:1 against it. Nuxt UI's 3px in a quarter of the control's colour falls short.
  */
-const OFF = 'focus-visible:outline-2 focus-visible:outline-offset-2';
-const FOCUSED = Object.entries({
-  primary: `outline-primary ${OFF}`,
-  warning: `outline-warning ${OFF}`,
-  error: `outline-error ${OFF}`,
-  neutral: `outline-inverted ${OFF}`,
-});
+const RING = 'outline-primary focus-visible:outline-2 focus-visible:outline-offset-2';
+/** The colours of a control. Nuxt UI gives each an outline of its own, which this takes the place of. */
+const COLOURS = ['primary', 'warning', 'error', 'neutral'];
+/** The colours of a notice. */
+const TOASTS = [...COLOURS, 'info', 'success'];
 /** A field that draws its own focus: one with no look of its own draws none. */
-const fieldFocus = FOCUSED.map(([color, ring]) => ({
+const fieldFocus = COLOURS.map((color) => ({
   color,
   variant: ['outline', 'soft', 'subtle', 'ghost'],
-  class: ring,
+  class: RING,
 }));
-const tabFocus = FOCUSED.map(([color, ring]) => ({
+const tabFocus = COLOURS.map((color) => ({
   color,
-  class: { trigger: ring, content: ring },
+  class: { trigger: RING, content: RING },
 }));
 
 export default defineAppConfig({
@@ -74,7 +72,7 @@ export default defineAppConfig({
           class:
             'disabled:bg-accented disabled:text-muted aria-disabled:bg-accented aria-disabled:text-muted',
         },
-        ...FOCUSED.map(([color, ring]) => ({ color, class: ring })),
+        ...COLOURS.map((color) => ({ color, class: RING })),
       ],
     },
     /** A ticked box that the person cannot use goes grey. */
@@ -113,6 +111,9 @@ export default defineAppConfig({
     inputNumber: { compoundVariants: fieldFocus },
     textarea: { compoundVariants: fieldFocus },
     select: { slots: { base: DISABLED_LOOK }, compoundVariants: fieldFocus },
+    toast: {
+      compoundVariants: TOASTS.map((color) => ({ color, class: { root: RING } })),
+    },
     navigationMenu: { slots: { link: DISABLED_LOOK } },
     dropdownMenu: { slots: { item: DISABLED_LOOK } },
     contextMenu: { slots: { item: DISABLED_LOOK } },

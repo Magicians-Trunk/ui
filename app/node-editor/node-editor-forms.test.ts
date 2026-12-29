@@ -628,7 +628,7 @@ describe('the marks of the options', () => {
     expect(headings(page)[0]!.text()).toBe('Not the default1 setting');
   });
 
-  it('says on a choice that always shows its mark, before the app asks for marks', async () => {
+  it('says a mark that always shows, before the app asks for marks', async () => {
     const always = structuredClone(SETTINGS);
     always.options!.kind!.at(-1)!.mark!.always = true;
     const { page } = await editor([step('a', { settings: always })]);
@@ -640,9 +640,10 @@ describe('the marks of the options', () => {
       'spelt (stops)',
     ]);
     expect(kind.attributes('title')).toBe('Kind: wheat\nspelt: stops. No spelt.');
+    expect(page.find('[data-row-mark]').exists()).toBe(false);
     await kind.setValue('2');
     await drawn();
-    expect(page.find('[data-row-mark]').exists()).toBe(false);
+    expect(page.findAll('[data-row-mark]').map((each) => each.text())).toEqual(['stops']);
   });
 
   it('marks a row with the worst of its marks, and says every reason', async () => {

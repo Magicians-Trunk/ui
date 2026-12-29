@@ -93,6 +93,20 @@ describe("a menu item's tooltip in the Trunk", () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('goes where the menu gets its place, which is after the keyboard reaches its first item', async () => {
+    await menu(0, 200);
+    const first = document.querySelector<HTMLElement>('[role=menuitem]')!;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    first.focus();
+    await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS);
+    expect(box().left).toBe(`${200 + TOOLTIP_GAP}px`);
+    vi.spyOn(first.closest('[role=menu]')!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(400, 100, 200, 300),
+    );
+    await vi.advanceTimersByTimeAsync(20);
+    expect(box().left).toBe(`${600 + TOOLTIP_GAP}px`);
+  });
+
   it('goes to the left of a menu at the right edge of the window', async () => {
     await restOn(await menu(globalThis.innerWidth - 200, 200));
     expect(Number.parseFloat(box().left)).toBeLessThan(globalThis.innerWidth - 200);

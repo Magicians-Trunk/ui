@@ -89,17 +89,6 @@ export function toggleMaximize(state: Layout, groupId: string): Layout {
   return next;
 }
 
-/** Shares a split's room evenly among its parts, as a double-click on one of its sashes does. */
-export function evenSizes(state: Layout, splitId: string): Layout {
-  const next = structuredClone(state);
-  const node = find(next, splitId)?.node;
-  if (node?.type !== 'split') {
-    return state;
-  }
-  node.sizes = node.children.map(() => 1);
-  return next;
-}
-
 /**
  * Shares the room that the open parts `among` names hold evenly among them, in every split of the
  * window, as Even Group Widths does. Every other part, and a folded one, keeps its size.

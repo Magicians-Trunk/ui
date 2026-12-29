@@ -2,7 +2,15 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createDrag, describeDrop } from './drag.ts';
 import type { DragHost, DropPicture } from './drag.ts';
-import { addPanel, allPanels, createLayout, find, movePanel, removePanel } from './layout.ts';
+import {
+  activate,
+  addPanel,
+  allPanels,
+  createLayout,
+  find,
+  movePanel,
+  removePanel,
+} from './layout.ts';
 import type { Layout } from './layout.ts';
 import { collapse } from './layout-fold.ts';
 import { computeRects } from './layout-rects.ts';
@@ -70,6 +78,14 @@ describe('createDrag()', () => {
       pointer: middleRight,
     });
     expect(pictures.at(-1)?.rect).toBeDefined();
+  });
+
+  it('names the group of the carried tab by the tab that goes on in it', () => {
+    const start = createLayout(['a', 'b']);
+    const { drag, pictures } = host(activate(start, 'b'));
+    drag.start('b', 100, 15);
+    drag.move(middleRight.x, middleRight.y);
+    expect(pictures.at(-1)?.says).toBe('Sits on the right of A');
   });
 
   it('lands among the tabs of a scrolled bar where the host draws them', () => {

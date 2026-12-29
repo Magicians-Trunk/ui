@@ -8,8 +8,7 @@
  * look then, so the person still sees that it is on.
  */
 import UIcon from '@nuxt/ui/components/Icon.vue';
-import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
-import { TOOL_ICON, TOOL_SHAPE } from './tool-look.ts';
+import { TOGGLE_OFF, TOGGLE_ON, TOOL_ICON, TOOL_SHAPE } from './tool-look.ts';
 
 const { reason = undefined } = defineProps<{
   icon: string;
@@ -22,16 +21,12 @@ const { reason = undefined } = defineProps<{
   reason?: string | undefined;
 }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
-
-const ON_LOOK =
-  'bg-primary text-inverted not-aria-disabled:hover:bg-primary/75 aria-disabled:cursor-not-allowed aria-disabled:[--disabled-opacity:1]';
-const OFF_LOOK = `text-muted not-aria-disabled:hover:bg-accented ${ICON_DISABLED_LOOK}`;
 </script>
 
 <template>
   <button
     type="button"
-    :class="[TOOL_SHAPE, on ? ON_LOOK : OFF_LOOK]"
+    :class="[TOOL_SHAPE, on ? TOGGLE_ON : TOGGLE_OFF]"
     :aria-label="label"
     :aria-pressed="on"
     :title="reason ?? says"

@@ -4,7 +4,8 @@
  * shows that text when the pointer rests on the control or the keyboard reaches it. The page draws
  * it, so it grows with the zoom and the text size, as the system's own tooltip does not. The
  * pointer's tooltip sits where the pointer was as it showed, below the cursor, as the system's help
- * tags do. The keyboard's sits beside its control, and a menu item's beside the menu. The pointer
+ * tags do, and leaves the control in sight. The keyboard's sits beside its control, clear of the
+ * controls around it, and a menu item's beside the menu. The pointer
  * can cross onto it and rest there, and it stays. It takes nothing from the pointer: a press and a
  * turn of the wheel there reach what is under it, and take it away.
  * Mount one per page. An app with tooltip groups gives them. An area with the
@@ -34,6 +35,11 @@ const place = () => {
 };
 watch([open, target, pointer], (_now, _before, onCleanup) => {
   place();
+  if (beside.value?.by === 'list' || beside.value?.by === 'submenu') {
+    // A menu that the keyboard opens gives an item the focus before it has its own place.
+    const placed = requestAnimationFrame(place);
+    onCleanup(() => cancelAnimationFrame(placed));
+  }
   const item = open.value ? submenuItem(target.value!) : null;
   if (!item) {
     return;
@@ -54,6 +60,7 @@ watch([open, target, pointer], (_now, _before, onCleanup) => {
       :lead="said.lead"
       :rect="beside.rect"
       :by="beside.by"
+      :others="beside.others"
       :text-size="textSize"
       @placed="drawnAt = $event"
     />
