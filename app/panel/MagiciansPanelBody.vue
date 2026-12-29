@@ -12,7 +12,11 @@ defineProps<{
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col text-sm">
-    <div v-if="$slots.buttons" class="flex flex-wrap items-center gap-1 px-2 pt-2">
+    <div
+      v-if="$slots.buttons"
+      class="flex flex-wrap items-center gap-1 px-2 pt-2"
+      data-slot="panel-buttons"
+    >
       <slot name="buttons" />
     </div>
     <div class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">

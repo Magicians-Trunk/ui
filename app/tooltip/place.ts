@@ -118,6 +118,8 @@ export interface Beside {
   by: TooltipBy;
   /** The other controls around a control, which it covers only where the view has no clear place. */
   others?: Rect[];
+  /** A high control that the pointer is on, which the tooltip goes outside of, the nearest way out. */
+  around?: Rect;
 }
 
 /**
@@ -126,20 +128,27 @@ export interface Beside {
  */
 export const cursorAt = (pointer: Point): Rect => ({ ...pointer, w: 0, h: CURSOR_HEIGHT });
 
-/** The tallest control that the pointer's tooltip keeps clear of, in rem. */
+/** The tallest control that the pointer's tooltip keeps clear of by going below or above it, in rem. */
 export const CLEARED_REM = 4;
 
 /**
  * The cursor's box, made as high as the control that it is on, so that a tooltip below or above it
- * leaves the whole control in sight. A control higher than that, such as a card, has its tooltip at
- * the cursor.
+ * leaves the whole control in sight. A control higher than `CLEARED_REM`, such as a card, is what the
+ * tooltip goes `around`, since its sides can be nearer than its ends.
  */
-function cursorOn({ y, height }: DOMRect, pointer: Point, rem: number): Rect {
+function cursorOn(
+  { x, y, width, height }: DOMRect,
+  pointer: Point,
+  rem: number,
+): Pick<Beside, 'rect' | 'around'> {
   const cursor = cursorAt(pointer);
-  if (pointer.y < y || pointer.y > y + height || height > CLEARED_REM * rem) {
-    return cursor;
+  if (pointer.y < y || pointer.y > y + height) {
+    return { rect: cursor };
   }
-  return { ...cursor, y, h: Math.max(pointer.y + CURSOR_HEIGHT, y + height) - y };
+  if (height > CLEARED_REM * rem) {
+    return { rect: cursor, around: { x, y, w: width, h: height } };
+  }
+  return { rect: { ...cursor, y, h: Math.max(pointer.y + CURSOR_HEIGHT, y + height) - y } };
 }
 
 /** What a person works with, apart from the text of a document. */
@@ -178,7 +187,7 @@ export function besideWhat(anchor: HTMLElement, pointer?: Point): Beside {
     return { rect: { x: left, y, w: right - left, h: height }, by };
   }
   if (pointer) {
-    return { rect: cursorOn(own, pointer, remIn(anchor.ownerDocument)), by: 'pointer' };
+    return { ...cursorOn(own, pointer, remIn(anchor.ownerDocument)), by: 'pointer' };
   }
   return { rect: { x, y, w: width, h: height }, by: 'control', others: othersAround(anchor) };
 }
@@ -243,6 +252,22 @@ function atCursor(cursor: Rect, size: Size, room: Size, gap: number): Rect {
   const x = right + size.w <= room.w ? right : cursor.x - gap - size.w;
   const y = below + size.h <= room.h ? below : cursor.y - gap - size.h;
   return { x: within(x, size.w, room.w), y: within(y, size.h, room.h), ...size };
+}
+
+/**
+ * Where a tooltip of `size` goes at the cursor, outside the high control `around` it: past the edge
+ * of the control that is the nearest to the cursor, of those with room. A control with no room around
+ * it, as one that fills the view, leaves the tooltip at the cursor.
+ */
+function outside(cursor: Rect, around: Rect, size: Size, room: Size, gap: number): Rect {
+  const at = atCursor(cursor, size, room, gap);
+  const ways: Rect[] = (['bottom', 'top', 'right', 'left'] as const)
+    .filter((side) => fits(side, around, size, room, gap))
+    .map((side) => {
+      const edge = edgeOn(side, around, size, gap);
+      return side === 'bottom' || side === 'top' ? { ...at, y: edge } : { ...at, x: edge };
+    });
+  return ways.toSorted((one, other) => farFrom(cursor, one) - farFrom(cursor, other))[0] ?? at;
 }
 
 /** Whether two boxes have any part of the page in common. */
@@ -324,7 +349,8 @@ const widened = ({ x, y, w, h }: Rect, gap: number): Rect => ({
 
 /**
  * Where a tooltip of `size` goes beside what it sits `by`, at `rect`, in a view of `room`. It
- * stays in the view. For the pointer it goes at the cursor's box, and else on a side of
+ * stays in the view. For the pointer it goes at the cursor's box, or outside the high control
+ * `around` it, and else on a side of
  * `SIDES`. Beside a control it never covers the control while there is room around it.
  * So the pointer that rests there stays on the control. `gap` pixels stay between the two
  * (`tooltipGap`). Of the places that fit, it takes the first that covers none of the `others`. Where
@@ -338,10 +364,11 @@ export function placeTooltip(
   by: TooltipBy,
   gap: number,
   others: readonly Rect[] = [],
+  around?: Rect,
 ): Rect {
   const covers = (place: Rect) => others.filter((other) => meet(place, other)).length;
   if (by === 'pointer') {
-    return atCursor(rect, size, room, gap);
+    return around ? outside(rect, around, size, room, gap) : atCursor(rect, size, room, gap);
   }
   const sides = SIDES[by].filter((side) => fits(side, rect, size, room, gap));
   const places = (sides.length > 0 ? sides : (['left'] as const)).flatMap((side) =>

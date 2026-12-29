@@ -8,5 +8,5 @@ const meta: Meta<typeof MagiciansPoppedBar> = {
 export default meta;
 
 export const Main: StoryObj<typeof MagiciansPoppedBar> = {
-  args: { back: 'the Secondary Side Bar' },
+  args: { back: 'Puts this back in the Secondary Side Bar' },
 };

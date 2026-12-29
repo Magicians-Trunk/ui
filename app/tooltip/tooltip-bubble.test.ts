@@ -123,7 +123,7 @@ describe('where a tooltip the pointer brought goes', () => {
     vi.restoreAllMocks();
   });
 
-  it('leaves its whole control in sight, below it and above it, but for one as high as a card', () => {
+  it('leaves its whole control in sight, below it and above it', () => {
     const page = document.createElement('button');
     const laid = vi.spyOn(page, 'getBoundingClientRect');
     laid.mockReturnValue(new DOMRect(300, 100, 200, 50));
@@ -132,12 +132,37 @@ describe('where a tooltip the pointer brought goes', () => {
       return placeTooltip(rect, size, room, beside, TOOLTIP_GAP);
     };
     expect(shown()).toMatchObject({ x: 310 + TOOLTIP_GAP, y: 150 + TOOLTIP_GAP });
-    laid.mockReturnValue(new DOMRect(300, 100, 200, CLEARED_REM * BASE_REM + 1));
-    expect(shown()).toMatchObject({ y: 104 + CURSOR_HEIGHT + TOOLTIP_GAP });
     laid.mockReturnValue(new DOMRect(300, 545, 200, 50));
     const { rect } = besideWhat(page, { x: 310, y: 580 });
     expect(placeTooltip(rect, size, room, 'pointer', TOOLTIP_GAP).y).toBe(545 - TOOLTIP_GAP - 20);
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['below it', { x: 400, y: 280 }, { x: 400 + TOOLTIP_GAP, y: 300 + TOOLTIP_GAP }],
+    ['above it', { x: 400, y: 105 }, { x: 400 + TOOLTIP_GAP, y: 100 - TOOLTIP_GAP - 20 }],
+    ['right of it', { x: 495, y: 200 }, { x: 500 + TOOLTIP_GAP }],
+    ['left of it', { x: 305, y: 200 }, { x: 300 - TOOLTIP_GAP - 100 }],
+  ])('goes %s for a control as high as a card, where that is the nearest', (_way, pointer, to) => {
+    const card = document.createElement('button');
+    const laid = vi.spyOn(card, 'getBoundingClientRect');
+    laid.mockReturnValue(new DOMRect(300, 100, 200, 200));
+    const { rect, by: beside, others, around } = besideWhat(card, pointer);
+    const place = placeTooltip(rect, size, room, beside, TOOLTIP_GAP, others, around);
+    expect(place).toMatchObject(to);
+    laid.mockRestore();
+  });
+
+  it('stays at the pointer on a high control that leaves no room around it', () => {
+    const card = document.createElement('button');
+    const laid = vi.spyOn(card, 'getBoundingClientRect');
+    laid.mockReturnValue(new DOMRect(0, 0, room.w, room.h));
+    const { rect, by: beside, around } = besideWhat(card, { x: 300, y: 100 });
+    const place = placeTooltip(rect, size, room, beside, TOOLTIP_GAP, [], around);
+    expect(place).toStrictEqual(at(300, 100));
+    laid.mockReturnValue(new DOMRect(300, 100, 200, CLEARED_REM * BASE_REM));
+    expect(besideWhat(card, { x: 310, y: 104 }).around).toBeUndefined();
+    laid.mockRestore();
   });
 });
 

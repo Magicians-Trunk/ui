@@ -2,8 +2,8 @@
 /**
  * The panels in windows of their own (`windowing/layout-popped.ts`). The window that popped them
  * draws each one into its place in its own window. So they show this window's state, live, with
- * nothing copied. What each draws is the app's (its slot), given the panel, its place, and where
- * it goes back to.
+ * nothing copied. What each draws is the app's (its slot), given the panel, its place, and what
+ * its way back does, as a tooltip.
  */
 import MagiciansPoppedPlace from './MagiciansPoppedPlace.vue';
 

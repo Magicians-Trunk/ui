@@ -71,6 +71,19 @@ const DRAWN = { w: 120, h: 40 };
 const ON_IT = { x: REST.x + TOOLTIP_GAP + 10, y: REST.y + CURSOR_HEIGHT + TOOLTIP_GAP + 10 };
 const OFF_IT = { x: 600, y: 400 };
 
+describe('on a control as high as a card', () => {
+  it('goes outside the card, by the way out that is the nearest to the pointer', async () => {
+    await mounted();
+    const card = placed('<button title="Opens it">card</button>').querySelector('button')!;
+    const laid = vi.spyOn(card, 'getBoundingClientRect');
+    laid.mockReturnValue(new DOMRect(200, 100, 200, 200));
+    await points('pointerover', card, { x: 390, y: 200 });
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()!.parentElement!.style.left).toBe(`${400 + TOOLTIP_GAP}px`);
+    laid.mockRestore();
+  });
+});
+
 /** A control whose tooltip shows over the tick box beside it, and a place with neither. */
 async function overTick() {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(

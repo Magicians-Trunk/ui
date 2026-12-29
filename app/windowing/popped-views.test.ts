@@ -20,17 +20,21 @@ function styled(css: string) {
 
 describe('the way back from a window of its own', () => {
   it('names where the panel goes back to, and asks for it to go back', async () => {
-    const back = await mountSuspended(MagiciansPoppedBack, { props: { back: 'the side panel' } });
+    const back = await mountSuspended(MagiciansPoppedBack, {
+      props: { back: 'Puts this back in the side panel' },
+    });
     expect(back.find('button').attributes()).toMatchObject({
       'aria-label': 'Move into Main Window',
-      title: 'Move into Main Window: the side panel',
+      title: 'Puts this back in the side panel',
     });
     await back.find('button').trigger('click');
     expect(back.emitted('back')).toHaveLength(1);
   });
 
   it('stands alone at the end of a bar that drags the window', async () => {
-    const bar = await mountSuspended(MagiciansPoppedBar, { props: { back: 'the binder' } });
+    const bar = await mountSuspended(MagiciansPoppedBar, {
+      props: { back: 'Puts this back in the binder' },
+    });
     expect(bar.find('[data-testid=popped-bar]').classes()).toContain('window-bar');
     await bar.find('button').trigger('click');
     expect(bar.emitted('back')).toHaveLength(1);

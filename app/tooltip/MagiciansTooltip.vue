@@ -61,6 +61,7 @@ watch([open, target, pointer], (_now, _before, onCleanup) => {
       :rect="beside.rect"
       :by="beside.by"
       :others="beside.others"
+      :around="beside.around"
       :text-size="textSize"
       @placed="drawnAt = $event"
     />

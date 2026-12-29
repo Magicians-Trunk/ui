@@ -33,7 +33,7 @@ export const Main: StoryObj<Args> = {
         places.value = args.panes.map((pane) => ({
           pane,
           place: drawn.get(pane)!,
-          back: 'the Secondary Side Bar',
+          back: 'Puts this back in the Secondary Side Bar',
         }));
       });
       return { args, places };

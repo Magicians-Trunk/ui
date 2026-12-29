@@ -31,6 +31,7 @@ const props = withDefaults(
     textSize?: string;
     by: TooltipBy;
     others?: Rect[];
+    around?: Rect;
   }>(),
   { textSize: '1rem' },
 );
@@ -45,11 +46,11 @@ function place() {
   const { width, height } = tooltip.getBoundingClientRect();
   const gap = tooltipGap(remIn(tooltip.ownerDocument));
   const size = { w: width, h: height };
-  box.value = placeTooltip(props.rect, size, roomOf(), props.by, gap, props.others);
+  box.value = placeTooltip(props.rect, size, roomOf(), props.by, gap, props.others, props.around);
   emit('placed', box.value);
 }
 onMounted(place);
-watch(() => [props.text, props.rect, props.room, props.by], place, { flush: 'post' });
+watch(() => [props.text, props.rect, props.room, props.by, props.around], place, { flush: 'post' });
 
 /** The side of what it sits beside that the tooltip went to. */
 const side = computed((): Side | undefined => {
