@@ -95,6 +95,27 @@ describe('the layout of a network of stages', () => {
     expect(drawnWires(true)).toEqual(['a-c', 'b-d']);
   });
 
+  it('keeps the columns of a frame whose columns are ways apart, where every other frame stacks', () => {
+    const boxes = [step('a'), step('b', { column: 1 }), step('c'), step('d', { column: 1 })];
+    const wires = [wire('a', 'b'), wire('a', 'c'), wire('b', 'd')];
+    const { edges, nodes } = layStages(
+      { nodes: [frame('first', boxes, { wires, waysApart: true })], wires: [] },
+      {
+        kinds: KINDS,
+        order: [],
+        open: ['first'],
+        heads: HEADS,
+        rem: REM,
+        far: { ...FAR, stacked: true },
+      },
+    );
+    expect(edges.map(({ id }) => id)).toEqual(['a-b', 'a-c', 'b-d']);
+    const placeOf = (id: string) => nodes.find((each) => each.id === id)!.position;
+    expect(placeOf('b').x).toBeGreaterThan(placeOf('a').x + FAR.box.width);
+    expect(placeOf('b').y).toBe(placeOf('a').y);
+    expect(placeOf('d').x).toBe(placeOf('b').x);
+  });
+
   it('leaves room in a frame for each of its buttons that add a node, one under another', () => {
     const heightWith = (count: number) => {
       const adds = Array.from({ length: count }, (_, id) => ({

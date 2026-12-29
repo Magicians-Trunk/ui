@@ -18,3 +18,8 @@ export const Main: StoryObj<typeof MagiciansToolButton> = {};
 export const Disabled: StoryObj<typeof MagiciansToolButton> = {
   args: { reason: 'Choose a document to move to the Trash first' },
 };
+
+/** While its action runs, a wheel turns in place of its icon. */
+export const Busy: StoryObj<typeof MagiciansToolButton> = {
+  args: { icon: 'i-lucide-undo-2', label: 'Undo', says: 'Takes back the last change', busy: true },
+};

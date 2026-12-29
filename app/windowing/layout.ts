@@ -1,5 +1,5 @@
 import { removeFrom } from './layout-holder.ts';
-import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
+import { GROUP_ID, SPLIT_ID, take, untie } from './layout-ids.ts';
 import { metrics } from './sizes.ts';
 
 /** A box on the screen, in pixels: its left, its top, its width and its height. */
@@ -100,6 +100,8 @@ export interface Layout {
    * the next time it goes to a window of its own.
    */
   lastPlaces?: Record<string, Bounds>;
+  /** The group that each tied list opens into, by the list's panel (`layout-ties.ts`). */
+  ties?: Record<string, string>;
 }
 
 /** Where a panel can land. */
@@ -259,7 +261,7 @@ export function unmaximize(state: Layout): void {
 
 /**
  * The whole window is the root's: it never folds. A maximized group that has gone puts back what
- * it folded.
+ * it folded, and a tie goes with its group or its list.
  */
 export function normalize(state: Layout): Layout {
   const root = normalizeNode(state.root);
@@ -268,6 +270,7 @@ export function normalize(state: Layout): Layout {
     unmaximize(state);
   }
   state.root.collapsed = false;
+  untie(state, [...allPanels(state), ...state.popped.map(({ panel }) => panel)]);
   return state;
 }
 

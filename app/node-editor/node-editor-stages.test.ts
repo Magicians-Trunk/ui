@@ -218,6 +218,17 @@ describe('MagiciansNodeEditor over stages', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('says what the step of a frame does before what a press on its name does', async () => {
+    const inner = step('inner', { kind: 'part', does: 'Joins the texts.', nodes: [step('c')] });
+    const page = await editor({
+      nodes: [step('outer', { kind: 'stage', does: 'Reads the texts.', nodes: [inner] })],
+      expanded: ['outer', 'inner'],
+    });
+    const said = (id: string) => frame(page, id).find('[data-frame-title]').attributes('title');
+    expect(said('outer')).toBe('Reads the texts.\nGoes to the top of Label outer');
+    expect(said('inner')).toBe('Joins the texts.\nLabel inner\nLights the path of the frame');
+  });
+
   it('goes to the stage of a name where the app gives the stages another order', async () => {
     const page = await editor({ order: ['third', 'first'] });
     await frame(page, 'first').find('[data-stage-name]').trigger('click');
@@ -460,6 +471,44 @@ describe('MagiciansNodeEditor over stages', () => {
     await drawn();
     expect(viewport(page)).toEqual(opened);
     expect(opened.zoom).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the whole box in view as the pane gets smaller, until the person moves the view', async () => {
+    const page = await editor({ selected: 'd' });
+    page.vm.showBox('d');
+    await drawn();
+    const { zoom } = viewport(page);
+    const small = { ...PANE, height: BOX.height + REM };
+    await resizePane(small);
+    const whole = viewport(page);
+    expect(whole.zoom).toBeLessThan(zoom);
+    const { y } = shownAt(page, 'd');
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y + BOX.height * whole.zoom).toBeLessThanOrEqual(small.height);
+    await resizePane(PANE);
+    expect(viewport(page)).toEqual(whole);
+    page.vm.showBox('d');
+    await drawn();
+    page.vm.zoomIn();
+    await drawn();
+    const moved = viewport(page);
+    await resizePane(small);
+    expect(viewport(page)).toEqual(moved);
+  });
+
+  it('goes back to no box but the chosen one as the pane gets smaller', async () => {
+    const page = await editor({ selected: 'd' });
+    page.vm.showBox('d');
+    await drawn();
+    const before = viewport(page);
+    for (const [selected, height] of [
+      ['a', BOX.height + REM],
+      [undefined, BOX.height + REM - 1],
+    ] as const) {
+      await page.setProps({ selected });
+      await resizePane({ ...PANE, height });
+      expect(viewport(page)).toEqual(before);
+    }
   });
 
   it('leaves the view where the box that the app names has gone', async () => {

@@ -27,3 +27,19 @@ export const idsOf = (node: LayoutNode): string[] => [
   node.id,
   ...(node.type === 'split' ? node.children.flatMap(idsOf) : []),
 ];
+
+/**
+ * Lets go of each tie whose group or list has gone, so that a later one with the same id has none.
+ * `panels` are those that the layout has, in the window and in windows of their own.
+ */
+export function untie(state: Layout, panels: readonly string[]): void {
+  const groups = idsOf(state.root);
+  const ties = Object.entries(state.ties ?? {}).filter(
+    ([list, group]) => panels.includes(list) && groups.includes(group),
+  );
+  if (ties.length === 0) {
+    delete state.ties;
+  } else {
+    state.ties = Object.fromEntries(ties);
+  }
+}

@@ -4,11 +4,13 @@
  * as wide as the value, between a usual width and a cap, so a new value moves the controls after it
  * little. Where the bar is narrow it shrinks, and cuts the value. Its tooltip then gives the whole.
  * With a `reason` it is `aria-disabled`: it stays in the tab order, a click opens nothing, and the
- * reason is its tooltip and its description. Every other attribute goes to the button.
+ * reason is its tooltip and its description. An item with a `swatch` has a dot of that colour before
+ * its label. Every other attribute goes to the button.
  */
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { DropdownMenuItem, DropdownMenuProps } from '@nuxt/ui';
 import MagiciansDropdownMenu from '../menus/MagiciansDropdownMenu.vue';
+import MagiciansSwatch from '../swatch/MagiciansSwatch.vue';
 import { TOOL_MENU_LEAST } from './tool-look.ts';
 
 defineOptions({ inheritAttrs: false });
@@ -51,6 +53,9 @@ const open = defineModel<boolean>('open', { default: false });
       :items="items"
       @update:open="open = $event && reason === undefined"
     >
+      <template #item-leading="{ item }">
+        <MagiciansSwatch v-if="item.swatch" class="self-center" :colour="item.swatch" />
+      </template>
       <template #item-label="{ item }">
         <span :aria-disabled="item['aria-disabled']" :title="item.title">{{ item.label }}</span>
       </template>

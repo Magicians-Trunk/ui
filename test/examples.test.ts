@@ -555,7 +555,7 @@ describe('the Tree and reader example', () => {
   it('shows the page chosen in the tree, with its headings in the other panel', async () => {
     const page = await shown(ReaderExample);
     expect(page.get('article h1').text()).toBe('Start a garden');
-    await page.get('[role=tree] button[title="Opens Fruit trees"]').trigger('click');
+    await press('Fruit trees', '[role=treeitem] button');
     expect(page.get('article h1').text()).toBe('Fruit trees');
     expect(all('a[href^="#trees"]').map((link) => link.textContent)).toEqual([
       'Plant a tree',
@@ -574,7 +574,7 @@ describe('the Tree and reader example', () => {
     const page = await shown(ReaderExample);
     const stop = () =>
       all('[role=treeitem][tabindex="0"]').map((row) => row.getAttribute('aria-label'));
-    await page.get('[role=tree] button[title="Opens Beans"]').trigger('click');
+    await press('Beans', '[role=treeitem] button');
     expect(stop()).toEqual(['Beans']);
     await page.get('button[title="Hides the pages in Grow"]').trigger('click');
     expect(stop()).toEqual(['Start a garden']);

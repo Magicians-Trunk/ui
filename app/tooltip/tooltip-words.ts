@@ -5,7 +5,19 @@ import { wholeName } from './whole-name.ts';
 /** What cuts its text off with an ellipsis where it runs out of room. */
 const CUT = '.truncate';
 
-/** The names cut off to fit in a control or in what shows its tooltip, each whole. */
+/** The mark of a control whose `title` is its name, which shows only while the name is cut off. */
+const NAME_ALONE = '[data-tooltip=name]';
+
+/** Whether a control shows its name as its tooltip, and nothing else. */
+export const isNameAlone = ({ told }: Pick<Tooltip, 'told'>) => told.matches(NAME_ALONE);
+
+/** The row of a tree that an element is in. A row holds the rows under it. */
+const treeRowOf = (at: Element) => at.closest('[role=treeitem]');
+
+/**
+ * The names cut off to fit in a control or in what shows its tooltip, each whole. The names of the
+ * rows under a row of a tree are theirs, not its.
+ */
 export function cutIn({ told, anchor }: Tooltip) {
   const boxes = new Set(
     [told, anchor].flatMap((at) =>
@@ -13,7 +25,7 @@ export function cutIn({ told, anchor }: Tooltip) {
     ),
   );
   return [...boxes]
-    .filter((box) => box.scrollWidth > box.clientWidth)
+    .filter((box) => box.scrollWidth > box.clientWidth && treeRowOf(box) === treeRowOf(told))
     .map(wholeName)
     .filter((name) => name !== '');
 }
@@ -41,4 +53,7 @@ const leadOf = (found: Tooltip, said: string) =>
     .join('');
 
 /** What a control's tooltip says: its `title`, as `text`, and what shows before it, as `lead`. */
-export const saidOf = (found: Tooltip, said: string) => ({ lead: leadOf(found, said), text: said });
+export const saidOf = (found: Tooltip, said: string) => ({
+  lead: isNameAlone(found) ? '' : leadOf(found, said),
+  text: said,
+});

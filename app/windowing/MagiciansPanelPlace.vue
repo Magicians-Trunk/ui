@@ -10,6 +10,8 @@
  */
 import type { ComponentPublicInstance } from 'vue';
 import type { SlideoverProps } from '@nuxt/ui';
+import { DRAWER_MARK } from './panel-drawer.ts';
+import type { StripTab } from './panel-tabs.ts';
 import { paneId } from './split-window.ts';
 import type { Side } from './layout.ts';
 import { BUSY_LOOK } from '../theme/disabled-look.ts';
@@ -51,7 +53,7 @@ const props = defineProps<{
   /** Whether its drawer starts under the window's title bar, which is a row high, and leaves it be. */
   underTitleBar?: boolean;
   /** Its tabs, each a button on its strip that brings it back on that tab. */
-  tabs?: { id: string; title: string }[];
+  tabs?: StripTab[];
 }>();
 const emit = defineEmits<{ restore: []; restoreTab: [tab: string] }>();
 /** Whether it is slid over the window. */
@@ -152,7 +154,7 @@ function closed(event: Event) {
       content: `panes-beside:hidden ${drawerLimit} ${drawerTop}`,
       overlay: `panes-beside:hidden ${shadeTop}`,
     }"
-    :content="{ onCloseAutoFocus: closed }"
+    :content="{ onCloseAutoFocus: closed, ...DRAWER_MARK }"
     @after:leave="over = false"
   >
     <template #content>

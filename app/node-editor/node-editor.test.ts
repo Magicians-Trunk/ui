@@ -246,6 +246,19 @@ describe('MagiciansNodeEditor', () => {
     expect(wrapper.find('[data-node]').classes()).toContain('pointer-events-auto');
   });
 
+  it('says what a press on each flag does now, as the flag turns on and off', async () => {
+    const page = await editor({
+      nodes: [node('one', 'step', { displayed: true }), node('two', 'step', { bypassed: true })],
+    });
+    const title = (name: string) => button(page, name).attributes('title');
+    expect(title('Bypass Label one')).toBe(
+      'Bypasses the node, so its input passes through unchanged',
+    );
+    expect(title('Bypass Label two')).toBe('Runs the node again');
+    expect(title('Display Label one')).toBe('Opens the output at this node, which shows now');
+    expect(title('Display Label two')).toBe('Shows the output at this node');
+  });
+
   it('flags a node bypassed or displayed', async () => {
     const page = await editor();
     await button(page, 'Bypass Label one').trigger('click');

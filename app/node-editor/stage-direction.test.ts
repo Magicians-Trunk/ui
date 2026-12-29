@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LetterCanvas } from '../../test/letter-canvas.ts';
 import { EVERY_MARGIN, EVERY_ZOOM, farLook } from './far-look.ts';
-import { STAGE_ROOM, layStages, rectsOf } from './stage-layout.ts';
+import { FAR_ZOOM, STAGE_ROOM, layStages, rectsOf } from './stage-layout.ts';
 import type { FarLook } from './stage-layout.ts';
-import { stageInView, topOf } from './stage-view.ts';
+import { stageInView, topOf, wholeOf } from './stage-view.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
 const REM = 10;
@@ -125,6 +125,40 @@ describe('the view of stages from top to bottom', () => {
       zoom: 1,
     });
   });
+});
+
+describe('the view of one box', () => {
+  const PANE = { width: 1000, height: 600 };
+  const RANGE = { min: 0.01, max: 2 };
+  const shown = (height: number, direction?: 'down') => {
+    const box = rect(500, height);
+    const view = wholeOf(PANE, box, RANGE, REM, direction);
+    const [top, bottom] = [view.y + box.y * view.zoom, view.y + (box.y + height) * view.zoom];
+    return { box, view, top, bottom };
+  };
+
+  it.each([undefined, 'down'] as const)('shows all of a box taller than the pane: %s', (way) => {
+    const { view, top, bottom } = shown(1000, way);
+    expect(view.zoom).toBeCloseTo((PANE.height - 2 * REM) / 1000);
+    expect(top).toBeCloseTo(REM);
+    expect(bottom).toBeCloseTo(PANE.height - REM);
+  });
+
+  it('shows a box that fits as the top of a stage shows, and so one too tall for its settings to show', () => {
+    for (const height of [200, 5000]) {
+      const { box, view } = shown(height);
+      expect(view).toEqual(topOf(PANE, box, RANGE, REM));
+    }
+  });
+
+  it.each([undefined, 'down'] as const)(
+    'shows the title of a box too tall for its settings to show: %s',
+    (way) => {
+      const { view, top } = shown(5000, way);
+      expect(top).toBeCloseTo(REM);
+      expect(view.zoom).toBeGreaterThan(FAR_ZOOM);
+    },
+  );
 });
 
 describe('every stage from top to bottom', () => {

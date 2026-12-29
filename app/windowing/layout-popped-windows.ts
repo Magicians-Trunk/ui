@@ -70,21 +70,13 @@ export function joinWindow(
     return state;
   }
   const away = poppedOf(state, panel);
-  let next = state;
-  let came: string;
-  if (away) {
-    next = { ...state, popped: state.popped.filter((each) => each !== away) };
-    came = away.from;
-  } else if (locate(state, panel)) {
-    if (!canPopOut(state, panel)) {
-      return state;
-    }
-    came = fromOf(state, panel);
-    next = removePanel(state, panel);
-  } else if (from === undefined) {
+  const isHere = locate(state, panel) !== undefined;
+  if (!away && isHere && !canPopOut(state, panel)) {
     return state;
-  } else {
-    came = from;
+  }
+  const came = away?.from ?? (isHere ? fromOf(state, panel) : from);
+  if (came === undefined) {
+    return state;
   }
   const joined: Popped = {
     panel,
@@ -93,10 +85,11 @@ export function joinWindow(
     ...(into.bounds ? { bounds: into.bounds } : {}),
   };
   // The window keeps its place among the others, at its first tab.
-  const first = next.popped.findIndex((each) => windowOf(each) === name);
-  const tabs = next.popped.filter((each) => windowOf(each) === name);
+  const left = state.popped.filter((each) => each !== away);
+  const first = left.findIndex((each) => windowOf(each) === name);
+  const tabs = left.filter((each) => windowOf(each) === name);
   tabs.splice(index ?? tabs.length, 0, joined);
-  const others = next.popped.filter((each) => windowOf(each) !== name);
+  const others = left.filter((each) => windowOf(each) !== name);
   others.splice(first, 0, ...tabs);
-  return { ...next, popped: showing(others, name, panel) };
+  return removePanel({ ...state, popped: showing(others, name, panel) }, panel);
 }

@@ -8,7 +8,7 @@
  * One choice can be off on its own, with its own `reason`. Every attribute that it gets goes to
  * the `<fieldset>`.
  */
-import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
+import { TICK_BOXES, TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
 import { useId, useTemplateRef } from 'vue';
 
 const props = withDefaults(
@@ -65,7 +65,7 @@ function chose(value: Value) {
         ref="radios"
         :aria-disabled="reason === undefined ? undefined : 'true'"
         :checked="item.value === model"
-        :class="[TICK_LOOK, cards && 'mt-0.5']"
+        :class="[TICK_LOOK, TICK_BOXES[size], cards && 'mt-0.5']"
         :disabled="reason === undefined && item.reason !== undefined"
         :aria-description="reason ?? item.reason"
         :name="name"

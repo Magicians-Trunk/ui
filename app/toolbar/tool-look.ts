@@ -7,6 +7,10 @@ export const TOOL_BOX =
 /** The box that MagiciansToolButton and MagiciansToolToggle share, which keeps its size. */
 export const TOOL_SHAPE = `${TOOL_BOX} shrink-0`;
 
+/** The box of a toggle that shows its name after its icon, which gives way in a narrow bar. */
+export const TOOL_NAMED =
+  'flex min-w-0 items-center gap-1 rounded px-1.5 py-1 outline-primary focus-visible:outline-2 focus-visible:outline-offset-2';
+
 /** Their icon, smaller than the symbol of a tab, which MagiciansPanelTabs draws at 1rem. */
 export const TOOL_ICON = 'block size-3.5';
 

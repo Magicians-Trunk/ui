@@ -40,6 +40,7 @@ const marked = computed(() => (editor.marked === undefined ? [] : markedOf(props
 const why = computed(() => saysOf(marked.value));
 const title = computed(() =>
   [
+    ...(props.node.does === undefined ? [] : [props.node.does]),
     ...(props.node.unavailable === undefined
       ? [
           says.value,

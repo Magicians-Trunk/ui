@@ -7,7 +7,7 @@
  * tooltip. Its class goes to the label around it, and every other attribute that it gets, such as
  * its `title`, to the `<input>`.
  */
-import { TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
+import { TICK_BOXES, TICK_LABEL_LOOK, TICK_LOOK, TICK_SIZES } from './native-look.ts';
 import { computed, nextTick, useAttrs, useId, useTemplateRef } from 'vue';
 
 defineOptions({ inheritAttrs: false });
@@ -66,7 +66,7 @@ async function ticked() {
       :aria-description="reason"
       :aria-disabled="off ? 'true' : undefined"
       :checked="modelValue"
-      :class="TICK_LOOK"
+      :class="[TICK_LOOK, TICK_BOXES[size]]"
       :role="props.switch ? 'switch' : undefined"
       :title="reason ?? title"
       type="checkbox"

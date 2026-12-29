@@ -221,7 +221,27 @@ export interface MenuChoice {
   says?: string;
   /** Whether a line parts it from the choice before it. */
   line?: boolean;
+  /** Whether it is in use, which a check shows. With nothing said, it has no check. */
+  checked?: boolean;
+  /** The choices of its submenu, where it opens one. */
+  under?: readonly MenuChoice[];
 }
+
+/** The items of a menu of choices, each of which gives its id once the person chooses it. */
+const itemsOf = (
+  choices: readonly MenuChoice[],
+  choose: (id: string) => void,
+): MenuItemConstructorOptions[] =>
+  choices.flatMap(({ id, label, enabled, says, line, checked, under }) => [
+    ...(line ? [SEPARATOR] : []),
+    {
+      label,
+      enabled,
+      ...(says === undefined ? {} : { toolTip: says }),
+      ...(checked === undefined ? {} : { type: 'checkbox' as const, checked }),
+      ...(under ? { submenu: itemsOf(under, choose) } : { click: () => choose(id) }),
+    },
+  ]);
 
 /** A place in a page, in its own pixels, which the zoom of the page scales. */
 export interface PagePlace {
@@ -247,18 +267,7 @@ export function chooseFrom(
   at?: PagePlace,
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const template = choices.flatMap(
-      ({ id, label, enabled, says, line }): MenuItemConstructorOptions[] => [
-        ...(line ? [{ type: 'separator' as const }] : []),
-        {
-          label,
-          enabled,
-          ...(says === undefined ? {} : { toolTip: says }),
-          click: () => resolve(id),
-        },
-      ],
-    );
-    plainMenu(template).popup({
+    plainMenu(itemsOf(choices, resolve)).popup({
       window,
       ...(window && at ? inWindow(window, at) : {}),
       callback: () => setImmediate(() => resolve(undefined)),

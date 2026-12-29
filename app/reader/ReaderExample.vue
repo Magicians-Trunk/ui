@@ -58,7 +58,6 @@ const CONTENTS_PANEL = {
 };
 
 const nameOf = ({ title }: Page) => title;
-const says = ({ title }: Page) => `Opens ${title}`;
 const { open, toggle, foldAll } = useTreeFolds('reader-example', { openDepth: 1 });
 const roots = computed(() => rowsOf(GUIDE, open));
 const rows = computed(() => flatRows(roots.value));
@@ -113,7 +112,6 @@ const { pressed } = useTreeKeys<Page>({
           :showing="chosen.id"
           :tab-stop="tabStop"
           :name-of="nameOf"
-          :says="says"
           @keydown="pressed"
         >
           <div
@@ -133,7 +131,8 @@ const { pressed } = useTreeKeys<Page>({
               tabindex="-1"
               aria-hidden="true"
               class="min-w-0 flex-1 truncate py-1 text-left"
-              :title="says(row.item)"
+              data-tooltip="name"
+              :title="row.item.title"
               @click="choose(row.item)"
             >
               {{ row.item.title }}

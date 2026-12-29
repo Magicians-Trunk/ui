@@ -826,6 +826,23 @@ describe('Skip, Remove and the ways a step runs', () => {
   });
 });
 
+describe('what the step of a node does', () => {
+  it('stands first in the tooltip of its box, also where the person cannot use it', async () => {
+    const does = 'Mixes the flour with the water.';
+    const { page } = await editor([
+      step('a', { does }),
+      step('b', { does, unavailable: 'It is not built.' }),
+      step('c'),
+    ]);
+    const [told, unusable, silent] = page
+      .findAll('[data-network] [data-choose]')
+      .map((each) => each.attributes('title')!);
+    expect(told!.split('\n')[0]).toBe(does);
+    expect(unusable).toBe(`${does}\nIt is not built.`);
+    expect(silent).not.toContain(does);
+  });
+});
+
 describe('a kind with the display flag alone', () => {
   it('draws no bypass flag on a box, and an On switch on each row', async () => {
     const list = step('l', { kind: 'list', rows: [{ id: 'r', label: 'Row', bypassed: false }] });

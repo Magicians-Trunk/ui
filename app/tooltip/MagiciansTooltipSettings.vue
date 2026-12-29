@@ -11,10 +11,14 @@
 import type { TooltipGroupChoice } from './useTooltip.ts';
 import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 
-/** `areas` names each area whose tooltips a person can turn off, and where it is in the window. */
+/**
+ * `areas` names each area whose tooltips a person can turn off, and where it is in the window.
+ * `titled` keeps the heading for a screen reader only, where the page around it shows the name.
+ */
 const props = defineProps<{
   areas: readonly { label: string; value: Area; where: string }[];
   modelValue: Record<Area, TooltipGroupChoice>;
+  titled?: boolean;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: Record<Area, TooltipGroupChoice>] }>();
 
@@ -26,7 +30,7 @@ function turned(area: Area, part: Partial<TooltipGroupChoice>) {
 
 <template>
   <fieldset class="flex flex-col gap-3" data-testid="tooltips">
-    <legend class="text-sm font-medium">Tooltips</legend>
+    <legend :class="titled ? 'sr-only' : 'text-sm font-medium'">Tooltips</legend>
     <div v-for="area in areas" :key="area.value" class="flex flex-col gap-1">
       <MagiciansNativeCheckbox
         :data-testid="`tooltips-${area.value}`"

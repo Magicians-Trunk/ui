@@ -196,9 +196,11 @@ describe('the lit path', () => {
     expect(pressed(page)).toEqual(['b', 'x']);
     expect(item.attributes('aria-pressed')).toBe('true');
     const frame = page.find('[data-frame="part"]').find('button[aria-pressed]');
+    expect(frame.classes()).not.toContain('bg-primary');
     await frame.trigger('click');
     expect(pressed(page)).toEqual(['part', undefined]);
     expect(frame.attributes('aria-pressed')).toBe('true');
+    expect(frame.classes()).toEqual(expect.arrayContaining(['bg-primary', 'text-inverted']));
   });
 
   it('keeps the light on Escape in a select with a choice that is off', async () => {

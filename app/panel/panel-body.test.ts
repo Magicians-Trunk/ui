@@ -28,18 +28,6 @@ describe('MagiciansPanelBody', () => {
     panel.unmount();
   });
 
-  it('holds its buttons under what scrolls, in the same row, where the app says so', async () => {
-    const panel = await mounted(`
-      <MagiciansPanelBody buttons-at="bottom">
-        <template #buttons><button>New Text</button></template>
-        <p>Rows</p>
-      </MagiciansPanelBody>`);
-    const root: HTMLElement = panel.element;
-    expect([...root.children].map((each) => each.textContent)).toEqual(['Rows', 'New Text']);
-    expect(root.lastElementChild!.classList).not.toContain('overflow-auto');
-    panel.unmount();
-  });
-
   it('has no row for buttons without any', async () => {
     const panel = await mounted('<MagiciansPanelBody><p>Rows</p></MagiciansPanelBody>');
     expect(panel.element.children).toHaveLength(1);

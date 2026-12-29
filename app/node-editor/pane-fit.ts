@@ -120,7 +120,7 @@ export interface InHand {
 }
 
 /** The box of the form that has the focus, or none where no form of the network has it. */
-function useFocusedForm() {
+export function useFocusedForm() {
   const { vueFlowRef } = useVueFlow();
   return () => {
     const flow = vueFlowRef.value!;

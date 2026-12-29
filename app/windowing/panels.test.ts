@@ -4,6 +4,7 @@ import { enableAutoUnmount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import MagiciansPanelGutter from './MagiciansPanelGutter.vue';
 import MagiciansPanelStrip from './MagiciansPanelStrip.vue';
+import { ACTIVE_BAR, MUTED_BAR } from './tab-marks.ts';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
 import { ICON_DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { keyedEdge, placed, pressEdge } from './press.ts';
@@ -106,6 +107,13 @@ describe("MagiciansPanelTabs' button that adds a tab", () => {
 });
 
 describe('MagiciansPanelTabs', () => {
+  it('gives a tab the accessible name that the app gives it, beside its own name', async () => {
+    const tab = { id: 'binder', title: 'Binder', name: 'Binder, opens in 2: Install' };
+    const wrapper = await mountTabs({ tabs: [tab] });
+    expect(wrapper.get('[role=tab]').attributes('aria-label')).toBe(tab.name);
+    expect(wrapper.get('[data-slot=tab-name]').text()).toBe('Binder');
+  });
+
   it('names its list, and marks the active tab, the one the keyboard reaches', async () => {
     const wrapper = await mountTabs();
     expect(wrapper.find('[role=tablist]').attributes('aria-label')).toBe('Inspector');
@@ -194,6 +202,26 @@ describe('MagiciansPanelTabs', () => {
     expect(holder('Inspector')).toContain('shadow-[inset_0_2px_0_var(--ui-primary)]');
     expect(holder('History')).toContain('opacity-40');
     wrapper.unmount();
+  });
+
+  it('gives a chosen tab a muted bar, unless its place has the focus', async () => {
+    const wrapper = await mountTabs({ muted: 'details' });
+    const cell = () => tabOf(wrapper, 'Inspector').element.parentElement!.classList;
+    expect(cell()).toContain(MUTED_BAR);
+    await wrapper.setProps({ focused: 'details' });
+    expect(cell()).toContain(ACTIVE_BAR);
+    expect(cell()).not.toContain(MUTED_BAR);
+    await wrapper.setProps({ focused: undefined, muted: 'history' });
+    expect(tabOf(wrapper, 'History').element.parentElement!.classList).not.toContain(MUTED_BAR);
+  });
+
+  it('gives the active tab of the app its bar also behind another, and while the focus is elsewhere', async () => {
+    const wrapper = await mountTabs({ marked: 'history', muted: 'details' });
+    const cell = (name: string) => tabOf(wrapper, name).element.parentElement!.classList;
+    expect(cell('History')).toContain(ACTIVE_BAR);
+    expect(cell('Inspector')).toContain(MUTED_BAR);
+    await wrapper.setProps({ active: 'history' });
+    expect(cell('History')).toContain(ACTIVE_BAR);
   });
 
   it('joins the chosen tab to its panel, and draws the line under the bar past every other', async () => {
@@ -755,6 +783,29 @@ function pressInRun(on: EventTarget, count: number) {
 /** The `count`th click of a run, at `on`. */
 const click = (on: Element, count: number) =>
   on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: count }));
+
+it('has a tab on a strip say more than its name, such as where its list opens', async () => {
+  const says = 'Brings back Binder. Opens in 2: Install';
+  const strip = await mountSuspended(MagiciansPanelStrip, {
+    props: {
+      label: 'Binder',
+      says: 'Brings back Binder',
+      upright: true,
+      tabs: [
+        { id: 'binder', title: 'Binder', says, name: 'Binder, opens in 2: Install' },
+        { id: 'search', title: 'Search' },
+      ],
+    },
+  });
+  const [binder, search] = strip.findAll('[data-strip-tab]');
+  expect(binder!.attributes()).toMatchObject({
+    title: says,
+    'aria-label': 'Binder, opens in 2: Install',
+  });
+  expect(binder!.text()).toBe('Binder');
+  expect(search!.attributes('title')).toBe('Brings back Search');
+  expect(search!.attributes('aria-label')).toBeUndefined();
+});
 
 describe("MagiciansPanelStrip's clicks", () => {
   // A press that starts a run of its own takes away the guard a click arms, even after a failure.

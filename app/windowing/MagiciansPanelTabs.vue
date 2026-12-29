@@ -29,7 +29,7 @@ import type { PanelTab, TabSide, TabsListWords } from './panel-tabs.ts';
 import PanelTabsList from './PanelTabsList.vue';
 import { metrics } from './sizes.ts';
 import { tabCell } from './tab-cell.ts';
-import { heardOf, nameLook, PREVIEW_ICON } from './tab-marks.ts';
+import { ACTIVE_BAR, heardOf, MUTED_BAR, nameLook, PREVIEW_ICON } from './tab-marks.ts';
 import { useNamesFit } from './useNamesFit.ts';
 import { useScrolledPress } from './useScrolledPress.ts';
 import { useTabsOverflow } from './useTabsOverflow.ts';
@@ -44,6 +44,13 @@ const props = withDefaults(
     label: string;
     /** The panel that has the focus, whose tab shows it when it is the active one. */
     focused?: string;
+    /**
+     * The panel whose tab shows that it is the active one of the whole app, such as the document that
+     * the menus act on. It shows so also behind another tab, and while the focus is elsewhere.
+     */
+    marked?: string;
+    /** The panel whose tab has a muted bar while it is the active one, as of another group of documents. */
+    muted?: string;
     /** The panel whose tab a drag carries. */
     carried?: string;
     /** Whether the place can collapse to a strip. With nothing said, it has no button for it. */
@@ -70,6 +77,8 @@ const props = withDefaults(
   }>(),
   {
     focused: undefined,
+    marked: undefined,
+    muted: undefined,
     carried: undefined,
     canCollapse: undefined,
     collapseKeys: undefined,
@@ -118,6 +127,15 @@ const shared = computed(() => ({
 const showable = (panel: string) =>
   props.tabs.find(({ id }) => id === panel)?.refused === undefined;
 const activate = (panel: string) => showable(panel) && emit('activate', panel);
+
+/** The bar along the top of a tab, if it has one. */
+function barOf(panel: string) {
+  const shows = panel === props.active;
+  if (panel === props.marked || (shows && panel === props.focused)) {
+    return ACTIVE_BAR;
+  }
+  return shows && panel === props.muted ? MUTED_BAR : undefined;
+}
 
 function shown(event: MouseEvent, panel: string) {
   if (props.showOnPress && event.button === 0) {
@@ -319,7 +337,7 @@ const describedAs = (tab: PanelTab) =>
         :class="[
           tab.place ? 'absolute' : 'relative max-w-(--tab-most) min-w-(--tab-least) flex-auto',
           tab.id === active ? 'bg-default text-highlighted' : 'text-muted hover:text-default',
-          tab.id === active && tab.id === focused && 'shadow-[inset_0_2px_0_var(--ui-primary)]',
+          barOf(tab.id),
           tab.id === carried && 'opacity-40',
         ]"
         :style="tab.place ?? shared"
@@ -337,7 +355,7 @@ const describedAs = (tab: PanelTab) =>
           :aria-controls="tab.panelId"
           :tabindex="tab.id === active ? 0 : -1"
           :title="tooltipOf(tab)"
-          :aria-label="symbols ? symbolName(tab) : undefined"
+          :aria-label="tab.name ?? (symbols ? symbolName(tab) : undefined)"
           :aria-disabled="tab.refused === undefined ? undefined : 'true'"
           :aria-description="describedAs(tab)"
           :aria-keyshortcuts="closesByKey(tab) ? 'Delete Backspace' : undefined"

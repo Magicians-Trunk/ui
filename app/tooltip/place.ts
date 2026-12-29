@@ -116,7 +116,7 @@ export const CURSOR_HEIGHT = 18;
 export interface Beside {
   rect: Rect;
   by: TooltipBy;
-  /** The other controls around a control, which the tooltip covers only where it has no other place. */
+  /** The other controls around a control, which it covers only where the view has no clear place. */
   others?: Rect[];
 }
 
@@ -272,12 +272,64 @@ function placesOn(side: Side, control: Rect, size: Size, room: Size, gap: number
   );
 }
 
+/** How far apart two boxes are on one axis, by the start and the length of each. */
+const apart = (one: number, length: number, other: number, otherLength: number) =>
+  Math.max(other - one - length, one - other - otherLength, 0);
+
+/** How far a place is from what the tooltip sits beside. */
+const farFrom = (rect: Rect, place: Rect) =>
+  Math.hypot(apart(rect.x, rect.w, place.x, place.w), apart(rect.y, rect.h, place.y, place.h));
+
+/**
+ * Where a tooltip can start on one axis: lined up at `own`, or at one of `sides`, with all of its
+ * `length` in the view, which is `most` long.
+ */
+const starts = (own: number, sides: number[], length: number, most: number) =>
+  [...new Set([within(own, length, most), ...sides])].filter(
+    (start) => start >= 0 && start + length <= most,
+  );
+
+/**
+ * The place in the view that is the nearest to `rect` and meets none of `kept`, or none where the
+ * view has no such place. Each place lines up with `rect`, or touches a side of one of `kept`.
+ */
+function nearestClear(rect: Rect, size: Size, room: Size, kept: readonly Rect[]): Rect | undefined {
+  const rows = starts(
+    rect.y + (rect.h - size.h) / 2,
+    kept.flatMap(({ y, h }) => [y + h, y - size.h]),
+    size.h,
+    room.h,
+  );
+  const clear = rows.flatMap((y) => {
+    const inRow = kept.filter((each) => each.y < y + size.h && y < each.y + each.h);
+    return starts(
+      rect.x + (rect.w - size.w) / 2,
+      inRow.flatMap(({ x, w }) => [x + w, x - size.w]),
+      size.w,
+      room.w,
+    )
+      .map((x): Rect => ({ x, y, ...size }))
+      .filter((place) => !inRow.some((each) => meet(place, each)));
+  });
+  return clear.toSorted((one, other) => farFrom(rect, one) - farFrom(rect, other))[0];
+}
+
+/** A box with `gap` pixels more on each side. */
+const widened = ({ x, y, w, h }: Rect, gap: number): Rect => ({
+  x: x - gap,
+  y: y - gap,
+  w: w + 2 * gap,
+  h: h + 2 * gap,
+});
+
 /**
  * Where a tooltip of `size` goes beside what it sits `by`, at `rect`, in a view of `room`. It
  * stays in the view. For the pointer it goes at the cursor's box, and else on a side of
  * `SIDES`. Beside a control it never covers the control while there is room around it.
  * So the pointer that rests there stays on the control. `gap` pixels stay between the two
- * (`tooltipGap`). Of the places that fit, it takes the first that covers the fewest of the `others`.
+ * (`tooltipGap`). Of the places that fit, it takes the first that covers none of the `others`. Where
+ * each covers one, it takes the nearest place in the view that covers none. A view with no such place
+ * leaves it where it covers the fewest.
  */
 export function placeTooltip(
   rect: Rect,
@@ -287,6 +339,7 @@ export function placeTooltip(
   gap: number,
   others: readonly Rect[] = [],
 ): Rect {
+  const covers = (place: Rect) => others.filter((other) => meet(place, other)).length;
   if (by === 'pointer') {
     return atCursor(rect, size, room, gap);
   }
@@ -294,6 +347,8 @@ export function placeTooltip(
   const places = (sides.length > 0 ? sides : (['left'] as const)).flatMap((side) =>
     placesOn(side, rect, size, room, gap),
   );
-  const covers = (place: Rect) => others.filter((other) => meet(place, other)).length;
-  return places.toSorted((one, other) => covers(one) - covers(other))[0]!;
+  const place = places.toSorted((one, other) => covers(one) - covers(other))[0]!;
+  return covers(place) === 0
+    ? place
+    : (nearestClear(rect, size, room, [widened(rect, gap), ...others]) ?? place);
 }

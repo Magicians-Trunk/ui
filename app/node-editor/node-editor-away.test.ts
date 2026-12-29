@@ -2,6 +2,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import {
+  BOX,
+  REM,
   drawn,
   resizePane,
   stagedEditor,
@@ -378,6 +380,22 @@ describe('the rows of a box that the person can not see', () => {
     expect(viewport(page)).toEqual(before);
     note.blur();
     await resizePane({ width: 6000, height: 3000 });
+    expect(viewport(page)).not.toEqual(before);
+  });
+
+  it('keep a box that the view went to still while the focus is in them as the pane gets smaller', async () => {
+    const page = await editor({ opensOn: 'one', selected: 'one-box' });
+    await resizePane({ width: 9000, height: 5000 });
+    await open(page, 'one');
+    page.vm.showBox('one-box');
+    await settled();
+    const note = rows(page, 'one').querySelector<HTMLInputElement>('input:not([role=switch])')!;
+    note.focus();
+    const before = viewport(page);
+    await resizePane({ width: 9000, height: BOX.height + REM });
+    expect(viewport(page)).toEqual(before);
+    note.blur();
+    await resizePane({ width: 9000, height: BOX.height + REM - 1 });
     expect(viewport(page)).not.toEqual(before);
   });
 

@@ -164,13 +164,22 @@ describe("where the keyboard's tooltip goes among other controls", () => {
     expect(place(right, above)).toMatchObject({ x: 240, y: 130 + TOOLTIP_GAP });
   });
 
-  it('covers the fewest where it can cover none', () => {
-    const under = [below, { ...below, x: 350, y: 140 }];
+  it('goes past the controls around it to the nearest place that covers none', () => {
     const beside = [
       { x: 180, y: 90, w: 118, h: 60 },
       { x: 342, y: 90, w: 118, h: 60 },
     ];
-    expect(place(...under, above, { ...above, y: 80 }, ...beside).x).toBe(340 + TOOLTIP_GAP);
+    expect(place(below, above, ...beside)).toStrictEqual({ x: 270, y: 134 + 30, ...size });
+  });
+
+  it('covers the fewest where the view has no place that covers none', () => {
+    const left = { x: 0, y: 0, w: 345, h: room.h };
+    const all = [
+      left,
+      { x: 345, y: 0, w: room.w - 345, h: room.h },
+      { x: 0, y: 0, w: 299, h: 600 },
+    ];
+    expect(place(...all)).toMatchObject({ x: 345 + 1, y: 105 });
   });
 
   it('knows the controls that show in its dialog, or on the page, and none around or in it', () => {

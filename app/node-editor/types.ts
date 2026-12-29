@@ -137,6 +137,8 @@ export interface EditorNode {
    * other nodes have the same label. With none, it hears the label.
    */
   spoken?: string;
+  /** What the node's step does, which the tooltip of its button says first. */
+  does?: string;
   /** A short line under the label, such as what the node holds. */
   detail?: string;
   /** A mark the node carries, such as one that says another tool runs it differently. */
@@ -148,6 +150,11 @@ export interface EditorNode {
   position?: XYPosition;
   /** The column of its frame that the node stands in, inside a stage: the first at 0, or with none. */
   column?: number;
+  /**
+   * Whether the columns of a frame are ways apart, such as those of a new and of a changed file. The
+   * frame then keeps them where every other frame stacks its boxes in one column.
+   */
+  waysApart?: boolean;
   /** A stage's colour: any CSS colour. Its frame, its arrow and its step in the step menu take it. */
   colour?: string;
   /** A stage's icon in the step menu, such as `i-lucide-folder`. With none, its number shows. */

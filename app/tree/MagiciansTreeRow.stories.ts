@@ -60,8 +60,8 @@ export const Main: StoryObj<Args> = {
           h(MagiciansTreeRow<Item>, {
             row: row!,
             nameOf: (item) => item.title,
-            says: (item) => `Opens ${item.title}`,
             describe: () => undefined,
+            explain: () => undefined,
             draw: ({ row: drawn, selected, current }) => [
               h(
                 'div',

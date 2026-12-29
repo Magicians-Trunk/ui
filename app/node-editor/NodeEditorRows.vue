@@ -159,7 +159,12 @@ const pressed = computed(() => props.rows.find(({ id }) => editor.isPressed(prop
           :aria-label="`Bypass ${row.label}`"
           :aria-pressed="row.bypassed"
           :aria-disabled="reason === undefined ? undefined : 'true'"
-          :title="reason ?? 'Bypasses the row, so the list runs without it'"
+          :title="
+            reason ??
+            (row.bypassed
+              ? 'Runs the list with the row again'
+              : 'Bypasses the row, so the list runs without it')
+          "
           @click="reason === undefined && editor.bypassRow(props.node, row)"
         >
           B

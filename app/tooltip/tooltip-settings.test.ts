@@ -14,6 +14,17 @@ const CHOICES: Record<'binder' | 'tabs', TooltipGroupChoice> = {
 };
 
 describe("Settings' rows for tooltip groups", () => {
+  it('show their heading, or keep it for a screen reader where the page shows the name', async () => {
+    const rows = await mountSuspended(MagiciansTooltipSettings, {
+      props: { areas: AREAS, modelValue: CHOICES },
+    });
+    const heading = rows.find('legend');
+    expect(heading.classes()).not.toContain('sr-only');
+    await rows.setProps({ titled: true });
+    expect(heading.text()).toBe('Tooltips');
+    expect(heading.classes()).toContain('sr-only');
+  });
+
   it('gives each area a switch for its tooltips, its icons and its submenus, saying where it is', async () => {
     const rows = await mountSuspended(MagiciansTooltipSettings, {
       props: { areas: AREAS, modelValue: CHOICES },

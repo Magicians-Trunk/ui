@@ -23,6 +23,9 @@
  * select's value. It gives the whole name before what the control says, unless that already starts
  * with the name as a sentence of its own. The tooltip only shows the whole name: the control's description stays its `title`,
  * since its name always shows whole.
+ * A row of a list has the mark `data-tooltip="name"`, and its name as its `title`. Its tooltip shows
+ * only while the name is cut off, whatever its group says, and gives the name alone. A row with
+ * another text that can be cut has that text in its `title` too, on a line of its own.
  * A menu item that opens a submenu shows none, as it would cover the submenu, unless its group is on
  * and asks for these tooltips. Its reason shows all the same while it is disabled. The tooltip then
  * waits for its whole delay, so the submenu is open and it sits on the side away from it.
@@ -37,7 +40,7 @@ import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
 import { heldIn, submenuItem, toldOf, tooltipAt, tooltipGap } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
 import { remIn } from '../theme/rem.ts';
-import { cutIn, saidOf } from './tooltip-words.ts';
+import { cutIn, isNameAlone, saidOf } from './tooltip-words.ts';
 import { CARRYING, isElement } from '../windowing/follow-press.ts';
 import type { Rect } from '../windowing/layout.ts';
 
@@ -97,6 +100,9 @@ function tooltipShows({ told, anchor }: Tooltip, groups: TooltipGroups) {
   if (marked(DISABLED)) {
     return true;
   }
+  if (isNameAlone({ told })) {
+    return cutIn({ told, anchor }).length > 0;
+  }
   const choice = choiceFor({ told, anchor }, groups);
   if (submenuItem(anchor)) {
     return choice?.shown === true && choice.submenus === true;
@@ -137,6 +143,8 @@ interface TitleHeard {
   said(now: string): unknown;
   /** The page took the `title` or the control away, or opened a menu that the tooltip would meet. */
   gone(): void;
+  /** Takes the control up anew, once it is let go. */
+  again(): void;
 }
 
 /** Keeps a held control's new `title` held, and empty again while it is under the pointer. */
@@ -147,6 +155,12 @@ function retitled(told: HTMLElement, emptied: boolean, heard: TitleHeard) {
   }
   if (!now) {
     heard.gone();
+    return;
+  }
+  if (isNameAlone({ told })) {
+    // A new name can be cut where the last one was whole, and the other way round.
+    heard.gone();
+    heard.again();
     return;
   }
   told.dataset.heldTitle = now;
@@ -261,6 +275,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
     emptied = underPointer;
     stopHearing = holdTitle({ told, anchor }, emptied, {
       said: (now) => (said.value = saidOf({ told, anchor }, now)),
+      again: () => hold({ told, anchor }, underPointer),
       gone: close,
     });
     said.value = saidOf({ told, anchor }, toldOf(told));

@@ -51,10 +51,9 @@ export function popOut(
   if (!canPopOut(state, panel)) {
     return state;
   }
-  const from = fromOf(state, panel);
-  const next = removePanel(state, panel);
-  next.popped = [...next.popped, poppedNew(next, panel, from, bounds)];
-  return next;
+  const next = structuredClone(state);
+  next.popped.push(poppedNew(next, panel, fromOf(state, panel), bounds));
+  return removePanel(next, panel);
 }
 
 /** Where a panel in the window comes from: its group, or `drawer:` and its drawer's edge. */

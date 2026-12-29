@@ -58,6 +58,7 @@ export const LayoutShape: z.ZodType<Layout> = z.object({
   popped: z.array(Popped),
   maximized: z.object({ group: z.string(), folded: z.array(z.string()) }).optional(),
   lastPlaces: z.record(z.string(), Bounds).optional(),
+  ties: z.record(z.string(), z.string()).optional(),
 });
 
 /** Whether a layout holds each panel once at most, in the window or in a window of its own. */

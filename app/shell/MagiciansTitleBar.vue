@@ -16,6 +16,8 @@ defineProps<{
 defineSlots<{
   /** The name, where the window draws it itself, such as a link home. */
   name?(): unknown;
+  /** What stands at the bar's start, such as the row of the window's layouts. */
+  start?(): unknown;
   /** The window's own buttons. */
   default?(): unknown;
 }>();
@@ -27,7 +29,9 @@ defineSlots<{
     class="window-bar fixed inset-x-0 top-0 grid h-(--windowing-row) grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-default bg-muted px-2"
     :class="inset && 'ps-[calc(var(--window-lights)+0.5rem)]'"
   >
-    <span />
+    <div class="flex min-w-0 items-center">
+      <slot name="start" />
+    </div>
     <slot name="name">
       <span
         class="min-w-0 truncate text-xs font-medium text-toned"

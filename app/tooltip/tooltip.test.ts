@@ -901,6 +901,86 @@ const Named = defineComponent({
   },
 });
 
+/** A row that the keyboard can reach. */
+function rowWith(title: string) {
+  const holder = placed(
+    `<ul><li role="treeitem" data-tooltip="name" tabindex="0" title="${title}">` +
+      `<span class="truncate">${title}</span></li></ul>`,
+  );
+  const row = holder.querySelector<HTMLElement>('li')!;
+  return { row, name: row.querySelector<HTMLElement>('.truncate')! };
+}
+
+describe('the row of a list, whose tooltip is its name', () => {
+  it('shows it only while the name is cut off, alone, and never for a row under it', async () => {
+    await mounted(undefined, { list: { shown: true, hideIcons: false } });
+    const tree = placed(
+      '<ul data-tooltip-group="list"><li role="treeitem" data-tooltip="name" title="Dark mode">' +
+        '<button data-tooltip="name" title="Dark mode"><span class="truncate">Dark mode</span></button>' +
+        '<ul><li role="treeitem" data-tooltip="name" title="Setup"><span class="truncate">Setup</span>' +
+        '</li></ul></li></ul>',
+    );
+    const [row, under] = tree.querySelectorAll<HTMLElement>('li');
+    const title = tree.querySelector('button')!;
+    expect(await restOn(title)).toBeUndefined();
+    cutOff(under!.querySelector('.truncate')!);
+    expect(await restOn(row!)).toBeUndefined();
+    expect(await restOn(under!)).toBe('Setup');
+    cutOff(title.querySelector('.truncate')!);
+    expect(await restOn(title)).toBe('Dark mode');
+  });
+
+  it('shows a cut name as the keyboard reaches the row, and not a whole one', async () => {
+    await mounted();
+    const { row, name } = rowWith('Dark mode');
+    const reached = async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      row.focus();
+      await pass(TOOLTIP_DELAY_MS);
+      const shown = tooltip()?.textContent;
+      row.blur();
+      await pass(TOOLTIP_DELAY_MS);
+      return shown;
+    };
+    expect(await reached()).toBeUndefined();
+    cutOff(name);
+    expect(await reached()).toBe('Dark mode');
+  });
+
+  it('follows a rename under the pointer: a new name that is cut shows, and a whole one goes', async () => {
+    await mounted();
+    const { row, name } = rowWith('Dark');
+    const renamed = async (title: string, width: number) => {
+      name.textContent = title;
+      cutOff(name);
+      Object.defineProperty(name, 'scrollWidth', { configurable: true, value: width });
+      row.title = title;
+      await pass(TOOLTIP_DELAY_MS);
+      return tooltip()?.textContent;
+    };
+    pointerOver(row);
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()).toBeNull();
+    expect(await renamed('Dark mode for the dashboard', 120)).toBe('Dark mode for the dashboard');
+    expect(row.getAttribute('title')).toBe('');
+    expect(await renamed('Dark', 20)).toBeUndefined();
+    pointerOut(row);
+    await pass();
+    expect(row.title).toBe('Dark');
+  });
+
+  it('goes by the width that the name has now, after a resize', async () => {
+    await mounted();
+    const { row, name } = rowWith('Dark mode');
+    cutOff(name);
+    expect(await restOn(row)).toBe('Dark mode');
+    Object.defineProperty(name, 'clientWidth', { configurable: true, value: 200 });
+    expect(await restOn(row)).toBeUndefined();
+    Object.defineProperty(name, 'clientWidth', { configurable: true, value: 40 });
+    expect(await restOn(row)).toBe('Dark mode');
+  });
+});
+
 describe('a name cut off to fit, in the tabs and pickers', () => {
   it('gives its whole name before what it says, and an uncut one only what it says', async () => {
     await mounted(undefined, { list: { shown: false, hideIcons: true } });

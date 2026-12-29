@@ -9,6 +9,8 @@ export interface PanelTab {
   id: string;
   /** Its name. */
   title: string;
+  /** Its accessible name, where that says more than its name, such as where a tied list opens. */
+  name?: string;
   /**
    * Whether its name only stands in for a title the thing it shows does not have, such as a
    * document's first line. The name shows in grey italic, and a screen reader hears "No title."
@@ -62,3 +64,6 @@ export interface TabsListWords {
  */
 export const leastTabOf = (tabs: readonly Pick<PanelTab, 'symbol'>[]): number =>
   tabs.every(({ symbol }) => symbol) ? metrics.minTab : metrics.minNamedTab;
+
+/** A tab of a folded group, as its strip shows it. */
+export interface StripTab extends Pick<PanelTab, 'id' | 'title' | 'says' | 'name'> {}

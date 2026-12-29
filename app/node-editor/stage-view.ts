@@ -4,13 +4,15 @@
  */
 import { useVueFlow } from '@vue-flow/core';
 import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 import type { LaidOutNetwork } from './expand.ts';
 import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
 import type { Anchor, Glide } from './glide.ts';
 import type { NetworkDirection, ZoomEnd } from './types.ts';
 import { ZOOM_STEP, pinchedZoom, zoomedAt } from './network.ts';
+import { useBoxView } from './box-view.ts';
+import type { InUse } from './box-view.ts';
 import { anchorOf, anchorOfStage, middleStage } from './stage-anchors.ts';
 import type { Layouts } from './stage-anchors.ts';
 import { FAR_ZOOM, rectsOf } from './stage-layout.ts';
@@ -69,6 +71,34 @@ export function topOf(
   const top =
     direction === 'down' ? Math.max(highest, (pane.height - shown.height * zoom) / 2) : highest;
   return { x: left - shown.x * zoom, y: top - shown.y * zoom, zoom };
+}
+
+/**
+ * The viewport that shows one whole box: as `topOf` shows it where all of it fits, and else zoomed
+ * out until it does. Below the zoom that shows only titles, the box would show none of its settings,
+ * so one too large for that shows its top, at a size to read.
+ */
+export function wholeOf(
+  pane: Dimensions,
+  box: Rect,
+  range: ZoomRange,
+  rem: number,
+  direction: NetworkDirection = 'right',
+): ViewportTransform {
+  const top = topOf(pane, box, range, rem, direction);
+  const margin = { x: STAGE_MARGIN.x * rem, y: STAGE_MARGIN.y * rem };
+  const zoom = Math.min(
+    (pane.width - 2 * margin.x) / box.width,
+    (pane.height - 2 * margin.y) / box.height,
+  );
+  if (zoom >= top.zoom || zoom < FAR_ZOOM) {
+    return top;
+  }
+  return {
+    x: (pane.width - box.width * zoom) / 2 - box.x * zoom,
+    y: (pane.height - box.height * zoom) / 2 - box.y * zoom,
+    zoom,
+  };
 }
 
 /** How far a stage can be past the pane's edge, in pixels, and still show whole. */
@@ -292,45 +322,13 @@ function useStageGoals(
   };
 }
 
-/** Shows a box of a network of stages at a size to read. */
-function useBoxView(
-  layouts: Readonly<Ref<{ near: StageRects; far: StageRects }>>,
-  measured: Readonly<Ref<boolean>>,
-  topIn: (box: Rect) => ViewportTransform,
-  went: (box: string) => void,
-  glide: Glide,
-) {
-  /**
-   * Shows a box at a size to read, with its top in view. A box that has gone moves nothing. The view
-   * glides there with `glides`, but not as the network opens.
-   */
-  function showBox(box: string, glides: boolean) {
-    const opens = !measured.value;
-    if (opens) {
-      // The view of every stage comes once each box has a size, so the box shows again after it.
-      watch(measured, () => showBox(box, false), { flush: 'post', once: true });
-    }
-    const rect = layouts.value.near.boxes.get(box);
-    if (rect === undefined) {
-      return;
-    }
-    if (glides && !opens) {
-      glide.to(topIn(rect), anchorOf(box, layouts.value));
-    } else {
-      glide.jump(topIn(rect));
-    }
-    went(box);
-  }
-
-  return showBox;
-}
-
 /** Moves the view of a network of stages, and says which stage is in the middle of it. */
 export function useStageView(
   props: { stages: boolean; maxZoom: number; opensOn?: string; direction: NetworkDirection },
   { staged, heads, rem }: StagesDrawn,
   pane: Readonly<Ref<HTMLElement | null>>,
   glide: Glide,
+  use: () => InUse,
 ) {
   const { dimensions } = useVueFlow();
   const near = computed(() => rectsOf(staged.near.value.nodes));
@@ -346,8 +344,8 @@ export function useStageView(
     topOf(dimensions.value, stage, range(), rem.value, props.direction);
 
   const { showEvery, showTop } = useStageGoals(layouts, stageTop, rem, glide);
-  /** The viewport that shows the top of a box. */
-  const boxTop = (box: Rect) => topOf(dimensions.value, box, range(), rem.value, props.direction);
+  /** The viewport that shows a whole box, or the top of one too tall for the pane. */
+  const boxTop = (box: Rect) => wholeOf(dimensions.value, box, range(), rem.value, props.direction);
   const { went, ...turns } = useStageTurn(
     props,
     staged.rectsIn,
@@ -356,7 +354,7 @@ export function useStageView(
     glide,
   );
   const measured = computed(() => props.stages && isMeasured(near.value, heads.value));
-  const showBox = useBoxView(layouts, measured, boxTop, (box) => went(box), glide);
+  const showBox = useBoxView(layouts, measured, boxTop, (box) => went(box), glide, use);
 
   /** The place of a stage in the row, or -1 for one that is not there. */
   const placeOf = (stage: string | undefined) => near.value.ids.indexOf(stage ?? '');
@@ -393,7 +391,7 @@ export function useStageView(
     homeOf,
     /** Glides to the top of the stage at this place in the row. */
     showTop,
-    /** Shows a box at a size to read, with its top in view, with a glide or at once. */
+    /** Shows a whole box, or the top of one too tall for the pane, with a glide or at once. */
     showBox,
     /** Goes to the top of a stage, and with `focus` puts the focus on its name. */
     goTo,

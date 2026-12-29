@@ -382,6 +382,22 @@ describe('a menu of choices', () => {
     ]);
   });
 
+  it('shows the choices under one as a submenu, with a check at the one in use', async () => {
+    const under = [
+      { id: 'active', label: 'Active Group', enabled: true, checked: false },
+      { id: 'two', label: '2: Install', enabled: true, checked: true },
+    ];
+    const chosen = chooseFrom(undefined, [{ id: 'in', label: 'Open In', enabled: true, under }]);
+    const { submenu } = shown()[0]!;
+    const items = Array.isArray(submenu) ? submenu : [];
+    expect(items.map(({ label, type, checked }) => [label, type, checked])).toEqual([
+      ['Active Group', 'checkbox', false],
+      ['2: Install', 'checkbox', true],
+    ]);
+    click(itemOf(items, '2: Install'));
+    await expect(chosen).resolves.toBe('two');
+  });
+
   it('opens at a place of the page as its zoom puts it, or at the pointer', () => {
     const window = electronWindow(1.5);
     void chooseFrom(window, choices, { x: 101, y: 20 });

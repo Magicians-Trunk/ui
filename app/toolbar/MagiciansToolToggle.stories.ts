@@ -28,6 +28,9 @@ export const On: StoryObj<typeof MagiciansToolToggle> = {
   args: { on: true, says: 'Hides the Minimap' },
 };
 
+/** Its name shows after its icon. */
+export const Named: StoryObj<typeof MagiciansToolToggle> = { args: { named: true } };
+
 const REASON = 'Open a document to change its Minimap';
 
 export const DisabledOff: StoryObj<typeof MagiciansToolToggle> = { args: { reason: REASON } };

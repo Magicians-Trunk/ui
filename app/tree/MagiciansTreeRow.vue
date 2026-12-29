@@ -14,10 +14,10 @@ const props = defineProps<{
   row: Row<T>;
   /** The name a row goes by. */
   nameOf: (item: T) => string;
-  /** What choosing a row does, as its tooltip. */
-  says: (item: T) => string;
   /** What an item is, as a screen reader says after its name, where it says anything. */
   describe: (item: T) => string | undefined;
+  /** What an item whose name is a term is for, which its tooltip always says. */
+  explain: (item: T) => string | undefined;
   /**
    * Draws what the row shows, as the tree's user gives it. A slot would make the row draw again
    * with every draw of the tree, so the tree gives the same function each time instead.
@@ -30,6 +30,7 @@ const tree = inject(treeStateKey)!;
 const selected = computed(() => tree.selected.has(props.row.item.id));
 const current = computed(() => props.row.item.id === tree.showing);
 const tabStop = computed(() => props.row.item.id === tree.tabStop);
+const explained = computed(() => props.explain(props.row.item));
 
 /** What the row shows, which draws again only when its row, its selection or what it reads changes. */
 const Drawn: FunctionalComponent<DrawnRow<T>> = (drawn) => props.draw(drawn);
@@ -46,7 +47,8 @@ const Drawn: FunctionalComponent<DrawnRow<T>> = (drawn) => props.draw(drawn);
     :aria-posinset="row.place"
     :aria-selected="selected"
     :aria-setsize="row.beside"
-    :title="says(row.item)"
+    :data-tooltip="explained === undefined ? 'name' : 'always'"
+    :title="explained ?? nameOf(row.item)"
     role="treeitem"
     :tabindex="tabStop ? 0 : -1"
   >
@@ -57,8 +59,8 @@ const Drawn: FunctionalComponent<DrawnRow<T>> = (drawn) => props.draw(drawn);
         :key="inner.item.id"
         :row="inner"
         :name-of="nameOf"
-        :says="says"
         :describe="describe"
+        :explain="explain"
         :draw="draw"
       />
     </ul>

@@ -70,7 +70,10 @@ export interface FarLook {
   box: Dimensions;
   /** The font size of every title. */
   title: number;
-  /** Whether each stage stacks its boxes in one column, whatever columns they name. */
+  /**
+   * Whether each stage stacks its boxes in one column, whatever columns they name, but for one whose
+   * columns are ways apart.
+   */
   stacked: boolean;
 }
 
@@ -110,6 +113,10 @@ interface FlowedFrame {
   adds: XYPosition;
 }
 
+/** Whether a frame stacks its boxes in one column. */
+const stacksIn = ({ waysApart }: EditorNode, { far }: StageLayout) =>
+  far?.stacked === true && waysApart !== true;
+
 /** The room that the parts of a layout take, in rem. */
 function roomIn({ far, direction }: StageLayout) {
   if (far !== undefined && direction === 'down') {
@@ -146,7 +153,7 @@ function placesIn(
   let bottom = head * rem;
   let first: number | undefined;
   const beside = columnsOf(nodes);
-  for (const column of far?.stacked && nodes.length > 0 ? [beside.flat()] : beside) {
+  for (const column of stacksIn(frame, given) && nodes.length > 0 ? [beside.flat()] : beside) {
     const width = Math.max(...column.map((node) => sizeOf(node).width));
     let y = head * rem;
     for (const node of column) {
@@ -216,7 +223,7 @@ function flowed(
       .map((node) => [node.id, flowed(node, colour, depth + 1, given)]),
   );
   const { places, adds, size } = placesIn(frame, nodes, inner, given);
-  const isStacked = given.far?.stacked === true;
+  const isStacked = stacksIn(frame, given);
   const sidesOf = sidesIn(wires, nodes, isStacked);
   const held: FlowedFrame = {
     nodes: [],

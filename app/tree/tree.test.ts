@@ -183,8 +183,8 @@ describe('MagiciansTree', () => {
         showing: 'a2',
         tabStop: 'a2',
         nameOf: ({ title }: Item) => title,
-        says: ({ title }: Item) => `Opens ${title}`,
         describe: ({ children }: Item) => (children.length > 0 ? 'Folder' : undefined),
+        explain: ({ id }: Item) => (id === 'b' ? 'Opens what the compile writes' : undefined),
       },
       slots: { default: ({ row }: { row: Row<Item> }) => h('span', row.item.id) },
     });
@@ -201,10 +201,25 @@ describe('MagiciansTree', () => {
         each.attributes('tabindex'),
       ]),
     ).toEqual([
-      ['Title a', 'Opens Title a', 'Folder', 'true', '1', 'false', undefined, '-1'],
-      ['Title a1', 'Opens Title a1', 'Folder', 'false', '2', 'false', undefined, '-1'],
-      ['Title a2', 'Opens Title a2', undefined, undefined, '2', 'true', 'true', '0'],
-      ['Title b', 'Opens Title b', undefined, undefined, '1', 'false', undefined, '-1'],
+      ['Title a', 'Title a', 'Folder', 'true', '1', 'false', undefined, '-1'],
+      ['Title a1', 'Title a1', 'Folder', 'false', '2', 'false', undefined, '-1'],
+      ['Title a2', 'Title a2', undefined, undefined, '2', 'true', 'true', '0'],
+      [
+        'Title b',
+        'Opens what the compile writes',
+        undefined,
+        undefined,
+        '1',
+        'false',
+        undefined,
+        '-1',
+      ],
+    ]);
+    expect(tree.findAll('[role=treeitem]').map((each) => each.attributes('data-tooltip'))).toEqual([
+      'name',
+      'name',
+      'name',
+      'always',
     ]);
     expect(tree.findAll('[role=group]')).toHaveLength(1);
     expect(tree.findAll('span').map((each) => each.text())).toEqual(['a', 'a1', 'a2', 'b']);
@@ -218,7 +233,6 @@ describe('MagiciansTree', () => {
         showing: undefined,
         tabStop: undefined,
         nameOf: ({ title }: Item) => title,
-        says: ({ title }: Item) => `Opens ${title}`,
       },
     });
     expect(tree.find('[role=treeitem]').attributes('aria-description')).toBeUndefined();
@@ -235,7 +249,6 @@ describe('MagiciansTree draws', () => {
         showing: 'a1',
         tabStop: 'a1',
         nameOf: ({ title }: Item) => title,
-        says: ({ title }: Item) => `Opens ${title}`,
       },
       slots: {
         default: ({ row, selected, current }: DrawnRow<Item>) => {

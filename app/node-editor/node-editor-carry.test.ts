@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BOX,
   PANE,
+  REM,
   drawn,
   grip,
   keys,
   line,
   pointer,
+  resizePane,
   showPane,
   stagedEditor,
   useStagedPages,
@@ -155,6 +157,25 @@ async function pans(page: Page) {
 }
 const escape = (target: EventTarget) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+describe('a pane that gets smaller', () => {
+  it('leaves the view where it is under a box that the person carries', async () => {
+    const page = await editor();
+    await page.setProps({ selected: 'a' });
+    page.vm.showBox('a');
+    await drawn();
+    const press = pointer(page, 'Label a', { x: PANE.width / 2, y: PANE.height / 2 });
+    await press.down();
+    await press.move(0, 10);
+    const before = viewport(page);
+    await resizePane({ ...PANE, height: BOX.height + REM });
+    expect(viewport(page)).toEqual(before);
+    await press.move(0, 0);
+    await press.up();
+    await resizePane({ ...PANE, height: BOX.height + REM - 1 });
+    expect(viewport(page)).not.toEqual(before);
+  });
+});
 
 describe('a move that something else ends', () => {
   it('stops the view as the app takes out the list of a carried row', async () => {

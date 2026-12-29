@@ -46,6 +46,9 @@ const fontSize = computed(() => {
   );
   return `min(max(1rem, 0.875rem / var(--zoom)), ${Math.min(widest, head * OF_ROW)}px)`;
 });
+/** What a press on the name does, after what the step of the frame does. */
+const says = (press: string) =>
+  props.node.does === undefined ? press : `${props.node.does}\n${press}`;
 const sides = computed(() => props.look.sides);
 const pressed = computed(() => editor.isPressed(props.node.id));
 const onPath = computed(() => editor.litWithin(props.node));
@@ -116,7 +119,7 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
         ]"
         data-frame-title
         data-stage-name
-        :title="`Goes to the top of ${props.node.label}`"
+        :title="says(`Goes to the top of ${props.node.label}`)"
         @click="editor.goTo(props.node.id, false)"
       >
         {{ props.node.label }}
@@ -125,10 +128,10 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
         v-else
         type="button"
         class="min-w-0 rounded-md px-[0.2em] text-left hover:underline"
-        :class="editor.far ? 'line-clamp-2' : 'truncate'"
+        :class="[editor.far ? 'line-clamp-2' : 'truncate', { 'bg-primary text-inverted': pressed }]"
         data-frame-title
         :aria-pressed="pressed"
-        :title="`${props.node.label}\nLights the path of the frame`"
+        :title="says(`${props.node.label}\nLights the path of the frame`)"
         @click="editor.light(props.node.id)"
       >
         {{ props.node.label }}

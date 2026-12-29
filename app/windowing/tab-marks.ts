@@ -25,3 +25,8 @@ export const nameLook = ({ untitled, preview }: PanelTab) =>
 
 /** The icon before the name of a preview tab. */
 export const PREVIEW_ICON = 'i-lucide-eye';
+
+/** The bar on the chosen tab of the group with the focus, and on the tab of the active document. */
+export const ACTIVE_BAR = 'shadow-[inset_0_2px_0_var(--ui-primary)]';
+/** The bar on the chosen tab of any other group of documents. */
+export const MUTED_BAR = 'shadow-[inset_0_2px_0_var(--ui-border-accented)]';

@@ -286,7 +286,7 @@ const { flow, toggle, measure, forget, ownPlace, apart, ...drawn } = useExpandIn
   flowPane,
 );
 const glide = useGlide(flowPane);
-const view = useStageView(props, drawn, flowPane, glide);
+const view = useStageView(props, drawn, flowPane, glide, () => ({ selected, wireFrom, ...hand }));
 const gestures = usePaneGestures(props, flowPane, view.zoomByWheel, glide, flow);
 /** Whether scroll pans the network, which it always does over stages. */
 const pans = computed(() => props.scrollPans || props.stages);

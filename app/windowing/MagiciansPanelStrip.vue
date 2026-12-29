@@ -10,6 +10,7 @@
  * A press on the strip selects no text, and nor does the rest of a double-click: its second press
  * lands where the group came back.
  */
+import type { StripTab } from './panel-tabs.ts';
 import { selectNothingInRun } from './press.ts';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 
@@ -20,7 +21,7 @@ const props = defineProps<{
   /** Whether it stands upright, with its names turned. */
   upright: boolean;
   /** The tabs of what folded, each a button that brings it back on that tab. */
-  tabs?: { id: string; title: string }[];
+  tabs?: StripTab[];
   /** The id of what it brings back. */
   controls?: string;
   /** Whether what it brings back shows now, slid over the window. */
@@ -91,7 +92,8 @@ const restName = computed(() => `Bring back ${props.label}`);
       type="button"
       class="shrink-0 truncate rounded px-1.5 py-2 text-left text-xs font-semibold text-muted hover:bg-accented hover:text-default"
       :class="upright && '[writing-mode:vertical-rl]'"
-      :title="`Brings back ${tab.title}`"
+      :title="tab.says ?? `Brings back ${tab.title}`"
+      :aria-label="tab.name"
       :data-strip-tab="tab.id"
       :aria-controls="controls"
       :aria-expanded="expanded"

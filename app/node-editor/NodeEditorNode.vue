@@ -239,7 +239,12 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
               :aria-label="`Bypass ${label}`"
               :aria-pressed="props.node.bypassed"
               :aria-disabled="unbypassable === undefined ? undefined : 'true'"
-              :title="unbypassable ?? 'Bypasses the node, so its input passes through unchanged'"
+              :title="
+                unbypassable ??
+                (props.node.bypassed
+                  ? 'Runs the node again'
+                  : 'Bypasses the node, so its input passes through unchanged')
+              "
               @click="
                 unbypassable === undefined && editor.bypass(props.node.id, !props.node.bypassed)
               "
@@ -257,7 +262,12 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
               :aria-label="`Display ${label}`"
               :aria-pressed="props.node.displayed"
               :aria-disabled="props.node.unavailable === undefined ? undefined : 'true'"
-              :title="props.node.unavailable ?? 'Shows the output at this node'"
+              :title="
+                props.node.unavailable ??
+                (props.node.displayed
+                  ? 'Opens the output at this node, which shows now'
+                  : 'Shows the output at this node')
+              "
               @click="props.node.unavailable === undefined && editor.display(props.node.id)"
             >
               D

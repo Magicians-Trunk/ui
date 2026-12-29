@@ -93,8 +93,7 @@ export const Main: StoryObj<Args> = {
         moveTo: (row) => keysTo(tree.value!, focused, row),
         chose: (row) => (selected.value = row.item.id),
       });
-      const says = (page: Item) => `Opens ${nameOf(page)}`;
-      return { open, toggle, selected, focused, tabStop, roots, nameOf, says, pressed };
+      return { open, toggle, selected, focused, tabStop, roots, nameOf, pressed };
     },
     template: `
       <div ref="tree" class="contents">
@@ -108,7 +107,6 @@ export const Main: StoryObj<Args> = {
         :showing="selected"
         :tab-stop="tabStop"
         :name-of="nameOf"
-        :says="says"
         @keydown="pressed"
       >
         <div
@@ -128,7 +126,8 @@ export const Main: StoryObj<Args> = {
             tabindex="-1"
             aria-hidden="true"
             class="min-w-0 flex-1 truncate py-1 text-left"
-            :title="'Shows ' + row.item.title"
+            data-tooltip="name"
+            :title="row.item.title"
             @click="selected = focused = row.item.id"
           >
             {{ row.item.title }}
