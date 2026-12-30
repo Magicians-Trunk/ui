@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { endAfterCheck } from '@magicians/config/vitest/live-check';
+import { beforeAll, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { serveUnder } from './serve-under.ts';
 
@@ -12,6 +13,8 @@ const BUILT = join(import.meta.dirname, '../storybook-static');
 const PATH = '/ui/playground/';
 /** How long a story may take to draw. */
 const DRAWS_MS = 10_000;
+/** How long all the stories may take, one after another. */
+const ALL_DRAW_MS = 5 * 60_000;
 
 /** What this check reads of Storybook's index: each story, and its title, as `Forms/Example`. */
 const Index = z.object({
@@ -26,12 +29,17 @@ beforeAll(async () => {
     throw new Error('There is no build to check. Run `vp run build` first.');
   }
   site = await serveUnder(BUILT, PATH);
+  endAfterCheck(site.close);
   browser = await chromium.launch();
+  endAfterCheck(() => browser.close());
 });
-afterAll(async () => {
-  await browser?.close();
-  await site?.close();
-});
+
+/** Opens a page of the browser, which closes after the check. */
+async function openPage() {
+  const page = await browser.newPage();
+  endAfterCheck(() => page.close());
+  return page;
+}
 
 /** The stories to open of each group, such as Forms: its first one, and its example if it has one. */
 async function storiesOfEachGroup() {
@@ -68,7 +76,7 @@ function lostRequests(page: Page) {
 
 /** Opens one story, and expects it drawn whole, with nothing lost. */
 async function expectDrawn(id: string) {
-  const page = await browser.newPage();
+  const page = await openPage();
   const lost = lostRequests(page);
   await page.goto(`${site.url}iframe.html?id=${id}&viewMode=story`);
   const shown = await page
@@ -100,11 +108,18 @@ async function expectDrawn(id: string) {
  * Must show: under a path of a site, a story of each group and each example draw in a real browser,
  * with the styles and the icons of the build, and no request goes anywhere else.
  */
-it('draws a story of each group, and each example, under a path of a site', async () => {
-  const groups = await storiesOfEachGroup();
-  expect(groups.size).toBeGreaterThan(1);
-  await Promise.all([...groups.values()].flat().map(expectDrawn));
-});
+it(
+  'draws a story of each group, and each example, under a path of a site',
+  { timeout: ALL_DRAW_MS },
+  async () => {
+    const groups = await storiesOfEachGroup();
+    expect(groups.size).toBeGreaterThan(1);
+    // One page at a time: each holds a process of the browser and the whole of Storybook's preview.
+    for (const id of [...groups.values()].flat()) {
+      await expectDrawn(id);
+    }
+  },
+);
 
 /**
  * Must show: Storybook itself opens there, lists the stories, and shows the one that its address
@@ -112,7 +127,7 @@ it('draws a story of each group, and each example, under a path of a site', asyn
  * into view only at times. So the window's title names the chosen story, not its row.
  */
 it('opens Storybook under a path of a site', async () => {
-  const page = await browser.newPage();
+  const page = await openPage();
   const lost = lostRequests(page);
   await page.goto(`${site.url}?path=/story/menus-example--example`);
   await page.locator('[data-item-id]').first().waitFor({ timeout: DRAWS_MS });
@@ -121,12 +136,11 @@ it('opens Storybook under a path of a site', async () => {
   await story.getByText('The plum tree').waitFor({ timeout: DRAWS_MS });
   await page.waitForLoadState('networkidle');
   expect(lost).toEqual([]);
-  await page.close();
 });
 
 /** Must show: a story keeps the choice that a person makes in it, and the Controls panel follows. */
 it('keeps a choice made in a story', async () => {
-  const page = await browser.newPage();
+  const page = await openPage();
   await page.goto(`${site.url}?path=/story/native-controls-magiciansnativecheckbox--main`);
   const box = page.frameLocator('#storybook-preview-iframe').getByRole('checkbox');
   const control = page.locator('#control-modelValue');
@@ -137,5 +151,4 @@ it('keeps a choice made in a story', async () => {
   await box.click();
   await expect.poll(() => control.isChecked(), { timeout: DRAWS_MS }).toBe(!before);
   expect(await box.isChecked()).toBe(!before);
-  await page.close();
 });

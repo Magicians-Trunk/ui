@@ -86,3 +86,38 @@ export const Main: StoryObj<typeof MagiciansReader> = {
       </MagiciansReader>`,
   }),
 };
+
+/** A page with panels of its own: one beyond the page, and one along the bottom, folded. Drag a tab to move it. */
+export const OwnPanels: StoryObj<typeof MagiciansReader> = {
+  args: {
+    panels: [
+      {
+        id: 'download',
+        place: 'side',
+        label: 'Download',
+        shows: 'Shows the downloads',
+        says: 'Brings back Download',
+        said: 'the downloads',
+      },
+      {
+        id: 'tools',
+        place: 'bottom',
+        folded: true,
+        label: 'Tools',
+        shows: 'Shows the tools',
+        says: 'Brings back Tools',
+        said: 'the tools',
+      },
+    ],
+  },
+  render: (args) => ({
+    components: { MagiciansReader },
+    setup: () => ({ args }),
+    template: `
+      <MagiciansReader v-bind="args">
+        <template #pages><p class="text-sm">The list of pages</p></template>
+        ${PAGE}
+        <template #panel="{ id }"><p class="text-sm">What {{ id }} holds</p></template>
+      </MagiciansReader>`,
+  }),
+};

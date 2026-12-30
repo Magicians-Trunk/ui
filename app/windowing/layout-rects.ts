@@ -157,6 +157,12 @@ export interface Fit {
    */
   rows?: (group: Group) => number;
   /**
+   * The height, in rem, of a group that is as tall as its content, its tab row included. That is
+   * then the least that the group is drawn at, in place of the base least. With nothing given for a
+   * group, it has the base least.
+   */
+  height?: (group: Group) => number | undefined;
+  /**
    * The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it for their
    * tabs. With nothing said, `minTab`.
    */
@@ -168,15 +174,21 @@ export interface Sizing {
   px: Metrics;
   /** The height, in pixels, that a group's fixed rows under its tab bar need. */
   rows: (group: Group) => number;
+  /** The height, in pixels, of a group that is as tall as its content. */
+  height: (group: Group) => number | undefined;
   /** The least width, in pixels, of a tab in a bar of these panels. */
   leastTab: (panels: readonly string[]) => number;
 }
 
 /** The pixels a fit measures by. */
-export function sizingOf({ rem = BASE_REM, rows, leastTab }: Fit = {}): Sizing {
+export function sizingOf({ rem = BASE_REM, rows, height, leastTab }: Fit = {}): Sizing {
   return {
     px: pixels(rem),
     rows: (group) => (rows?.(group) ?? 0) * rem,
+    height: (group) => {
+      const own = height?.(group);
+      return own === undefined ? undefined : Math.ceil(own * rem);
+    },
     leastTab: (panels) => (leastTab?.(panels) ?? metrics.minTab) * rem,
   };
 }

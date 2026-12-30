@@ -27,7 +27,8 @@ export function weightOf(node: Split, i: number): number {
 /**
  * The least length at which the layout draws a node along `dir`, with every group in it that it
  * can spare folded to its strip. A group's least is the base least, and its height is more where
- * its tab row and the fixed rows under it need more. A strip's is its own thickness. A split's
+ * its tab row and the fixed rows under it need more, or that of its content where it is as tall as
+ * that. A strip's is its own thickness. A split's
  * least is what its children need, with one group of them left open where no split among them
  * stays open.
  */
@@ -37,7 +38,9 @@ export function leastOf(node: LayoutNode, dir: Direction, sizing: Sizing): numbe
     return px.row;
   }
   if (node.type === 'group') {
-    return dir === 'row' ? px.least : Math.max(px.least, px.row + sizing.rows(node));
+    return dir === 'row'
+      ? px.least
+      : (sizing.height(node) ?? Math.max(px.least, px.row + sizing.rows(node)));
   }
   const open = openIn(node);
   if (node.dir !== dir) {

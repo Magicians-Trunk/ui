@@ -38,6 +38,11 @@ export async function serveUnder(folder: string, base: string) {
   }
   return {
     url: `http://127.0.0.1:${address.port}${base}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () => {
+      const closed = new Promise((resolve) => server.close(resolve));
+      // A browser keeps its connections open, and the server waits for them.
+      server.closeAllConnections();
+      return closed;
+    },
   };
 }
