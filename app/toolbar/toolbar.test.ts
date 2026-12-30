@@ -96,6 +96,16 @@ describe('MagiciansToolToggle', () => {
     expect(toggle.emitted('click')).toBeUndefined();
   });
 
+  it.each([
+    ['after its icon, with `named`', { ...off, named: true }, true],
+    ['alone, with no icon', { ...off, icon: undefined }, false],
+  ])('shows its name %s', async (_how, props, hasIcon) => {
+    const toggle = await mountSuspended(MagiciansToolToggle, { props });
+    expect(toggle.text()).toBe('Minimap');
+    expect(toggle.find('.iconify').exists()).toBe(hasIcon);
+    expect(toggle.attributes('aria-label')).toBe('Minimap');
+  });
+
   it('keeps the look of an enabled one that is on while it has a reason', async () => {
     const toggle = await mountSuspended(MagiciansToolToggle, { props: on });
     const enabled = toggle.classes();

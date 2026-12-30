@@ -113,6 +113,27 @@ describe('MagiciansReader', () => {
     expect(reader.find('[role=complementary]').exists()).toBe(false);
   });
 
+  it('shows a tab for each open page, and says which one the person chose or closed', async () => {
+    const reader = await readerOf({
+      openPages: {
+        label: 'Open pages',
+        active: 'formats',
+        tabs: [
+          { id: 'compiling', title: 'Compiling' },
+          { id: 'formats', title: 'Formats', closable: true },
+        ],
+      },
+    });
+    const bar = reader.find('[role=tablist][aria-label="Open pages"]');
+    const [compiling, formats] = bar.findAll('[role=tab]');
+    expect([compiling!.text(), formats!.text()]).toEqual(['Compiling', 'Formats']);
+    expect(formats!.attributes('aria-selected')).toBe('true');
+    await formats!.trigger('keydown', { key: 'Delete' });
+    await formats!.trigger('keydown', { key: 'Home' });
+    expect(reader.emitted('close')).toEqual([['formats']]);
+    expect(reader.emitted('activate')).toEqual([['compiling']]);
+  });
+
   it('moves the sash between Pages and the page', async () => {
     const reader = await readerOf({ contentsPanel: CONTENTS });
     const before = pagesWidth(reader);

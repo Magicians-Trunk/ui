@@ -71,7 +71,7 @@ export interface RowLook {
 export const rowLooksKey: InjectionKey<(name: string, value: unknown) => RowLook> =
   Symbol('magicians-row-looks');
 
-/** Tells of a value of the form around a row, as the row goes away and JSON Forms hears no more. */
+/** Tells the form around a row of a value that the person entered in the row's field. */
 export const rowTellKey: InjectionKey<(name: string, value: unknown) => void> =
   Symbol('magicians-row-tell');
 

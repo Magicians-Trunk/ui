@@ -43,6 +43,21 @@ export const Help: StoryObj<typeof MagiciansReader> = {
   }),
 };
 
+/** Several open pages, each with a tab. The first one stays. */
+export const OpenPages: StoryObj<typeof MagiciansReader> = {
+  ...Help,
+  args: {
+    openPages: {
+      label: 'Open pages',
+      active: 'compiling',
+      tabs: [
+        { id: 'start', title: 'Start here', says: 'Shows Start here' },
+        { id: 'compiling', title: 'Compiling', says: 'Shows Compiling', closable: true },
+      ],
+    },
+  },
+};
+
 /** A docs site: its name a link home, its controls in the title bar, and the page's headings. */
 export const Main: StoryObj<typeof MagiciansReader> = {
   args: {

@@ -10,6 +10,8 @@ import { inOrder, kindOf } from './network.ts';
 import NodeEditorListItem from './NodeEditorListItem.vue';
 import type { EditorNode, NodeKind } from './types.ts';
 
+// The list draws itself, for the nodes that a group holds.
+defineOptions({ name: 'NodeEditorList' });
 const props = defineProps<{
   nodes: EditorNode[];
   kinds: NodeKind[];
@@ -46,7 +48,6 @@ const rows = computed(() =>
     <template v-for="row in rows" :key="row.node.id">
       <NodeEditorListItem :node="row.node" :kind="row.kind" />
       <li v-if="row.held">
-        <!-- The list draws itself, by the name Vue gives it from its file. -->
         <NodeEditorList
           :nodes="row.held"
           :kinds="props.kinds"

@@ -23,6 +23,8 @@
     "app/stepper/stepper.ts",
     "app/theme/disabled-look.ts",
     "app/theme/layers.ts",
+    "app/toolbar/tool-look.ts",
+    "app/windowing/panel-drawer.ts",
     "app/windowing/panel-tabs.ts",
     // The live check, which no test runs, and the config that runs it.
     "live/*.live.ts",

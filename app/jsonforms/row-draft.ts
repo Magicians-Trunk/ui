@@ -11,25 +11,29 @@ import { isSame, rowTellKey } from './row.ts';
 const isInput = (each: EventTarget): each is HTMLInputElement =>
   isElement(each) && each.matches('input');
 
-/** The draft of one field, which `name` names. `send` tells JSON Forms of a value. */
-export function useRowDraft<Value>(
-  field: { name: () => string; value: () => Value; enabled: () => boolean },
-  send: (value: Value) => void,
-) {
+/**
+ * The draft of one field, which `name` names. The form around the row hears of it at once, and not by
+ * way of JSON Forms, whose report comes later: the app's own new settings could take its place first.
+ */
+export function useRowDraft<Value>(field: {
+  name: () => string;
+  value: () => Value;
+  enabled: () => boolean;
+}) {
   const tell = inject(rowTellKey, undefined);
   const draft = shallowRef<{ value: Value }>();
   /** Whether the field takes all that it holds. A number past its limit is no draft. */
   let valid = true;
 
-  /** Ends the draft, and gives what there is to tell of it to `to`. */
-  function end(to: (value: Value) => void) {
+  /** Ends the draft, and tells of what there is to tell of it. */
+  function end() {
     const typed = draft.value;
     draft.value = undefined;
     if (typed !== undefined && valid && field.enabled() && !isSame(typed.value, field.value())) {
-      to(typed.value);
+      tell!(field.name(), typed.value);
     }
   }
-  onBeforeUnmount(() => end((value) => tell!(field.name(), value)));
+  onBeforeUnmount(end);
 
   return {
     /** What the field shows: the draft, or else its value. */
@@ -45,7 +49,7 @@ export function useRowDraft<Value>(
         valid = event.composedPath().every((each) => !isInput(each) || each.validity.valid);
       },
       /** Tells of the draft, once the person enters it or leaves the field. */
-      onChange: () => end(send),
+      onChange: end,
       /** Takes the draft back at Escape. */
       onKeydown(event: KeyboardEvent) {
         if (event.key === 'Escape') {

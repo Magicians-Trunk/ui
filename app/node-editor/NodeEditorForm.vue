@@ -48,7 +48,10 @@ function took(data: unknown) {
     emit('change', name, now[name]);
   }
 }
-provide(rowTellKey, (name, value) => emit('change', name, value));
+provide(rowTellKey, (name, value) => {
+  held.value = { ...held.value, [name]: value };
+  emit('change', name, value);
+});
 </script>
 
 <template>

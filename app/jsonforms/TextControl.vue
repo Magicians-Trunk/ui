@@ -60,18 +60,14 @@ const placeholder = computed(() => {
 
 const row = inject(rowKey, undefined);
 const locked = useLockedReason(() => control.value.enabled);
-/** An emptied field is unset, so a required one reports as missing. In a row, it is empty. */
-function update(value: string) {
-  handleChange(control.value.path, value === '' && row === undefined ? undefined : value);
-}
-const draft = useRowDraft<string>(
-  {
-    name: () => control.value.path,
-    value: () => control.value.data ?? '',
-    enabled: () => control.value.enabled,
-  },
-  update,
-);
+/** An emptied field is unset, so a required one reports as missing. */
+const update = (value: string) =>
+  handleChange(control.value.path, value === '' ? undefined : value);
+const draft = useRowDraft<string>({
+  name: () => control.value.path,
+  value: () => control.value.data ?? '',
+  enabled: () => control.value.enabled,
+});
 /** What a row gives its field, and nothing outside one. */
 const inRow = computed(() =>
   row === undefined

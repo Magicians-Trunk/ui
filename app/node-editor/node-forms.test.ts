@@ -301,3 +301,18 @@ describe('a row of the node editor that the app asks for', () => {
     expect(document.activeElement?.id).toContain('#/properties/note');
   });
 });
+
+describe('a value that a person types in a row', () => {
+  it('goes to the app once, with no old one after it, where new settings come along with it', async () => {
+    const page = await forms();
+    const name = page.find<HTMLInputElement>('[id^="#/properties/name"]');
+    name.element.value = 'Oat';
+    name.element.dispatchEvent(new Event('input', { bubbles: true }));
+    name.element.dispatchEvent(new Event('change', { bubbles: true }));
+    const again = { ...SETTINGS, data: { ...SETTINGS.data } };
+    void page.setProps({ nodes: [node('bread', { settings: again })] });
+    await drawn();
+    expect(page.emitted('setting')).toEqual([['bread', 'name', 'Oat']]);
+    page.unmount();
+  });
+});

@@ -36,10 +36,11 @@ const at = computed(() =>
   typeof control.value.data === 'number' ? control.value.data : undefined,
 );
 const tell = (value: number | undefined) => handleChange(control.value.path, value);
-const draft = useRowDraft<number | undefined>(
-  { name: () => control.value.path, value: () => at.value, enabled: () => control.value.enabled },
-  tell,
-);
+const draft = useRowDraft<number | undefined>({
+  name: () => control.value.path,
+  value: () => at.value,
+  enabled: () => control.value.enabled,
+});
 /** What a row gives its field, and what the field gives with none. */
 const inRow = computed(() =>
   row === undefined

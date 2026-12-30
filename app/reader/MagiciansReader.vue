@@ -5,13 +5,15 @@
  * (`MagiciansTitleBar`), and under it the Pages panel beside the page, and, where the window gets a
  * `contents` slot, the page's own headings in a panel on the other side. Each is a group of the
  * Trunk's split window, with the Trunk's tab bar: a panel folds to its strip, slides over a narrow
- * window, and gives up width at its sash. The page is the editor area, which fills the rest.
+ * window, and gives up width at its sash. The page is the editor area, which fills the rest. It has
+ * one tab, or a tab for each page that the window keeps open.
  */
 import type { Group, Layout, LayoutNode } from '../windowing/layout.ts';
 import { createLayout } from '../windowing/layout.ts';
 import { canCollapse, collapse } from '../windowing/layout-fold.ts';
 import { useSplitWindow } from '../windowing/useSplitWindow.ts';
 import type { PlacedGroup } from '../windowing/useSplitWindow.ts';
+import type { PanelTab } from '../windowing/panel-tabs.ts';
 import { placed } from '../windowing/press.ts';
 import { metrics } from '../windowing/sizes.ts';
 import MagiciansTitleBar from '../shell/MagiciansTitleBar.vue';
@@ -28,6 +30,13 @@ interface Panel {
   said: string;
 }
 
+/** The pages that a window keeps open: what their tab bar is called, their tabs, and the one that shows. */
+export interface OpenPages {
+  label: string;
+  tabs: PanelTab[];
+  active: string;
+}
+
 const props = defineProps<{
   /** The window's name, in its title bar. */
   name: string;
@@ -36,6 +45,8 @@ const props = defineProps<{
   /** The page's title, on its tab, and what its tab shows. */
   page: string;
   pageShows: string;
+  /** The tabs of the open pages, where the window keeps more than the page that shows. */
+  openPages?: OpenPages;
   /**
    * The page's headings' panel, as `pagesPanel` says, where the window has one. The `contents`
    * slot fills it.
@@ -43,6 +54,12 @@ const props = defineProps<{
   contentsPanel?: Panel;
   /** Whether the window's own buttons stand over its title bar, in the desktop app on macOS. */
   inset?: boolean;
+}>();
+const emit = defineEmits<{
+  /** The person chose the tab of an open page. */
+  activate: [page: string];
+  /** The person closed the tab of an open page. */
+  close: [page: string];
 }>();
 const slots = defineSlots<{
   /** The window's name in its title bar, where the window draws it itself, such as a link home. */
@@ -207,6 +224,16 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     >
       <template #header>
         <MagiciansPanelTabs
+          v-if="openPages"
+          :label="openPages.label"
+          :tabs="openPages.tabs"
+          :active="openPages.active"
+          :marked="openPages.active"
+          @activate="emit('activate', $event)"
+          @close="emit('close', $event)"
+        />
+        <MagiciansPanelTabs
+          v-else
           :label="page"
           :tabs="[{ id: 'page', title: page, says: pageShows }]"
           active="page"

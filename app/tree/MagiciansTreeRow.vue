@@ -10,6 +10,8 @@ import type { FunctionalComponent, VNode } from 'vue';
 import type { DrawnRow, Row, TreeItem } from './rows.ts';
 import { treeStateKey } from './tree-state.ts';
 
+// The row draws itself, for the rows of what its item holds.
+defineOptions({ name: 'MagiciansTreeRow' });
 const props = defineProps<{
   row: Row<T>;
   /** The name a row goes by. */

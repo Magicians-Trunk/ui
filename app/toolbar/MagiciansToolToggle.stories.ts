@@ -31,6 +31,11 @@ export const On: StoryObj<typeof MagiciansToolToggle> = {
 /** Its name shows after its icon. */
 export const Named: StoryObj<typeof MagiciansToolToggle> = { args: { named: true } };
 
+/** With no icon, its name shows alone. */
+export const NameAlone: StoryObj<typeof MagiciansToolToggle> = {
+  args: { icon: undefined, label: 'Show All', says: 'Shows every setting' },
+};
+
 const REASON = 'Open a document to change its Minimap';
 
 export const DisabledOff: StoryObj<typeof MagiciansToolToggle> = { args: { reason: REASON } };
