@@ -1,17 +1,27 @@
 /**
- * How the app draws the system's own controls in the theme. A select keeps the system's list and
- * arrow, and a number field its arrows, with an edge and a fill from the tokens. A tick box and a
+ * How the app draws the system's own controls in the theme. A select keeps the system's list
+ * under a box and an arrow like those of Nuxt UI's select. A number field keeps the system's arrows,
+ * with an edge and a fill from the tokens. A tick box and a
  * radio are the system's, with a fill in the primary colour. Each rings its focus in the primary
  * colour. While the person cannot use it, and it has the `aria-disabled` mark, it takes the app's
  * disabled look.
  */
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 
-/** The classes of a select or a number field that the system draws, in the theme. */
-export const SELECT_LOOK = `rounded-md border border-accented bg-default text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${DISABLED_LOOK}`;
+/** The box of a select or a number field that the system draws, in the theme. */
+export const SELECT_LOOK = `rounded-md border border-accented bg-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${DISABLED_LOOK}`;
+
+/** The text of a select: of a usual value, and of one that follows from elsewhere. */
+export const SELECT_TEXT = { usual: 'text-highlighted', dimmed: 'italic text-muted' };
 
 /** A select's or a number field's room and text, by size. */
 export const SELECT_SIZES = { xs: 'px-2 py-1 text-xs', md: 'px-2.5 py-1.5 text-sm' };
+
+/** The room that a select keeps for its arrow, by size. */
+export const SELECT_ROOM = { xs: 'pe-6', md: 'pe-9' };
+
+/** A select's arrow, by size: as large as the one of Nuxt UI's select. */
+export const SELECT_ARROW = { xs: 'end-1.5 size-4', md: 'end-2.5 size-5' };
 
 /** A tick box or a radio, which is always in its label. */
 export const TICK_LOOK =

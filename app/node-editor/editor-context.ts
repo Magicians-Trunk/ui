@@ -108,6 +108,8 @@ export interface EditorContext {
   forget(node: string): void;
   /** Runs a node's action, which the parent gives in the node's `opens`, for it to act on. */
   runAction(node: string): void;
+  /** Tells the parent of a press or a key in the view of a node that plays. */
+  play(node: string): void;
   /** Turns the bypass flag of a node on or off. */
   bypass(node: string, bypassed: boolean): void;
   /** Gives a node the display flag. */

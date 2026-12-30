@@ -2,11 +2,12 @@
 /**
  * One node of the network: its ports, its choose button, its group and action buttons, and its
  * bypass and display flags where its kind has them. It draws `w-48` wide, or at the width the
- * parent gives. Where the editor expands groups in place, a grown group's card widens, and a room
+ * parent gives, and as high as what it holds, or at the height the parent gives. Where the editor expands groups in place, a grown group's card widens, and a room
  * under its head holds the nodes it holds, which the editor draws there. A list node shows its rows,
  * and a node with settings shows them as a form. A skipped node draws faded, but for its buttons. A node the person can't use keeps every control,
  * `aria-disabled`, with why in its tooltip. A body that the parent gives in the default slot takes
- * the place of all of this but the ports, and the slot hands it the node's action and keys. What
+ * the place of all of this but the ports, and the slot hands it the node's action and keys. What the
+ * parent gives in the `view` slot, a view of what the node opens, stands under its label. What
  * the parent gives in the `contents` slot follows the rest, under it, past a rule, where the
  * pointer's drag and wheel stay with it and leave the network be. Where the parent gives nothing
  * for a node, the rule hides. Vue Flow turns the pointer off for a node that can't be dragged or
@@ -17,6 +18,7 @@
  * has a grip at its left edge, which stands beside the box zoomed out. The buttons that add a node
  * after it stand under it.
  */
+import { NodeEditorSettings } from '#build/node-settings';
 import { Position } from '@vue-flow/core';
 import type { Dimensions } from '@vue-flow/core';
 import { computed, inject, onBeforeUnmount, onMounted, useSlots, useTemplateRef, watch } from 'vue';
@@ -31,7 +33,8 @@ import NodeEditorChoose from './NodeEditorChoose.vue';
 import NodeEditorGrip from './NodeEditorGrip.vue';
 import NodeEditorPort from './NodeEditorPort.vue';
 import NodeEditorRows from './NodeEditorRows.vue';
-import NodeEditorSettings from './NodeEditorSettings.vue';
+import NodeEditorView from './NodeEditorView.vue';
+import { NodeHeading } from './node-heading.ts';
 import { keepOwnScroll } from './own-scroll.ts';
 import type { EditorNode, NodeKind } from './types.ts';
 
@@ -53,6 +56,8 @@ defineSlots<{
    * with an arrow key moves it.
    */
   default?: (scope: { runAction: () => void; keydown: (event: KeyboardEvent) => void }) => unknown;
+  /** A view of what the node opens, under its label, which the parent draws. */
+  view?: () => unknown;
   /** More of the node's body, under the editor's own and past a rule, which the parent draws. */
   contents?: () => unknown;
 }>();
@@ -84,6 +89,12 @@ const width = computed(() => {
   }
   return props.node.width === undefined ? undefined : { width: `${props.node.width}rem` };
 });
+/** The one height of what the card holds, where the parent gives one. */
+const fixedHeight = computed(() =>
+  props.staged !== undefined || props.node.height === undefined
+    ? undefined
+    : { height: `${props.node.height}rem` },
+);
 
 /** Whether the node is on the lit path, and whether only some of what it holds is. */
 const onPath = computed(() => editor.litNode(props.node.id));
@@ -214,15 +225,25 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
       :title-size="farTitle"
       :count-size="COUNT_SIZE"
     />
-    <div ref="head" :class="{ invisible: editor.far }" data-node-head>
+    <div
+      ref="head"
+      :class="{
+        invisible: editor.far,
+        'overflow-clip [overflow-clip-margin:0.25rem]': fixedHeight,
+      }"
+      :style="fixedHeight"
+      data-node-head
+    >
       <slot :run-action="runAction" :keydown="keyed">
         <div class="flex min-h-14" :class="{ 'ps-4': props.node.moves }">
-          <NodeEditorChoose
-            :class="faded"
-            :node="props.node"
-            :kind="props.kind"
-            :movable="movable"
-          />
+          <NodeHeading :level="props.node.heading">
+            <NodeEditorChoose
+              :class="faded"
+              :node="props.node"
+              :kind="props.kind"
+              :movable="movable"
+            />
+          </NodeHeading>
           <NodeEditorActions :node="props.node" :kind="props.kind" />
           <span
             v-if="props.kind.flags"
@@ -274,6 +295,9 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
             </button>
           </span>
         </div>
+        <NodeEditorView v-if="$slots.view" :node="props.node">
+          <slot name="view" />
+        </NodeEditorView>
         <NodeEditorRows
           v-if="props.kind.form === 'list'"
           :node="props.node.id"

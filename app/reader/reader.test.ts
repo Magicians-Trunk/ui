@@ -134,6 +134,39 @@ describe('MagiciansReader', () => {
     expect(reader.emitted('activate')).toEqual([['compiling']]);
   });
 
+  it('gives the room of the headings to a page that has none, and moves nothing else', async () => {
+    const reader = await readerOf({ contentsPanel: CONTENTS });
+    const width = (group: string) =>
+      Number.parseFloat(
+        reader.find(`[data-group=${group}]`).attributes('style')!.split('width: ')[1]!,
+      );
+    const widths = () => ({ page: width('page'), pages: width('pages') });
+    const before = { ...widths(), contents: width('contents') };
+    await reader.setProps({ contentsPanel: undefined });
+    expect(reader.find('[role=complementary]').exists()).toBe(false);
+    expect(reader.findAll('[role=separator]')).toHaveLength(1);
+    expect(width('pages')).toBe(before.pages);
+    expect(width('page')).toBeGreaterThanOrEqual(before.page + before.contents);
+    await reader.setProps({ contentsPanel: CONTENTS });
+    expect({ ...widths(), contents: width('contents') }).toEqual(before);
+  });
+
+  it('has the page fill the window with no scripts, which measure it, and hides On this page there', async () => {
+    const reader = await readerOf({ contentsPanel: CONTENTS });
+    expect(reader.find('[role=main]').classes()).toEqual(
+      expect.arrayContaining(['noscript:right-0!', 'noscript:w-auto!', 'noscript:bottom-0!']),
+    );
+    expect(reader.find('[role=complementary]').classes()).toContain('noscript:hidden!');
+  });
+
+  it('keeps Pages at its width from a first page with no headings to one with its panel', async () => {
+    const reader = await readerOf({});
+    const before = pagesWidth(reader);
+    await reader.setProps({ contentsPanel: CONTENTS });
+    expect(reader.find('[role=complementary]').text()).toContain('the headings');
+    expect(pagesWidth(reader)).toBe(before);
+  });
+
   it('moves the sash between Pages and the page', async () => {
     const reader = await readerOf({ contentsPanel: CONTENTS });
     const before = pagesWidth(reader);

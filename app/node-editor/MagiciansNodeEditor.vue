@@ -12,7 +12,9 @@
  * `readOnly` gives a reason, every control stays, disabled, with that reason in its tooltip. The
  * parent can draw the body of each node in the `node` slot, and the editor still draws its ports.
  * Or it can add to the editor's own body, under the label and the rows, in the `contents` slot,
- * such as what the node holds that the person drags to another node. The parent can also fix where
+ * such as what the node holds that the person drags to another node. A view of what a node opens goes
+ * in the `view` slot, under the node's label, and the parent hears each press in the view of a node
+ * that `plays`. The parent can also fix where
  * the nodes sit, set how far the network zooms, fit it by the parent's own layout, and add controls
  * after the zoom buttons in the `controls` slot. Or it puts Zoom in and Zoom out in a bar of its
  * own, which call the editor's `zoomIn` and `zoomOut`, and turns `zoomButtons` off. Scroll zooms
@@ -33,32 +35,16 @@
  * to box, and Tab stops at one box of each stage. A node with `moves` has a grip, which moves it to
  * one of the places that `placesOf` gives.
  */
-import { ConnectionMode, Panel, VueFlow, useVueFlow } from '@vue-flow/core';
-import type {
-  Connection,
-  Dimensions,
-  EdgeProps,
-  NodeDragEvent,
-  ViewportTransform,
-} from '@vue-flow/core';
-import { MiniMap } from '@vue-flow/minimap';
-import {
-  computed,
-  h,
-  markRaw,
-  nextTick,
-  provide,
-  shallowRef,
-  useId,
-  useTemplateRef,
-  watch,
-} from 'vue';
+import { Panel, VueFlow, useVueFlow } from '@vue-flow/core';
+import type { Connection, Dimensions, NodeDragEvent, ViewportTransform } from '@vue-flow/core';
+import { computed, nextTick, provide, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { useBoxesInView } from './box-in-view.ts';
 import { editorContextKey, formContextKey } from './editor-context.ts';
 import type { AskedRow, EditorContext, FormContext } from './editor-context.ts';
 import { useExpandInPlace } from './expand.ts';
 import { useCarrying } from './edge-pan.ts';
 import { formChanges } from './form-changes.ts';
+import { FLOW_OPTIONS } from './flow-options.ts';
 import { useFormFocus } from './form-focus.ts';
 import { useGlide } from './glide.ts';
 import { listFormStyle, useShownForm } from './list-form.ts';
@@ -69,16 +55,15 @@ import { ZOOM_RANGE, groupsOn, inOrder, networkAt, positionOf } from './network.
 import NodeEditorArrow from './NodeEditorArrow.vue';
 import NodeEditorFrame from './NodeEditorFrame.vue';
 import NodeEditorList from './NodeEditorList.vue';
+import NodeEditorMap from './NodeEditorMap.vue';
 import NodeEditorNode from './NodeEditorNode.vue';
 import NodeEditorPath from './NodeEditorPath.vue';
 import NodeEditorSlot from './NodeEditorSlot.vue';
 import NodeEditorStages from './NodeEditorStages.vue';
-import NodeEditorWire from './NodeEditorWire.vue';
 import NodeEditorZoom from './NodeEditorZoom.vue';
 import { usePaneFit } from './pane-fit.ts';
 import { usePaneGestures } from './pane-gestures.ts';
 import { usePress } from './press.ts';
-import type { DrawnWire } from './stage-layout.ts';
 import { useFar, useStageView } from './stage-view.ts';
 import { useWires } from './wires.ts';
 import type {
@@ -92,14 +77,6 @@ import type {
   StagesPlace,
   WireEnd,
 } from './types.ts';
-
-/**
- * How a wire over stages draws. A slot of Vue Flow's would draw each wire anew with the editor. Vue
- * changes the props of such a component in place, so the wire takes a new object.
- */
-const EDGE_TYPES = {
-  wire: markRaw((wire: EdgeProps<DrawnWire>) => h(NodeEditorWire, { wire: { ...wire } })),
-};
 
 const props = withDefaults(
   defineProps<{
@@ -136,6 +113,8 @@ const props = withDefaults(
      * Without it, the editor fits the nodes as Vue Flow measures them.
      */
     fitViewport?: (pane: Dimensions) => ViewportTransform;
+    /** What the fit button does, as its tooltip says it, where `fitViewport` shows less than all of it. */
+    fitSays?: string;
     /**
      * Whether scroll pans the network, and pinch or Command-scroll, Ctrl-scroll off the Mac,
      * zooms it. Without it, scroll zooms.
@@ -184,6 +163,7 @@ const props = withDefaults(
     maxZoom: ZOOM_RANGE.max,
     zoomButtons: true,
     fitViewport: undefined,
+    fitSays: undefined,
     scrollPans: false,
     order: () => [],
     listBelow: undefined,
@@ -213,6 +193,13 @@ defineSlots<{
    * slot is filled, since that body takes the place of the editor's own.
    */
   contents?: (scope: { node: EditorNode; kind: NodeKind }) => unknown;
+  /**
+   * A view of what a node opens, under its label, which the parent draws for the nodes that have
+   * one. A person who asks for less motion gets a view that keeps still, which the parent draws. It
+   * doesn't draw where the `node` slot is filled. The list form draws it only for a node with
+   * `viewListed`.
+   */
+  view?: (scope: { node: EditorNode; kind: NodeKind }) => unknown;
   /** More controls, after the zoom buttons. */
   controls?: () => unknown;
 }>();
@@ -244,6 +231,11 @@ const emit = defineEmits<{
   remove: [node: string];
   /** The person ran the action of a node that has one, which its `opens` says. */
   open: [node: string];
+  /**
+   * The person pressed or typed in the view of a node that `plays`, once for each press or key. The
+   * parent tells the first from the play that goes on, such as to open the view larger.
+   */
+  play: [node: string];
   /**
    * The person moved a node to one of its places, by the place's id. The node stays there until the
    * parent gives new `nodes`. To refuse the move, it gives new ones with the node where it was.
@@ -408,6 +400,7 @@ const context: EditorContext & FormContext = {
   measure,
   forget,
   runAction: (node) => emit('open', node),
+  play: (node) => emit('play', node),
   bypass: (node, bypassed) => emit('bypass', node, bypassed),
   display: (node) => emit('display', node),
   move: moveBy,
@@ -467,7 +460,11 @@ watch(() => path.value.join('/'), opened);
         :groups="groups"
         @back="backTo"
       />
-      <NodeEditorList :nodes="ordered.nodes" :kinds="props.kinds" :order="props.order" />
+      <NodeEditorList :nodes="ordered.nodes" :kinds="props.kinds" :order="props.order">
+        <template v-if="$slots.view" #view="listed">
+          <slot name="view" v-bind="listed" />
+        </template>
+      </NodeEditorList>
     </div>
     <div
       class="flex h-full w-full flex-col"
@@ -510,18 +507,12 @@ watch(() => path.value.join('/'), opened);
         <VueFlow
           :nodes="flow.nodes"
           :edges="flow.edges"
-          :edge-types="EDGE_TYPES"
+          v-bind="FLOW_OPTIONS"
           :min-zoom="props.minZoom"
           :max-zoom="props.maxZoom"
           :nodes-draggable="props.readOnly === undefined && placeable"
           :nodes-connectable="props.readOnly === undefined"
-          :connection-mode="ConnectionMode.Strict"
-          :connect-on-click="false"
           :is-valid-connection="takes"
-          :elements-selectable="false"
-          :nodes-focusable="false"
-          :edges-focusable="false"
-          :delete-key-code="null"
           :fit-view-on-init="props.fitViewport === undefined && !props.stages"
           :pan-on-scroll="pans"
           :zoom-on-double-click="!props.stages"
@@ -533,7 +524,7 @@ watch(() => path.value.join('/'), opened);
             <NodeEditorSlot :node="data.node.id" :colour="data.staged?.colour" />
             <!-- A node with slots draws again with every other, so it gets none that are empty. -->
             <NodeEditorNode
-              v-if="!$slots.node && !$slots.contents"
+              v-if="!$slots.node && !$slots.view && !$slots.contents"
               :node="data.node"
               :kind="data.kind"
               :grown="data.grown"
@@ -555,6 +546,9 @@ watch(() => path.value.join('/'), opened);
                   :keydown="keydown"
                 />
               </template>
+              <template v-if="$slots.view" #view>
+                <slot name="view" :node="data.node" :kind="data.kind" />
+              </template>
               <template v-if="$slots.contents" #contents>
                 <slot name="contents" :node="data.node" :kind="data.kind" />
               </template>
@@ -573,6 +567,7 @@ watch(() => path.value.join('/'), opened);
             <NodeEditorZoom
               :zooms="props.zoomButtons"
               fits
+              :fit-says="props.fitSays"
               @in="zoomBy(true)"
               @out="zoomBy(false)"
               @fit="fit(true)"
@@ -580,17 +575,7 @@ watch(() => path.value.join('/'), opened);
               <slot name="controls" />
             </NodeEditorZoom>
           </Panel>
-          <MiniMap
-            v-if="!props.stages"
-            pannable
-            zoomable
-            aria-label="Map of the whole network"
-            :width="mapSize.width"
-            :height="mapSize.height"
-            class="border border-default bg-elevated!"
-            node-color="var(--ui-bg-accented)"
-            mask-color="color-mix(in oklab, var(--ui-bg) 60%, transparent)"
-          />
+          <NodeEditorMap v-if="!props.stages" :size="mapSize" />
         </VueFlow>
       </div>
     </div>

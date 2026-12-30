@@ -18,6 +18,7 @@
     "desktop",
     "!desktop/**/*.test.ts",
     "nitro-dev-worker.ts",
+    "node-forms-module.ts",
     "nuxt.config.ts",
     "test/painted.ts",
     "LICENSE",

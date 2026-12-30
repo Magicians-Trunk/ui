@@ -18,6 +18,8 @@
     "app/levels/levels.ts",
     "app/menus/menu-items.ts",
     "app/native-controls/native-look.ts",
+    // The build takes one of the two, which node-forms-module.ts names.
+    "app/node-editor/node-settings*.ts",
     "app/select/select.ts",
     "app/platform/on-mac.ts",
     "app/stepper/stepper.ts",

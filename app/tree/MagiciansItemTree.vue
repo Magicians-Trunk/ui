@@ -11,6 +11,7 @@ import type { ComponentPublicInstance } from 'vue';
 import { UIcon } from '#components';
 import MagiciansTree from './MagiciansTree.vue';
 import MagiciansTreeFold from './MagiciansTreeFold.vue';
+import MagiciansTreeName from './MagiciansTreeName.vue';
 import { flatRows, rowsOf } from './rows.ts';
 import type { Row, TreeItem } from './rows.ts';
 import { useTreeFolds } from './useTreeFolds.ts';
@@ -117,21 +118,17 @@ const { pressed } = useTreeKeys<T>({
           :says="foldSays(row.item, open(row))"
           @toggle="toggle(row)"
         />
-        <button
-          type="button"
-          tabindex="-1"
-          aria-hidden="true"
-          class="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left select-none"
+        <MagiciansTreeName
           data-choose-item
           :data-tooltip="explain(row.item) === undefined ? 'name' : 'always'"
-          :title="explain(row.item) ?? nameOf(row.item)"
+          :says="explain(row.item) ?? nameOf(row.item)"
           @click="pressedOn(row)"
           @mousedown.prevent
         >
           <UIcon class="size-4 shrink-0 text-muted" :name="iconOf(row.item, open(row))" />
           <span class="truncate">{{ nameOf(row.item) }}</span>
           <slot name="marks" :item="row.item" />
-        </button>
+        </MagiciansTreeName>
       </div>
     </template>
   </MagiciansTree>

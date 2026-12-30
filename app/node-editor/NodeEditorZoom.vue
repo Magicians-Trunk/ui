@@ -11,6 +11,8 @@ const props = defineProps<{
   zooms: boolean;
   /** Whether the button that fits the network shows. */
   fits: boolean;
+  /** What the button that fits the network does, where the app's own fit shows less than all of it. */
+  fitSays?: string;
   /** Why the network zooms out no further, where it doesn't. */
   end?: ZoomEnd;
 }>();
@@ -48,7 +50,7 @@ const ENDS: Record<ZoomEnd, string> = {
       v-if="props.fits"
       icon="i-lucide-scan"
       aria-label="Fit the network"
-      title="Fits the whole network on screen"
+      :title="props.fitSays ?? 'Fits the whole network on screen'"
       color="neutral"
       variant="outline"
       @click="emit('fit')"

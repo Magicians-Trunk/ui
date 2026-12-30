@@ -1,6 +1,7 @@
 import { defineNuxtConfig } from 'nuxt/config';
 import { fileURLToPath } from 'node:url';
 import { devWorkerOnPort } from './nitro-dev-worker.ts';
+import nodeForms from './node-forms-module.ts';
 
 /**
  * Layer: apps add `extends: ['@magicians/ui']` to get Nuxt UI, the theme and shared components.
@@ -15,7 +16,7 @@ export default defineNuxtConfig({
   // NITRO_HOST and HOST still choose another, as the CLI reads them before this.
   devServer: { host: 'localhost' },
   hooks: { 'nitro:init': devWorkerOnPort },
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', nodeForms],
   ui: {
     theme: {
       // Nuxt UI's own six, and each presentation level's, set in app.config.

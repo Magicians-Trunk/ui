@@ -523,6 +523,105 @@ export const Explorer: StoryObj = {
   }),
 };
 
+/** Two nodes with a view: one that the person plays with, and one that keeps still. */
+const VIEWED: EditorNode[] = [
+  node('dial', 'step', 'Dial', 0, 0, { detail: 'Plays', plays: true }),
+  node('text', 'step', 'Text', 280, 0, { detail: 'Keeps still', viewListed: true }),
+];
+
+/**
+ * Nodes with a view of what they open, which the app draws in the `view` slot. Dial plays: each press
+ * of its button turns it, and neither chooses the node nor moves it. The line under the network
+ * counts what the app hears. Text keeps still, so a drag there moves its node. In a window narrower
+ * than 30rem the nodes are a list, where only Text shows its view.
+ */
+export const WithViews: StoryObj = {
+  render: () => ({
+    components: { MagiciansNodeEditor },
+    setup() {
+      const nodes = shallowRef(VIEWED);
+      const plays = shallowRef(0);
+      return {
+        kinds: KINDS,
+        nodes,
+        plays,
+        selected: shallowRef<string>(),
+        move: (id: string, position: { x: number; y: number }) =>
+          (nodes.value = changed(nodes.value, id, (each) => ({ ...each, position }))),
+      };
+    },
+    template: `
+      <div class="h-[24rem] border border-default">
+        <MagiciansNodeEditor
+          v-model:selected="selected"
+          :nodes="nodes"
+          :wires="[]"
+          :kinds="kinds"
+          root-label="Network"
+          :list-below="30"
+          @move="move"
+          @play="plays += 1"
+        >
+          <template #view="{ node }">
+            <button
+              v-if="node.id === 'dial'"
+              type="button"
+              class="block w-full p-4 text-center text-2xl"
+              title="Turns the dial by a quarter"
+              aria-label="Turn the dial"
+            >
+              <span class="inline-block" :style="{ rotate: plays * 90 + 'deg' }">&uarr;</span>
+            </button>
+            <p v-else class="p-2 text-xs">A few lines of the page that the node opens.</p>
+          </template>
+        </MagiciansNodeEditor>
+      </div>
+      <p class="p-2 text-sm">Presses in the view: {{ plays }}</p>
+    `,
+  }),
+};
+
+/** Two nodes with the same view, where only the first keeps its card at one size. */
+const SIZED: EditorNode[] = [
+  node('one', 'step', 'One size', 0, 0, { width: 14, height: 8 }),
+  node('grows', 'step', 'As high as its view', 320, 0, { width: 14 }),
+];
+
+/**
+ * Fixed places and fixed sizes, which are two options. With `movable` off, no node moves, by drag or
+ * by Alt with an arrow key. One size has a `height` of its own, so More lines fills it and never grows
+ * it. The other card grows with each line.
+ */
+export const FixedPlacesAndSizes: StoryObj = {
+  render: () => ({
+    components: { MagiciansNodeEditor },
+    setup: () => ({ kinds: KINDS, nodes: SIZED, lines: shallowRef(1) }),
+    template: `
+      <div class="h-[24rem] border border-default">
+        <MagiciansNodeEditor
+          :nodes="nodes"
+          :wires="[]"
+          :kinds="kinds"
+          :movable="false"
+          root-label="Network"
+        >
+          <template #view>
+            <p v-for="line in lines" :key="line" class="px-2 text-sm">Line {{ line }}</p>
+          </template>
+        </MagiciansNodeEditor>
+      </div>
+      <button
+        type="button"
+        class="m-2 rounded-md border border-default px-2 py-1 text-sm"
+        title="Adds a line to the view of each node"
+        @click="lines += 1"
+      >
+        More lines
+      </button>
+    `,
+  }),
+};
+
 /** A build that runs top to bottom, whose compile is a group that expands in place. */
 const BUILD: EditorNode[] = [
   node('sources', 'source', 'Sources', 0, 0, { detail: 'Scrivener, Markdown, code' }),

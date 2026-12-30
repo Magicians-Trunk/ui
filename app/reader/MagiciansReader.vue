@@ -49,7 +49,8 @@ const props = defineProps<{
   openPages?: OpenPages;
   /**
    * The page's headings' panel, as `pagesPanel` says, where the window has one. The `contents`
-   * slot fills it.
+   * slot fills it. A page can go without: its page then draws over the panel's room, and nothing else
+   * moves. The panel comes back as it was.
    */
   contentsPanel?: Panel;
   /** Whether the window's own buttons stand over its title bar, in the desktop app on macOS. */
@@ -119,7 +120,9 @@ function readerLayout(withContents: boolean): Layout {
   };
 }
 
-const layout = ref<Layout>(readerLayout(props.contentsPanel !== undefined));
+/** Whether the window has the headings' panel on some page, and so its room in the layout. */
+const hasContents = slots.contents !== undefined || props.contentsPanel !== undefined;
+const layout = ref<Layout>(readerLayout(hasContents));
 const { groups, wide, over, edges, edge, showPlaced } = useSplitWindow({
   layout,
   keep: () => 'page',
@@ -137,6 +140,19 @@ function placeOf({ rect }: PlacedGroup) {
 const pagesGroup = computed(() => groupOf('pages')!);
 const shown = computed(() => groupOf('page')!);
 const contentsGroup = computed(() => groupOf('contents'));
+/** Whether the page goes without the headings' panel that the window has room for. */
+const without = computed(() => hasContents && props.contentsPanel === undefined);
+/** Where the page draws: over the room of the headings' panel too, on a page that goes without it. */
+const pagePlace = computed(() => {
+  if (!without.value) {
+    return placeOf(shown.value);
+  }
+  const { rect } = shown.value;
+  const { x, w } = contentsGroup.value!.rect;
+  return placeOf({ ...shown.value, rect: { ...rect, w: x + w - rect.x } });
+});
+/** The sashes, but for the one of a headings' panel that the page draws over, which is the last. */
+const sashes = computed(() => (without.value ? edges.value.slice(0, -1) : edges.value));
 
 /**
  * Whether a panel slides over a narrow window. It slides out from its strip: its drawer only says
@@ -168,6 +184,15 @@ function nameOf(node: LayoutNode) {
   return { name: label, said };
 }
 
+/**
+ * Where the parts stand in a browser with no scripts, which never measures its window: the page fills
+ * it, beside Pages where there is room for both. On this page needs a script to open, so it hides.
+ */
+const UNSCRIPTED = {
+  pages: 'noscript:bottom-0! noscript:h-auto! noscript:panes-beside:w-1/4!',
+  page: 'noscript:right-0! noscript:bottom-0! noscript:h-auto! noscript:w-auto! noscript:panes-beside:left-1/4!',
+  contents: 'noscript:hidden!',
+};
 /** How the parts look: a tab row on top, as every group of the window has, and a body that scrolls. */
 const PANEL_LOOK = {
   header: 'flex shrink-0',
@@ -184,6 +209,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     </MagiciansTitleBar>
     <MagiciansPanelPlace
       :id="pagesGroup.group.id"
+      :class="UNSCRIPTED.pages"
       v-model:open="pagesOpen"
       under-title-bar
       side="left"
@@ -210,11 +236,12 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     </MagiciansPanelPlace>
     <MagiciansPanelPlace
       :id="shown.group.id"
+      :class="UNSCRIPTED.page"
       :open="false"
       side="right"
       :upright="shown.upright"
       :collapsed="false"
-      :place="placeOf(shown)"
+      :place="pagePlace"
       :label="page"
       says=""
       :ui="PAGE_LOOK"
@@ -244,6 +271,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     <MagiciansPanelPlace
       v-if="contentsGroup && contentsPanel"
       :id="contentsGroup.group.id"
+      :class="UNSCRIPTED.contents"
       v-model:open="contentsOpen"
       under-title-bar
       side="right"
@@ -270,7 +298,7 @@ const PAGE_LOOK = { header: 'flex shrink-0', body: 'flex min-h-0 flex-1 flex-col
     </MagiciansPanelPlace>
     <template v-if="wide">
       <MagiciansPaneEdge
-        v-for="each in edges"
+        v-for="each in sashes"
         :key="`${each.splitId}:${each.index}`"
         :edge="each"
         :layout="layout"

@@ -27,7 +27,12 @@ export default createVitestConfig({
       }),
     ],
     coverage: {
-      include: ['app/**/*.{ts,vue}', 'desktop/**/*.ts', 'nitro-dev-worker.ts'],
+      include: [
+        'app/**/*.{ts,vue}',
+        'desktop/**/*.ts',
+        'nitro-dev-worker.ts',
+        'node-forms-module.ts',
+      ],
       exclude: [
         '**/*.test.ts',
         '**/*.stories.ts',

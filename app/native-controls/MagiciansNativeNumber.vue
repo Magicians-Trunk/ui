@@ -78,7 +78,7 @@ async function left() {
       v-bind="{ ...$attrs, class: undefined }"
       :aria-description="reason"
       :aria-disabled="off ? 'true' : undefined"
-      :class="['w-24', SELECT_LOOK, SELECT_SIZES[size]]"
+      :class="['w-24 text-highlighted', SELECT_LOOK, SELECT_SIZES[size]]"
       :readonly="off"
       :title="reason ?? title"
       type="number"

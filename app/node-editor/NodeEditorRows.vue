@@ -6,13 +6,13 @@
  * change the list, each control stays, `aria-disabled`, and its tooltip says why.
  */
 import { UIcon } from '#components';
+import { NodeEditorRowSettings } from '#build/node-settings';
 import { computed, inject, shallowRef, useTemplateRef } from 'vue';
 import { useKept } from '../jsonforms/row.ts';
 import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { formContextKey } from './editor-context.ts';
 import NodeEditorGrip from './NodeEditorGrip.vue';
-import NodeEditorRowSettings from './NodeEditorRowSettings.vue';
 import { useRowMove } from './row-move.ts';
 import { markedIn, saysOf } from './settings-form.ts';
 import type { NodeRow } from './types.ts';

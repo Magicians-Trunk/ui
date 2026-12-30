@@ -2,11 +2,13 @@
 /**
  * A node's buttons beside its choose button, in the network and in its list form: a group node's
  * button that opens it, or where the editor expands groups in place, that expands it and collapses
- * it, and the button that runs the action the parent gives in `opens`. A node that the person can
+ * it, and the button that runs the action the parent gives in `opens`, or where the parent gives its
+ * `address` too, a link there. A node that the person can
  * skip has Skip, which becomes Turn on, and one that they can remove has Remove. A node the person can't use
  * keeps them, `aria-disabled`, with why in their tooltips.
  */
 import { UIcon } from '#components';
+import ULink from '@nuxt/ui/components/Link.vue';
 import { computed, inject } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
@@ -65,8 +67,21 @@ const expanded = computed(() => editor.expanded.includes(props.node.id));
   >
     <UIcon name="i-lucide-corner-right-down" class="block size-4" />
   </button>
+  <!-- A link in the pane that a drag pans, so the browser's own drag of links stays off. -->
+  <ULink
+    v-if="props.node.address !== undefined && props.node.unavailable === undefined"
+    raw
+    class="flex items-center px-1 text-muted"
+    :to="props.node.address"
+    prefetch-on="interaction"
+    draggable="false"
+    :aria-label="`Show ${spokenName(props.node)}`"
+    :title="props.node.opens"
+  >
+    <UIcon name="i-lucide-arrow-up-right" class="block size-4" />
+  </ULink>
   <button
-    v-if="props.node.opens !== undefined"
+    v-else-if="props.node.opens !== undefined"
     type="button"
     class="px-1 text-muted"
     :class="DISABLED_LOOK"

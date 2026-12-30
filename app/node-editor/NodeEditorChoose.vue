@@ -59,6 +59,10 @@ const WAYS: Record<RunsBack, { label: string; icon: string }> = {
   no: { label: 'Runs one way only', icon: 'i-lucide-arrow-right' },
 };
 const way = computed(() => props.node.runsBack && WAYS[props.node.runsBack]);
+/** Whether a long label is cut off. It wraps in the list form, and in a card of one height. */
+const cut = computed(
+  () => props.titleSize === undefined && !props.listed && props.node.height === undefined,
+);
 const skipped = computed(() => props.node.skippable === true && props.node.bypassed);
 </script>
 
@@ -83,7 +87,8 @@ const skipped = computed(() => props.node.skippable === true && props.node.bypas
       class="block"
       :class="[
         props.node.muted ? 'font-normal' : 'font-semibold',
-        props.titleSize === undefined ? 'truncate text-sm' : 'max-w-full wrap-break-word',
+        props.titleSize === undefined ? 'text-sm' : 'max-w-full',
+        cut ? 'truncate' : 'wrap-break-word',
         { 'line-through': skipped },
       ]"
       :style="

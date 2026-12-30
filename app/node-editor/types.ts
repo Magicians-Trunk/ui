@@ -161,6 +161,20 @@ export interface EditorNode {
   icon?: string;
   /** The node's width in rem, where it draws wider or narrower than the editor's own `w-48`. */
   width?: number;
+  /**
+   * The height of what the node's card holds, in rem, outside a stage. The card then keeps one size:
+   * a long label wraps, what doesn't fit is cut off, and what the app draws can't grow it. A group expanded in place grows
+   * from that size. With none, the card is as high as what it holds.
+   */
+  height?: number;
+  /**
+   * Whether the person can play with the node's view, which the editor's `view` slot draws. A press
+   * there then stays with the view, and the editor emits `play` for it. The network pans with a drag
+   * over any other view.
+   */
+  plays?: boolean;
+  /** Whether the list form shows the node's view too, under its name. */
+  viewListed?: boolean;
   bypassed: boolean;
   displayed: boolean;
   /** Why the person can't use the node, where they can't. Its controls stay, disabled. */
@@ -191,6 +205,13 @@ export interface EditorNode {
    * in a tab". A node with one opens on Enter, and the editor emits `open` for the parent to act.
    */
   opens?: string;
+  /**
+   * The address of the page that the open action shows. The node's open button is then a link to it,
+   * which works as each link of the app does. Enter on the node still has the editor emit `open`.
+   */
+  address?: string;
+  /** The level of the heading that the node's name is, on a page whose nodes are its sections. */
+  heading?: 1 | 2 | 3 | 4 | 5 | 6;
   /** Whether the node has a grip, which moves it to the places that the editor's `placesOf` gives. */
   moves?: boolean;
   /** The buttons that add a node: under a box, or after the last box in the first column of a frame. */

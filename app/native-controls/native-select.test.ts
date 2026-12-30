@@ -93,4 +93,20 @@ describe("the system's own select", () => {
     expect(shown.element.value).toBe('one');
     select.unmount();
   });
+
+  it('has the arrow and the room of its size, and its class is on its box', async () => {
+    const select = await mountSuspended(MagiciansNativeSelect, {
+      props: { items: ['one'], modelValue: 'one' },
+      attrs: { class: 'w-40' },
+    });
+    expect(select.classes()).toContain('w-40');
+    const shown = select.find('select');
+    expect(shown.classes()).toEqual(
+      expect.arrayContaining(['appearance-none', 'pe-9', 'text-highlighted']),
+    );
+    expect(shown.classes()).not.toContain('w-40');
+    await select.setProps({ size: 'xs', dimmed: true });
+    expect(shown.classes()).toEqual(expect.arrayContaining(['pe-6', 'italic', 'text-muted']));
+    select.unmount();
+  });
 });
