@@ -6,7 +6,7 @@ import type { Group, Layout, Rect, Split } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit } from './layout-rects.ts';
 import { pixels } from './sizes.ts';
-import { resizeEdge } from './layout-drag.ts';
+import { resizeEdge } from './layout-resize.ts';
 import { checkLayout, eachOnce } from './layout-check.ts';
 import { WINDOW_ID } from './layout-ids.ts';
 import { group as tabGroup, split } from '../../test/split-app.ts';

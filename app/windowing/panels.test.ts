@@ -325,11 +325,12 @@ describe('MagiciansPanelTabs', () => {
       active: 'a',
     });
     const list = wrapper.find('[role=tablist]').element;
-    const holders = [...list.children];
-    expect(holders.map((each) => each.getAttribute('role'))).toEqual([
-      'presentation',
-      'presentation',
-    ]);
+    const holders = [...list.querySelectorAll('div')];
+    // The part that holds the two tabs, and the cell of each.
+    expect(holders).toHaveLength(3);
+    expect(new Set(holders.map((each) => each.getAttribute('role')))).toEqual(
+      new Set(['presentation']),
+    );
     const close = wrapper.find('button[aria-label="Close A"]');
     expect(close.attributes()).toMatchObject({ 'aria-hidden': 'true', tabindex: '-1' });
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -513,6 +514,69 @@ describe("MagiciansPanelTabs' names, in a strip too narrow for them", () => {
     expect(shownNames(wrapper)).toEqual([]);
   });
 
+  it('measures its names again as the close button moves from one tab to another', async () => {
+    const wrapper = await mountTabs({ tabs: symbolled.map((tab) => ({ ...tab, closable: true })) });
+    expect(shownNames(wrapper)).toEqual(['Inspector', 'History']);
+    cut(wrapper);
+    await wrapper.setProps({ active: 'history' });
+    await nextTick();
+    await nextTick();
+    expect(shownNames(wrapper)).toEqual([]);
+  });
+
+  it('keeps its names where one is longer than the most width of a tab, in a strip with room', async () => {
+    const wrapper = await mountTabs({ tabs: symbolled });
+    const [short, long] = wrapper.findAll('[data-slot=tab-name]');
+    laid(short!.element, { scrollWidth: 40, clientWidth: 40 });
+    laid(short!.element.closest('[data-panel-tab]')!, { offsetWidth: 60 });
+    laid(long!.element, { scrollWidth: 400, clientWidth: 140 });
+    const most = metrics.maxTab * BASE_REM;
+    laid(long!.element.closest('[data-panel-tab]')!, { offsetWidth: most });
+    const list = wrapper.get('[role=tablist]').element;
+    laid(list, { clientWidth: 900 });
+    resized();
+    await nextTick();
+    expect(shownNames(wrapper)).toEqual(['Inspector', 'History']);
+    // In a strip too short for the two, the names go, and come back at that same most width.
+    laid(long!.element.closest('[data-panel-tab]')!, { offsetWidth: 100 });
+    for (const [width, names] of [
+      [160, []],
+      [60 + most, ['Inspector', 'History']],
+    ] as const) {
+      laid(list, { clientWidth: width });
+      resized();
+      await nextTick();
+      expect(shownNames(wrapper)).toEqual(names);
+    }
+  });
+
+  it('counts a tab that loads at its own width, and measures its name once it has one', async () => {
+    const wrapper = await mountTabs({ tabs: [symbolled[0]!, { ...symbolled[1]!, loading: true }] });
+    const cells = wrapper.findAll('[data-panel-tab]');
+    laid(cells[1]!.element, { offsetWidth: 90 });
+    const list = wrapper.get('[role=tablist]').element;
+    // The name needs 100 pixels, and the skeleton's tab has 90.
+    for (const [width, names] of [
+      [120, []],
+      [180, []],
+      [190, ['Inspector']],
+    ] as const) {
+      if (width === 120) {
+        await narrowed(wrapper, width);
+      } else {
+        laid(list, { clientWidth: width });
+        resized();
+        await nextTick();
+      }
+      expect(shownNames(wrapper)).toEqual(names);
+    }
+    laid(wrapper.get('[data-slot=tab-name]').element, { scrollWidth: 80, clientWidth: 40 });
+    await wrapper.setProps({ tabs: symbolled });
+    await nextTick();
+    await nextTick();
+    expect(shownNames(wrapper)).toEqual([]);
+  });
+
   it('shows each symbol beside its name while every name fits', async () => {
     const wrapper = await mountTabs({ tabs: symbolled });
     const [inspector, history] = wrapper.findAll('[role=tab]');
@@ -558,11 +622,56 @@ describe("MagiciansPanelTabs' names, in a strip too narrow for them", () => {
     wrapper.unmount();
   });
 
-  it('keeps the names of tabs that have no symbol each', async () => {
+  it('shows the symbols alone beside a tab that has only its name, as a document does', async () => {
     const wrapper = await mountTabs({ tabs: [symbolled[0], tabs[1]] });
     await narrowed(wrapper, 120);
+    expect(shownNames(wrapper)).toEqual(['History']);
+    expect(wrapper.findAll('[data-slot=tab-symbol]')).toHaveLength(1);
+    const least = wrapper
+      .findAll<HTMLElement>('[data-panel-tab]')
+      .map(({ element }) => element.style.getPropertyValue('--tab-least'));
+    expect(least).toEqual([`${metrics.minTab}rem`, `${metrics.minNamedTab}rem`]);
+  });
+
+  it('keeps every name where only one that has no symbol is cut, by the most width of a tab', async () => {
+    const wrapper = await mountTabs({ tabs: [symbolled[0], tabs[1]] });
+    const [, long] = wrapper.findAll('[data-slot=tab-name]');
+    laid(long!.element, { scrollWidth: 400, clientWidth: 100 });
+    resized();
+    await nextTick();
     expect(shownNames(wrapper)).toEqual(['Inspector', 'History']);
-    wrapper.unmount();
+  });
+
+  it('counts a name with no symbol at the most width of a tab, to show the names again', async () => {
+    const wrapper = await mountTabs({ tabs: [symbolled[0], tabs[1]] });
+    const [short, long] = wrapper.findAll('[data-slot=tab-name]');
+    laid(short!.element, { scrollWidth: 80, clientWidth: 40 });
+    laid(short!.element.closest('[data-panel-tab]')!, { offsetWidth: 60 });
+    laid(long!.element, { scrollWidth: 900, clientWidth: 40 });
+    laid(long!.element.closest('[data-panel-tab]')!, { offsetWidth: 60 });
+    const list = wrapper.get('[role=tablist]').element;
+    const needed = 100 + metrics.maxTab * BASE_REM;
+    for (const [width, names] of [
+      [needed - 10, ['History']],
+      [needed, ['Inspector', 'History']],
+    ] as const) {
+      laid(list, { clientWidth: width });
+      resized();
+      await nextTick();
+      expect(shownNames(wrapper)).toEqual(names);
+    }
+  });
+
+  it('puts the focus ring on the whole cell, never on the room that its close button leaves', async () => {
+    const wrapper = await mountTabs({
+      tabs: symbolled.map((tab) => ({ ...tab, closable: true })),
+    });
+    await narrowed(wrapper, 120);
+    const tab = wrapper.get('[role=tab]');
+    expect(tab.classes()).toContain('outline-none');
+    expect(tab.element.closest('[data-panel-tab]')!.classList).toContain(
+      'has-[[role=tab]:focus-visible]:outline-2',
+    );
   });
 });
 

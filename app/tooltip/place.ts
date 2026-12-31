@@ -339,6 +339,12 @@ function nearestClear(rect: Rect, size: Size, room: Size, kept: readonly Rect[])
   return clear.toSorted((one, other) => farFrom(rect, one) - farFrom(rect, other))[0];
 }
 
+/**
+ * How far from its control a tooltip goes for a place that covers no other control, in heights of the
+ * control. Further off, nothing says whose tooltip it is.
+ */
+const NEAR = 3;
+
 /** A box with `gap` pixels more on each side. */
 const widened = ({ x, y, w, h }: Rect, gap: number): Rect => ({
   x: x - gap,
@@ -355,7 +361,7 @@ const widened = ({ x, y, w, h }: Rect, gap: number): Rect => ({
  * So the pointer that rests there stays on the control. `gap` pixels stay between the two
  * (`tooltipGap`). Of the places that fit, it takes the first that covers none of the `others`. Where
  * each covers one, it takes the nearest place in the view that covers none. A view with no such place
- * leaves it where it covers the fewest.
+ * near the control leaves it beside the control, where it covers the fewest.
  */
 export function placeTooltip(
   rect: Rect,
@@ -375,7 +381,9 @@ export function placeTooltip(
     placesOn(side, rect, size, room, gap),
   );
   const place = places.toSorted((one, other) => covers(one) - covers(other))[0]!;
-  return covers(place) === 0
-    ? place
-    : (nearestClear(rect, size, room, [widened(rect, gap), ...others]) ?? place);
+  if (covers(place) === 0) {
+    return place;
+  }
+  const clear = nearestClear(rect, size, room, [widened(rect, gap), ...others]);
+  return clear && farFrom(rect, clear) <= NEAR * rect.h ? clear : place;
 }

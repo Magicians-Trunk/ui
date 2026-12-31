@@ -2,14 +2,18 @@ import { groupsOf, locate, movePanel } from './layout.ts';
 import type { DropTarget, Edge, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects } from './layout-rects.ts';
-import { dropTargetAt, resizeDrawer } from './layout-drag.ts';
+import { dropTargetAt } from './layout-drag.ts';
+import { resizeDrawer } from './layout-resize.ts';
 import { poppedOf } from './layout-popped.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
+import { movePanels, splitsItself } from './layout-several.ts';
 import { resizeSplit } from './resize-split.ts';
 import { afterLeaving } from './split-window.ts';
 
 /** What a drop outside every window says it does, where the app gives the carried a window. */
 export const LEAVES = 'Opens in a window of its own';
+/** What it says where a copy goes there. */
+export const COPY_LEAVES = 'Opens a copy in a window of its own';
 
 /** What the overlay draws during a drag. */
 export interface DropPicture {
@@ -42,8 +46,8 @@ export interface DragHost {
   draw: (picture: DropPicture) => void;
   /** A panel's name, to say what a drop will do. */
   title: (panel: string) => string;
-  /** Tells the frame which panel's tab a drag carries. */
-  carrying: (panel: string | undefined) => void;
+  /** Tells the frame which panels' tabs a drag carries. */
+  carrying: (panels: readonly string[]) => void;
   /** What the frame draws the layout by besides its box and bars: its rem, and its room. */
   fit?: () => Omit<Fit, 'bars'>;
   /**
@@ -67,27 +71,36 @@ const fitOf = (host: DragHost): Fit => ({ ...host.fit?.(), bars: host.bars() });
 const onSide = { left: 'on the left of', right: 'on the right of', top: 'above', bottom: 'below' };
 const drawerName = { left: 'left', right: 'right', bottom: 'bottom' };
 
-/** What a release will do, in the words the overlay shows. */
-export function describeDrop(hit: DropHit | undefined, name: (groupId: string) => string): string {
+/** What a drag carries, by the name of its one tab or the count of several. */
+export const carriedName = (panels: readonly string[], title: (panel: string) => string) =>
+  panels.length === 1 ? title(panels[0]!) : `${panels.length} tabs`;
+
+/** What a release will do, in the words the overlay shows. One that `copies` leaves the tab. */
+export function describeDrop(
+  hit: DropHit | undefined,
+  name: (groupId: string) => string,
+  copies = false,
+): string {
   if (!hit) {
     return 'Stays where it was';
   }
   const { target } = hit;
+  const sits = copies ? 'A copy sits' : 'Sits';
   if (target.kind === 'drawer') {
     return `Opens in the ${drawerName[target.edge]} drawer`;
   }
   if (target.kind === 'tab') {
-    return `Joins ${name(target.groupId)} as a tab`;
+    return `${copies ? 'A copy joins' : 'Joins'} ${name(target.groupId)} as a tab`;
   }
   if (target.kind === 'split') {
-    return `Sits ${onSide[target.side]} ${name(target.groupId)}`;
+    return `${sits} ${onSide[target.side]} ${name(target.groupId)}`;
   }
-  return `Sits along the ${target.side} of the window`;
+  return `${sits} along the ${target.side} of the window`;
 }
 
-/** The name of a group: that of the panel that shows in it, once the one `carried` has left. */
-function groupName(state: Layout, carried: string, title: (panel: string) => string) {
-  const { root } = afterLeaving(state, carried);
+/** The name of a group: that of the panel that shows in it, once those `carried` have left. */
+function groupName(state: Layout, carried: readonly string[], title: (panel: string) => string) {
+  const { root } = carried.reduce(afterLeaving, state);
   return (groupId: string) => {
     const group = groupsOf(root).find(({ id }) => id === groupId);
     return group?.active ? title(group.active) : 'this panel';
@@ -98,44 +111,52 @@ function groupName(state: Layout, carried: string, title: (panel: string) => str
  * Where `panel` would land in the host's layout of now, from the window or from a window of its
  * own: nowhere once it has closed.
  */
-function dropNow(host: DragHost, panel: string, x: number, y: number) {
+function dropNow(host: DragHost, panel: string, all: readonly string[], x: number, y: number) {
   const state = host.layout();
   const laid = computeRects(state, host.box(), fitOf(host));
   const rects = host.drawn?.(laid) ?? laid;
-  const here = locate(state, panel) !== undefined || poppedOf(state, panel) !== undefined;
-  const hit = here ? dropTargetAt(state, rects, panel, x, y, host.rules?.(panel)) : undefined;
-  return { state, hit };
+  const left = all.filter((each) => locate(state, each) ?? poppedOf(state, each));
+  const hit = left.includes(panel)
+    ? dropTargetAt(state, rects, panel, x, y, host.rules?.(panel))
+    : undefined;
+  return { state, left, hit: hit && splitsItself(state, left, hit.target) ? undefined : hit };
 }
 
-/** Carries a panel: the overlay says where it would land, and a release lands it there. */
+/**
+ * Carries a panel, or several with it: the overlay says where they would land, and a release lands
+ * them there.
+ */
 function carryPanel(host: DragHost) {
   let carried: string | undefined;
+  /** Every panel that the drag carries, the pressed one among them. */
+  let all: readonly string[] = [];
 
   function move(x: number, y: number): void {
     if (carried === undefined) {
       return;
     }
-    const { state, hit } = dropNow(host, carried, x, y);
+    const { state, left, hit } = dropNow(host, carried, all, x, y);
     host.draw({
       rect: hit?.rect,
       marker: hit?.marker,
-      says: describeDrop(hit, groupName(state, carried, host.title)),
+      says: describeDrop(hit, groupName(state, left, host.title)),
       pointer: { x, y },
-      title: host.title(carried),
+      title: carriedName(all, host.title),
     });
   }
 
   function finish(): void {
     carried = undefined;
     host.overlay(false);
-    host.carrying(undefined);
+    host.carrying([]);
   }
 
   return {
-    /** Picks up a panel at a point, and shows where it would land. */
-    start(panel: string, x: number, y: number): void {
+    /** Picks up a panel at a point, with those chosen with it, and shows where it would land. */
+    start(panel: string, x: number, y: number, together: readonly string[] = [panel]): void {
       carried = panel;
-      host.carrying(panel);
+      all = together;
+      host.carrying(together);
       host.overlay(true);
       move(x, y);
     },
@@ -148,9 +169,9 @@ function carryPanel(host: DragHost) {
       if (panel === undefined) {
         return;
       }
-      const { state, hit } = dropNow(host, panel, x, y);
+      const { state, left, hit } = dropNow(host, panel, all, x, y);
       if (hit) {
-        host.commit((host.land ?? movePanel)(state, panel, hit.target));
+        host.commit(movePanels(state, left, hit.target, panel, host.land ?? movePanel));
       }
     },
     /** Lets go of nothing: the panel stays where it was. */

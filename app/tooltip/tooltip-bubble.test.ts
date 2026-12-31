@@ -168,6 +168,14 @@ describe('where a tooltip the pointer brought goes', () => {
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
 
+/** Boxes on every side of a control at 300 by 100, the one on its right as far as given. */
+const around = (right: number) => [
+  { x: 0, y: 134, w: room.w, h: 300 },
+  { x: 0, y: 0, w: room.w, h: 98 },
+  { x: 0, y: 98, w: 298, h: 36 },
+  { x: 342, y: 98, w: right - 342, h: 36 },
+];
+
 describe("where the keyboard's tooltip goes among other controls", () => {
   const control = { x: 300, y: 100, w: 40, h: 30 };
   const place = (...others: Rect[]) =>
@@ -195,6 +203,16 @@ describe("where the keyboard's tooltip goes among other controls", () => {
       { x: 342, y: 90, w: 118, h: 60 },
     ];
     expect(place(below, above, ...beside)).toStrictEqual({ x: 270, y: 134 + 30, ...size });
+  });
+
+  it('stays beside its control where the nearest place that covers none is far off', () => {
+    // Three heights of the control is as far as it goes.
+    expect(place(...around(340 + 3 * 30))).toMatchObject({ x: 430, y: 105 });
+    expect(place(...around(340 + 3 * 30 + 1))).toStrictEqual({
+      x: 270,
+      y: 130 + TOOLTIP_GAP,
+      ...size,
+    });
   });
 
   it('covers the fewest where the view has no place that covers none', () => {

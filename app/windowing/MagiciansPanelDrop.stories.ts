@@ -19,3 +19,16 @@ export const Main: StoryObj<typeof MagiciansPanelDrop> = {
     },
   },
 };
+
+/** A drag with Option held, or Control off the Mac: the tab stays, and a copy of it lands. */
+export const Copy: StoryObj<typeof MagiciansPanelDrop> = {
+  args: {
+    picture: {
+      rect: { x: 160, y: 40, w: 240, h: 160 },
+      marker: undefined,
+      says: 'A copy joins Notes as a tab',
+      title: 'Chapter One',
+      pointer: { x: 200, y: 80 },
+    },
+  },
+};

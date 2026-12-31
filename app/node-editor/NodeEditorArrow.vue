@@ -60,12 +60,3 @@ const place = computed(() => {
     </button>
   </div>
 </template>
-
-<style>
-.stage-arrow {
-  fill: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
-}
-.stage-arrow:hover {
-  background: color-mix(in oklab, var(--stage) 20%, transparent);
-}
-</style>

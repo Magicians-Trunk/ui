@@ -9,7 +9,7 @@ import { find, groupsOf, must } from './layout.ts';
 import type { Group, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects, StripRects } from './layout-rects.ts';
-import { showGroupRoom, showRoom } from './layout-drag.ts';
+import { showGroupRoom, showRoom } from './layout-resize.ts';
 
 /** What the code works out a wide window's geometry from. */
 export interface WindowFit {
@@ -26,15 +26,18 @@ export interface WindowFit {
   height?: Fit['height'];
   /** The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it. */
   leastTab?: Fit['leastTab'];
+  /** How the tab bars show their pinned tabs. */
+  pinned?: Fit['pinned'];
 }
 
 /** What the layout draws a wide window by. */
-export const fitOf = ({ keep, fold, rem, rows, height, leastTab }: WindowFit): Fit => ({
+export const fitOf = ({ keep, fold, rem, rows, height, leastTab, pinned }: WindowFit): Fit => ({
   room: { keep, fold },
   rem,
   rows,
   height,
   leastTab,
+  pinned,
 });
 
 /** Everything a wide window draws, where it draws it. */

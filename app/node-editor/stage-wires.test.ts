@@ -190,7 +190,7 @@ describe('a wire from one stage to another, from top to bottom', () => {
 });
 
 /** The points of the one wire of a layout. */
-function wayOf({ edges }: LaidOutNetwork): XYPosition[] | undefined {
+function wayOf({ edges }: Pick<LaidOutNetwork, 'edges'>): XYPosition[] | undefined {
   const data: DrawnWire | undefined = edges[0]?.data;
   return data?.way;
 }
@@ -221,5 +221,40 @@ describe('a wire of a box that draws aside on its move', () => {
   it('stays where it is as another box draws aside', () => {
     const [before, after] = ways('three-first');
     expect(after).toEqual(before);
+  });
+});
+
+describe('a wire from a box to another column of its frame', () => {
+  /** A file goes down the first column, and a changed one across from its second box. */
+  const ways = {
+    ...frame('ways', [step('folder'), step('held'), step('rules'), step('changed', 1)]),
+    wires: [wire('folder', 'held'), wire('held', 'rules'), wire('held', 'changed')],
+  };
+
+  it.each<[string, NetworkDirection, FarLook | undefined]>([
+    ['near, from left to right', 'right', undefined],
+    ['near, from top to bottom', 'down', undefined],
+    ['zoomed out', 'right', { box: { width: 130, height: 55 }, title: 24, stacked: false }],
+  ])('runs through the gap between the two, behind no box: %s', (_look, direction, far) => {
+    const { nodes, edges } = layStages(
+      { nodes: [ways], wires: [] },
+      {
+        kinds: KINDS,
+        order: [],
+        open: ['ways'],
+        heads: Object.fromEntries(ways.nodes!.map(({ id }) => [id, BOX])),
+        rem: REM,
+        direction,
+        far,
+      },
+    );
+    const { boxes } = rectsOf(nodes);
+    const [held, changed] = ['held', 'changed'].map((id) => boxes.get(id)!);
+    const [down, across] = [wayOf({ edges }), wayOf({ edges: edges.slice(2) })];
+    // A wire down a column keeps its curve.
+    expect(down).toBeUndefined();
+    expect(across!.at(0)).toEqual({ x: held!.x + held!.width, y: middle(held!) });
+    expect(across!.at(-1)).toEqual({ x: changed!.x, y: middle(changed!) });
+    expect(behind(across!, boxes)).toEqual([]);
   });
 });

@@ -39,6 +39,9 @@ export const metrics = {
   minTab: 2.75,
   minNamedTab: 6,
   maxTab: 11.25,
+  /** The width of a pinned tab that shows a part of its name, and of one that shows a symbol alone. */
+  shrunkTab: 5,
+  compactTab: 2.375,
   /** The least that the layout draws any group at, across and along. */
   least: 10,
   /** The share of a panel's sides where a drop splits it. */
@@ -81,6 +84,8 @@ export function pixels(rem: number = BASE_REM): Metrics {
     minTab: px(metrics.minTab),
     minNamedTab: px(metrics.minNamedTab),
     maxTab: px(metrics.maxTab),
+    shrunkTab: px(metrics.shrunkTab),
+    compactTab: px(metrics.compactTab),
     least: px(metrics.least),
     sideZone: metrics.sideZone,
     drawerZone: px(metrics.drawerZone),

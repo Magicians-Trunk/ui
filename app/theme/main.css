@@ -2,6 +2,8 @@
 @import '@nuxt/ui';
 @import '../windowing/windowing-sizes.css';
 @import '../windowing/windowing.css';
+@import '../node-editor/node-editor.css';
+@import '../stepper/stepper.css';
 @import './reading.css';
 
 /* Let Tailwind see the classes of the layer's components, the tooltip's frame and the shared
@@ -94,6 +96,22 @@
   :focus-visible {
     outline-style: solid;
     outline-width: 3px;
+  }
+}
+
+/* The ring of a control that the person can't use has the one colour of every ring: the control draws at
+   full strength while the keyboard is on it, and only what it holds is dim, by as much as before. A tab
+   has a colour of its own while it is disabled, and its ring is on the cell around it. Unlayered, so
+   it wins over the utilities that dim a disabled control. */
+[aria-disabled='true']:not([role='tab']):focus-visible {
+  opacity: 1;
+}
+[aria-disabled='true']:not([role='tab']):focus-visible > * {
+  opacity: var(--disabled-opacity, 0.75);
+}
+@media (prefers-contrast: more) {
+  [aria-disabled='true']:not([role='tab']):focus-visible > * {
+    opacity: var(--disabled-opacity, 0.9);
   }
 }
 

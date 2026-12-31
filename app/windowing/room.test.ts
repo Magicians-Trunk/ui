@@ -5,12 +5,12 @@ import type { Drawer, Group, Layout, LayoutNode, Rect, Split } from './layout.ts
 import { leastOf } from './layout-lengths.ts';
 import { computeRects, sizingOf } from './layout-rects.ts';
 import type { Rects } from './layout-rects.ts';
-import { dragEdge, resizeEdge, showGroupRoom, showRoom } from './layout-drag.ts';
+import { dragEdge, resizeEdge, showGroupRoom, showRoom } from './layout-resize.ts';
 
 import { pixels } from './sizes.ts';
 
 const { gutter, least: minPanel, row: strip } = pixels();
-const sizing = sizingOf();
+const sizing = sizingOf({}, {});
 
 const group = (id: string, collapsed = false): Group => ({
   type: 'group',

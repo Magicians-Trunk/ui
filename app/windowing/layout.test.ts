@@ -20,7 +20,8 @@ import { computeRects } from './layout-rects.ts';
 import { flip, referenceNode } from './layout-commands.ts';
 import { checkLayout } from './layout-check.ts';
 import { pixels } from './sizes.ts';
-import { dropTargetAt, evenEdge, resizeDrawer, resizeEdge } from './layout-drag.ts';
+import { dropTargetAt } from './layout-drag.ts';
+import { evenEdge, resizeDrawer, resizeEdge } from './layout-resize.ts';
 
 const box: Rect = { x: 76, y: 76, w: 1100, h: 700 };
 const base = () => createLayout(['a', 'b', 'c']);

@@ -39,6 +39,21 @@ describe("the system's own tick box", () => {
     box.unmount();
   });
 
+  it('keeps its dash after a press that the page above does not take', async () => {
+    const box = await mountSuspended(MagiciansNativeCheckbox, {
+      props: { label: 'Wrap', reason: 'Turn on Lines first.' },
+      attrs: { indeterminate: true },
+    });
+    const input = box.find<HTMLInputElement>('input');
+    expect(input.element.indeterminate).toBe(true);
+    // As a browser does on a press.
+    input.element.indeterminate = false;
+    await input.setValue(true);
+    await flushPromises();
+    expect(input.element.indeterminate).toBe(true);
+    box.unmount();
+  });
+
   it("stays in reach while it can't be ticked, says why, and keeps its tick", async () => {
     const box = await mountSuspended(MagiciansNativeCheckbox, {
       props: { label: 'Wrap', reason: 'Turn on Lines first.' },

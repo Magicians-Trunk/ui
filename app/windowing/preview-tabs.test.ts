@@ -4,7 +4,10 @@ import { enableAutoUnmount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { checkLayout } from './layout-check.ts';
-import { keepTab, openPreview } from './layout-preview.ts';
+import { pinTab } from './layout-pins.ts';
+import { popOut } from './layout-popped.ts';
+import { joinWindow } from './layout-popped-windows.ts';
+import { isPreview, keepTab, openPreview, previewTab } from './layout-preview.ts';
 import { createLayout, groupsOf, movePanel, removePanel } from './layout.ts';
 import type { Layout } from './layout.ts';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
@@ -54,6 +57,31 @@ describe('a preview in the layout', () => {
     const layout = openPreview(createLayout(['a']), 'g1', 'b');
     expect(keepTab(layout, 'a')).toBe(layout);
     expect(keepTab(layout, 'gone')).toBe(layout);
+  });
+
+  it('is a tab that is open, which keeps the preview before it', () => {
+    const layout = previewTab(openPreview(createLayout(['a', 'b']), 'g1', 'c'), 'a');
+    expect(groupIn(layout)).toEqual({ panels: ['a', 'c', 'b'], active: 'c', preview: 'a' });
+    expect([isPreview(layout, 'a'), isPreview(layout, 'c')]).toEqual([true, false]);
+  });
+
+  it('is never a pinned tab, one in a drawer, or one that has gone', () => {
+    const pinned = pinTab(createLayout(['a', 'b']), 'a');
+    expect(previewTab(pinned, 'a')).toBe(pinned);
+    const drawer = movePanel(pinned, 'b', { kind: 'drawer', edge: 'left' });
+    expect(previewTab(drawer, 'b')).toBe(drawer);
+    expect(isPreview(drawer, 'b')).toBe(false);
+    expect(previewTab(pinned, 'gone')).toBe(pinned);
+  });
+
+  it('is one tab of a window of its own, until it is kept or moves', () => {
+    const out = joinWindow(popOut(createLayout(['a', 'b', 'c']), 'a'), 'b', 'a');
+    const first = previewTab(out, 'a');
+    const second = previewTab(first, 'b');
+    expect([isPreview(first, 'a'), isPreview(second, 'a')]).toEqual([true, false]);
+    expect(isPreview(second, 'b')).toBe(true);
+    expect(checkLayout(second)).toEqual(second);
+    expect(isPreview(keepTab(second, 'b'), 'b')).toBe(false);
   });
 
   it('ends as the tab closes, and a move keeps the tab', () => {

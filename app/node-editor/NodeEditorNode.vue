@@ -356,10 +356,3 @@ const along = (place: number, count: number) => (place + 1) / (count + 1);
     />
   </div>
 </template>
-
-<style>
-[data-node][data-staged] {
-  border-top: 0.25rem solid
-    color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
-}
-</style>

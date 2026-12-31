@@ -2,7 +2,8 @@
 /**
  * A Workbench of made-up views: an editor area between two side bars, over a panel. Drag a tab onto
  * another group's tab bar, onto any side of a group to split it there, or to the window's edge. Drag
- * the empty part of a tab bar to move the whole group. Drag a sash, or move it with the arrow keys.
+ * the empty part of a tab bar to move the whole group. Choose several tabs by a click with Command or
+ * Shift, and drag them together. Drag a sash, or move it with the arrow keys.
  * Fold a group from its tab bar, and bring it back on any tab from its strip. Make the window narrow
  * to slide the other groups over the page. Save and restore layouts, which this page alone keeps.
  * Windows of their own need a desktop app, so this page has none.
@@ -16,6 +17,7 @@ import { placed } from './press.ts';
 import { withLayout, withoutLayout, DEFAULT_LAYOUT, layoutNamed } from './saved-layouts.ts';
 import type { SavedLayout } from './saved-layouts.ts';
 import { useSplitWindow } from './useSplitWindow.ts';
+import { useChosenTabs } from './chosen-tabs.ts';
 import { usePanelDrag } from './usePanelDrag.ts';
 import MagiciansPanelPlace from './MagiciansPanelPlace.vue';
 import MagiciansPanelTabs from './MagiciansPanelTabs.vue';
@@ -96,12 +98,15 @@ const placeName = (node: LayoutNode) => {
   const name = groupsOf(node).map(labelOf).join(', ');
   return { name, said: name };
 };
+/** The tabs that the person chose together, by Command or Shift with a click. */
+const several = useChosenTabs(() => groupsOf(layout.value.root));
 /** Any tab goes anywhere, and the window's edges split the whole window. */
 const drag = usePanelDrag({
   layout,
   fit,
   title: nameOf,
   groupName,
+  carries: several.actedOn,
   rules: () => ({ drawers: false, splits: true }),
 });
 
@@ -159,11 +164,13 @@ const remove = (name: string) => (saved.value = withoutLayout(saved.value, name)
             :label="labelOf(each.group)"
             :tabs="tabsOf(each.group)"
             :active="each.group.active"
-            :carried="drag.carriedPanel.value"
+            :carried="drag.carriedPanels.value"
+            :chosen="several.chosenIn(each.group)"
             :can-collapse="beside && wide && canCollapse(layout, each.group.id)"
             @press="(event, tab) => beside && drag.press(event, tab)"
             @press-bar="(event) => beside && drag.pressGroup(event, each.group.id)"
             @activate="choose"
+            @select="(panel, how) => choose(several.choose(panel, how))"
             @collapse="layout = collapse(toRaw(layout), each.group.id)"
           />
         </template>

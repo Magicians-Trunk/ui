@@ -46,10 +46,3 @@ const buttons = computed(() =>
     </button>
   </div>
 </template>
-
-<style>
-/* The places that the buttons stand for change while the person moves a node. */
-.network-moving .add-buttons {
-  visibility: hidden;
-}
-</style>

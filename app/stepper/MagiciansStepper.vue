@@ -158,36 +158,3 @@ useOnPage(inlineRow, (page) => {
     </li>
   </ol>
 </template>
-
-<style>
-/* Black on a light colour and white on a dark one, so what is in the circle reads on any. */
-.step-filled {
-  background: var(--step);
-  color: oklch(from var(--step) clamp(0, (0.57 - l) * 1000, 1) 0 0);
-}
-.step-shown {
-  box-shadow:
-    0 0 0 0.125rem var(--ui-bg),
-    0 0 0 0.25rem var(--step);
-}
-.step-ahead {
-  box-shadow: inset 0 0 0 0.125rem var(--step);
-}
-.step-line {
-  background: linear-gradient(
-    to right,
-    var(--step),
-    color-mix(in srgb, var(--step), var(--next-step))
-  );
-}
-.step-line-whole {
-  background: linear-gradient(to right, var(--step), var(--next-step));
-}
-.step-line-in {
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--last-step), var(--step)),
-    var(--step)
-  );
-}
-</style>

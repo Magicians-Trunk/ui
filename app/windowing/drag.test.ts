@@ -8,6 +8,7 @@ import {
   allPanels,
   createLayout,
   find,
+  groupsOf,
   movePanel,
   removePanel,
 } from './layout.ts';
@@ -63,6 +64,42 @@ describe('describeDrop()', () => {
   });
 });
 
+const copied = (target: DropHit['target']) =>
+  describeDrop({ target, rect }, (id) => `<${id}>`, true);
+
+describe('describeDrop() for a copy', () => {
+  it('says that the tab stays', () => {
+    expect(copied({ kind: 'tab', groupId: 'g' })).toBe('A copy joins <g> as a tab');
+    expect(copied({ kind: 'split', groupId: 'g', side: 'top' })).toBe('A copy sits above <g>');
+  });
+});
+
+describe('createDrag() with several tabs', () => {
+  it('lands them all in their order, and shows the one pressed', () => {
+    const { drag, fake, pictures, layout } = host(createLayout(['a', 'b', 'c']));
+    drag.start('a', 100, 15, ['a', 'c']);
+    expect(fake.carrying).toHaveBeenCalledWith(['a', 'c']);
+    drag.move(900, 350);
+    expect(pictures.at(-1)).toMatchObject({ title: '2 tabs', says: 'Sits on the right of B' });
+    drag.end(900, 350);
+    expect(groupsOf(layout().root).map(({ panels, active }) => [panels, active])).toEqual([
+      [['b'], 'b'],
+      [['a', 'c'], 'a'],
+    ]);
+  });
+
+  it('leaves a group that they fill as it was, and leaves out a tab that closed', () => {
+    const { drag, fake, layout } = host(createLayout(['a', 'b', 'c']));
+    drag.start('a', 100, 15, ['a', 'b', 'c']);
+    drag.end(900, 350);
+    expect(layout().root.type).toBe('group');
+    drag.start('a', 100, 15, ['a', 'b']);
+    fake.commit(removePanel(layout(), 'b'));
+    drag.end(900, 350);
+    expect(groupsOf(layout().root).map(({ panels }) => panels)).toEqual([['c'], ['a']]);
+  });
+});
+
 describe('createDrag()', () => {
   const middleRight = { x: 900, y: 350 };
 
@@ -71,7 +108,7 @@ describe('createDrag()', () => {
     drag.start('b', 100, 15);
     drag.move(middleRight.x, middleRight.y);
     expect(fake.overlay).toHaveBeenCalledWith(true);
-    expect(fake.carrying).toHaveBeenCalledWith('b');
+    expect(fake.carrying).toHaveBeenCalledWith(['b']);
     expect(pictures.at(-1)).toMatchObject({
       says: 'Sits on the right of A',
       title: 'B',
@@ -120,7 +157,7 @@ describe('createDrag()', () => {
     drag.end(middleRight.x, middleRight.y);
     expect(layout().root.type).toBe('split');
     expect(fake.overlay).toHaveBeenLastCalledWith(false);
-    expect(fake.carrying).toHaveBeenLastCalledWith(undefined);
+    expect(fake.carrying).toHaveBeenLastCalledWith([]);
   });
 
   it('leaves everything where it was outside the panels, or cancelled', () => {

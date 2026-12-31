@@ -1,7 +1,7 @@
 /** A resize of a split at one of its sashes, by the pointer or the keys, as every frame does it. */
 import type { Layout, Rect } from './layout.ts';
-import { dragEdge, evenEdge, putSharesBack, resizeEdge, sharesOf } from './layout-drag.ts';
-import type { SplitShares } from './layout-drag.ts';
+import { dragEdge, evenEdge, putSharesBack, resizeEdge, sharesOf } from './layout-resize.ts';
+import type { SplitShares } from './layout-resize.ts';
 import type { Fit } from './layout-rects.ts';
 
 /** What a resize needs from the frame that draws the layout. */

@@ -7,9 +7,10 @@
  * Every way a press can end ends it, once: a release, a cancelled pointer, a lost capture, a window
  * that loses the focus, a page that hides, and Escape. Each removes every listener the press added.
  * While it carries, the page is marked `data-carrying`, which turns off every hover and tooltip
- * under the pointer, and the press selects no text. The mark stays until the pointer next moves, so
+ * under the pointer, and the press selects no text. The mark stays until the pointer next moves or presses, so
  * the control under a release shows no tooltip until the person moves on.
  */
+import { onMac } from '../platform/on-mac.ts';
 import { remIn } from '../theme/rem.ts';
 import { metrics } from './sizes.ts';
 
@@ -19,6 +20,8 @@ export interface Point {
   y: number;
   screenX: number;
   screenY: number;
+  /** Whether the person holds the key that has a drop copy: Option on a Mac, Control elsewhere. */
+  copies?: true;
 }
 
 /** What follows a press, as it goes. */
@@ -41,21 +44,32 @@ const HOLDER = 'data-carry-holder';
 
 const noSelecting = (event: Event) => event.preventDefault();
 
+/** Whether the key that has a drop copy is down. */
+const copying = (e: PointerEvent | KeyboardEvent) => (onMac() ? e.altKey : e.ctrlKey);
+
+/** The same point, with the key that has a drop copy down or not. */
+function withCopies({ x, y, screenX, screenY }: Point, down: boolean): Point {
+  return { x, y, screenX, screenY, ...(down && { copies: true }) };
+}
+
 /** Where a pointer event is, in the page and on the screen. */
 const point = (e: PointerEvent): Point => ({
   x: e.clientX,
   y: e.clientY,
   screenX: e.screenX,
   screenY: e.screenY,
+  ...(copying(e) && { copies: true }),
 });
 
-/** Takes the page's mark away once the pointer moves on from where the carry ended. */
+/** Takes the page's mark away once the pointer moves on from where the carry ended, or presses again. */
 function unmarkOnNextMove(page: Window) {
   const unmark = () => {
     delete page.document.documentElement.dataset[CARRYING];
     page.removeEventListener('pointermove', unmark, true);
+    page.removeEventListener('pointerdown', unmark, true);
   };
   page.addEventListener('pointermove', unmark, true);
+  page.addEventListener('pointerdown', unmark, true);
 }
 
 /**
@@ -85,12 +99,15 @@ export function followPress(event: PointerEvent, handlers: PressHandlers): void 
   const from = { x: event.clientX, y: event.clientY };
   const reach = metrics.carryAfter * remIn(document);
   let carrying = false;
+  /** Where the carry is now, for a key that changes what a drop does. */
+  let last: Point;
 
   function moved(e: PointerEvent) {
     const at = point(e);
     if (!carrying && Math.hypot(at.x - from.x, at.y - from.y) < reach) {
       return;
     }
+    last = at;
     if (!carrying) {
       carrying = true;
       document.documentElement.dataset[CARRYING] = '';
@@ -126,7 +143,15 @@ export function followPress(event: PointerEvent, handlers: PressHandlers): void 
   const hidden = () => document.visibilityState === 'hidden' && cancel();
   // Only the window's own blur ends it: a field or a tab that loses the focus to the press does not.
   const blurred = (e: FocusEvent) => !(e.target && 'nodeType' in e.target) && cancel();
+  /** Says again where the carry is, as the key that has a drop copy goes down or up. */
+  function copyKey(e: KeyboardEvent) {
+    if (carrying && copying(e) !== (last.copies === true)) {
+      last = withCopies(last, copying(e));
+      handlers.move(last);
+    }
+  }
   function key(e: KeyboardEvent) {
+    copyKey(e);
     if (!carrying || e.key !== 'Escape') {
       return;
     }
@@ -134,22 +159,19 @@ export function followPress(event: PointerEvent, handlers: PressHandlers): void 
     e.stopPropagation();
     cancel();
   }
-  held.addEventListener('pointermove', moved, true);
-  held.addEventListener('pointerup', up, true);
-  held.addEventListener('pointercancel', cancel, true);
-  document.addEventListener('lostpointercapture', lost, true);
-  page.addEventListener('blur', blurred);
-  page.addEventListener('keydown', key, true);
-  document.addEventListener('visibilitychange', hidden, true);
-  document.addEventListener('selectstart', noSelecting, true);
+  const heard = new AbortController();
+  const { signal } = heard;
+  const first = { capture: true, signal };
+  held.addEventListener('pointermove', moved, first);
+  held.addEventListener('pointerup', up, first);
+  held.addEventListener('pointercancel', cancel, first);
+  document.addEventListener('lostpointercapture', lost, first);
+  page.addEventListener('blur', blurred, { signal });
+  page.addEventListener('keydown', key, first);
+  page.addEventListener('keyup', copyKey, first);
+  document.addEventListener('visibilitychange', hidden, first);
+  document.addEventListener('selectstart', noSelecting, first);
   function stop() {
-    held.removeEventListener('pointermove', moved, true);
-    held.removeEventListener('pointerup', up, true);
-    held.removeEventListener('pointercancel', cancel, true);
-    document.removeEventListener('lostpointercapture', lost, true);
-    page.removeEventListener('blur', blurred);
-    page.removeEventListener('keydown', key, true);
-    document.removeEventListener('visibilitychange', hidden, true);
-    document.removeEventListener('selectstart', noSelecting, true);
+    heard.abort();
   }
 }

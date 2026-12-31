@@ -1,7 +1,11 @@
 import { edges, groupsOf, must } from './layout.ts';
+import { drawerRect, mainArea, railRect, resizeRect } from './layout-drawer-rects.ts';
 import { canCollapse } from './layout-fold.ts';
+import { isPinned } from './layout-holder.ts';
 import type { Direction, Edge, Group, Layout, LayoutNode, Rect, Split } from './layout.ts';
 import { lengths, openIn, openingAt, squeezed } from './layout-lengths.ts';
+import { pinnedWidth, rowsOf } from './panel-tabs.ts';
+import type { PinnedLook } from './panel-tabs.ts';
 import { BASE_REM, metrics, pixels } from './sizes.ts';
 import type { Metrics } from './sizes.ts';
 
@@ -23,6 +27,8 @@ export interface GroupRects {
   /** The browser bar of the active tab, when that tab has one. */
   bar: Rect | undefined;
   tabs: TabRect[];
+  /** How many of its tabs, from the first, are pinned, and whether those have a row of their own. */
+  pins: { count: number; ownRow: boolean };
   active: string | null;
   canCollapse: boolean;
   /** The split this group is a pane of, which a button can switch between rows and columns. */
@@ -105,15 +111,40 @@ export interface Rects {
   rem: number;
 }
 
-function tabsIn(strip: Rect, panels: string[], { px, leastTab }: Sizing): TabRect[] {
-  const room = Math.max(0, strip.w - px.rowControls);
+/** One row of tabs, the first `pins` of them pinned: the others share the room that those leave. */
+function rowOfTabs(
+  row: Rect,
+  panels: readonly string[],
+  pins: number,
+  { px, leastTab, pinnedTab }: Sizing,
+): TabRect[] {
+  const fixed = pinnedTab === undefined ? 0 : pins;
+  const room = Math.max(0, row.w - px.rowControls - fixed * (pinnedTab ?? 0));
   const width = Math.round(
-    Math.min(px.maxTab, Math.max(leastTab(panels), room / Math.max(1, panels.length))),
+    Math.min(px.maxTab, Math.max(leastTab(panels), room / Math.max(1, panels.length - fixed))),
   );
-  return panels.map((panel, i) => ({
-    panel,
-    rect: { x: strip.x + i * width, y: strip.y, w: width, h: strip.h },
-  }));
+  let { x } = row;
+  return panels.map((panel, i) => {
+    const w = i < fixed ? Math.round(pinnedTab!) : width;
+    const rect = { x, y: row.y, w, h: row.h };
+    x += w;
+    return { panel, rect };
+  });
+}
+
+/** Every tab of a bar, in one row, or with the pinned ones in a row of their own over the others. */
+function tabsIn(strip: Rect, panels: string[], sizing: Sizing) {
+  const count = sizing.pinsOf(panels);
+  const ownRow = sizing.tabRows(panels) === 2;
+  const h = sizing.px.row;
+  const under = { ...strip, y: strip.y + h, h };
+  const tabs = ownRow
+    ? [
+        ...rowOfTabs({ ...strip, h }, panels.slice(0, count), count, sizing),
+        ...rowOfTabs(under, panels.slice(count), 0, sizing),
+      ]
+    : rowOfTabs(strip, panels, count, sizing);
+  return { tabs, pins: { count, ownRow } };
 }
 
 /** Cuts a tab strip and body out of a place, and works out each panel's page under them. */
@@ -125,14 +156,15 @@ function tabbed(
   sizing: Sizing,
 ) {
   const { px } = sizing;
-  const strip = { ...rect, h: px.row };
-  const body = { ...rect, y: rect.y + px.row, h: Math.max(0, rect.h - px.row) };
+  const h = px.row * sizing.tabRows(panels);
+  const strip = { ...rect, h };
+  const body = { ...rect, y: rect.y + h, h: Math.max(0, rect.h - h) };
   const page = (panel: string): Rect =>
     bars.has(panel)
       ? { ...body, y: body.y + px.browserBar, h: Math.max(0, body.h - px.browserBar) }
       : body;
   const bar = active !== null && bars.has(active) ? { ...body, h: px.browserBar } : undefined;
-  return { strip, body, bar, page, tabs: tabsIn(strip, panels, sizing) };
+  return { strip, body, bar, page, ...tabsIn(strip, panels, sizing) };
 }
 
 /** What the window does when it has too little room for every group at its least. */
@@ -157,9 +189,9 @@ export interface Fit {
    */
   rows?: (group: Group) => number;
   /**
-   * The height, in rem, of a group that is as tall as its content, its tab row included. That is
-   * then the least that the group is drawn at, in place of the base least. With nothing given for a
-   * group, it has the base least.
+   * The height, in rem, of a group that is as tall as its content, one tab row included. A row of
+   * pinned tabs over that one adds to it. That is then the least that the group is drawn at, in
+   * place of the base least. With nothing given for a group, it has the base least.
    */
   height?: (group: Group) => number | undefined;
   /**
@@ -167,6 +199,8 @@ export interface Fit {
    * tabs. With nothing said, `minTab`.
    */
   leastTab?: (panels: readonly string[]) => number;
+  /** How the tab bars show their pinned tabs, as the app gives it to each bar too. */
+  pinned?: PinnedLook;
 }
 
 /** What the geometry measures by: the sizes in pixels, and the height each group's rows need. */
@@ -178,18 +212,35 @@ export interface Sizing {
   height: (group: Group) => number | undefined;
   /** The least width, in pixels, of a tab in a bar of these panels. */
   leastTab: (panels: readonly string[]) => number;
+  /** The width of a pinned tab, in pixels, where that is not the width of any other tab. */
+  pinnedTab: number | undefined;
+  /** How many of a bar's panels are pinned, and how many rows of tabs the bar has. */
+  pinsOf: (panels: readonly string[]) => number;
+  tabRows: (panels: readonly string[]) => 1 | 2;
 }
 
-/** The pixels a fit measures by. */
-export function sizingOf({ rem = BASE_REM, rows, height, leastTab }: Fit = {}): Sizing {
+/** The pixels a fit measures by, and the pins of `state`. */
+export function sizingOf(
+  { rem = BASE_REM, rows, height, leastTab, pinned }: Fit,
+  state: Pick<Layout, 'pinned'>,
+): Sizing {
+  const px = pixels(rem);
+  const width = pinnedWidth(pinned?.size);
+  const pinsOf = (panels: readonly string[]) =>
+    panels.filter((panel) => isPinned(state, panel)).length;
+  const tabRows = (panels: readonly string[]) => rowsOf(panels.length, pinsOf(panels), pinned);
   return {
-    px: pixels(rem),
+    px,
     rows: (group) => (rows?.(group) ?? 0) * rem,
     height: (group) => {
       const own = height?.(group);
-      return own === undefined ? undefined : Math.ceil(own * rem);
+      const more = px.row * (tabRows(group.panels) - 1);
+      return own === undefined ? undefined : Math.ceil(own * rem) + more;
     },
     leastTab: (panels) => (leastTab?.(panels) ?? metrics.minTab) * rem,
+    pinnedTab: width === undefined ? undefined : width * rem,
+    pinsOf,
+    tabRows,
   };
 }
 
@@ -220,13 +271,20 @@ function stripOf(node: LayoutNode, rect: Rect, context: Placing, squeeze: boolea
 
 function placeGroup(node: Group, rect: Rect, context: Placing): void {
   const { out, parent, state, bars, sizing } = context;
-  const { strip, body, bar, page, tabs } = tabbed(rect, node.panels, node.active, bars, sizing);
+  const { strip, body, bar, page, tabs, pins } = tabbed(
+    rect,
+    node.panels,
+    node.active,
+    bars,
+    sizing,
+  );
   out.groups.push({
     id: node.id,
     strip,
     body,
     bar,
     tabs,
+    pins,
     active: node.active,
     canCollapse: canCollapse(state, node.id),
     stack: parent && { splitId: parent.id, dir: parent.dir },
@@ -305,55 +363,13 @@ function place(node: LayoutNode, rect: Rect, context: Placing, squeeze = false):
   }
 }
 
-/** Where an open drawer of `size` pixels is drawn at its edge of the area. */
-export function drawerRect(edge: Edge, size: number, area: Rect): Rect {
-  if (edge === 'left') {
-    return { ...area, w: size };
-  }
-  if (edge === 'right') {
-    return { ...area, x: area.x + area.w - size, w: size };
-  }
-  return { ...area, y: area.y + area.h - size, h: size };
-}
-
-function railRect(edge: Edge, box: Rect, area: Rect, s: number): Rect {
-  if (edge === 'left') {
-    return { ...box, w: s };
-  }
-  if (edge === 'right') {
-    return { ...box, x: box.x + box.w - s, w: s };
-  }
-  return { ...area, y: box.y + box.h - s, h: s };
-}
-
-function resizeRect(edge: Edge, rect: Rect, band: number): Rect {
-  if (edge === 'left') {
-    return { ...rect, x: rect.x + rect.w, w: band };
-  }
-  if (edge === 'right') {
-    return { ...rect, x: rect.x - band, w: band };
-  }
-  return { ...rect, y: rect.y - band, h: band };
-}
-
-/** The main area: the box, less the strips of the drawers that hold something. */
-function mainArea(state: Layout, box: Rect, s: number): Rect {
-  const rail = (edge: Edge) => (state.drawers[edge].panels.length > 0 ? s : 0);
-  return {
-    x: box.x + rail('left'),
-    y: box.y,
-    w: box.w - rail('left') - rail('right'),
-    h: box.h - rail('bottom'),
-  };
-}
-
 /**
  * Turns a state into pixels inside `box`: the one place that works out sizes. `fit` holds the
  * panels with a browser bar, what the window does short of room, the page's rem, and what each
  * group's rows need.
  */
 export function computeRects(state: Layout, box: Rect, fit: Fit = {}): Rects {
-  const sizing = sizingOf(fit);
+  const sizing = sizingOf(fit, state);
   const { px } = sizing;
   const bars = fit.bars ?? new Set<string>();
   const area = mainArea(state, box, px.row);

@@ -6,6 +6,7 @@
  */
 import { locate, removePanel } from './layout.ts';
 import type { Bounds, Layout, Popped } from './layout.ts';
+import { isPinned, pinByPlace } from './layout-holder.ts';
 import { canPopOut, fromOf, poppedOf, windowOf } from './layout-popped.ts';
 
 /** A window of its own, by its name: its tabs, the one it shows, and where it is. */
@@ -37,6 +38,12 @@ export function windowHolding(state: Layout, panel: string) {
   return popped && poppedWindows(state).find(({ name }) => name === windowOf(popped));
 }
 
+/** The tabs of one window with the pinned ones first. */
+export const poppedInOrder = (state: Layout, tabs: readonly Popped[]): Popped[] => [
+  ...tabs.filter(({ panel }) => isPinned(state, panel)),
+  ...tabs.filter(({ panel }) => !isPinned(state, panel)),
+];
+
 /** The popped list with one window's tabs showing only `panel`. */
 const showing = (popped: Popped[], name: string, panel: string) =>
   popped.map((each) => {
@@ -57,7 +64,8 @@ export function showInWindow(state: Layout, panel: string): Layout {
  * Moves a tab into a window of its own that is open, at `index` among its tabs or at the end, and
  * shows it there: a panel from the window, or a tab from another window, which keeps where it
  * came from. A tab its place keeps itself, as an open document, comes with where it came from,
- * and stays out without it. A panel the window can't spare stays.
+ * and stays out without it. A panel the window can't spare stays. The place among the pinned tabs
+ * pins the tab or unpins it, as in a group.
  */
 export function joinWindow(
   state: Layout,
@@ -88,8 +96,14 @@ export function joinWindow(
   const left = state.popped.filter((each) => each !== away);
   const first = left.findIndex((each) => windowOf(each) === name);
   const tabs = left.filter((each) => windowOf(each) === name);
+  const next = { ...state };
+  if (index !== undefined) {
+    const held = tabs.map((each) => each.panel);
+    pinByPlace(next, held, panel, index);
+  }
   tabs.splice(index ?? tabs.length, 0, joined);
+  const inOrder = poppedInOrder(next, tabs);
   const others = left.filter((each) => windowOf(each) !== name);
-  others.splice(first, 0, ...tabs);
-  return removePanel({ ...state, popped: showing(others, name, panel) }, panel);
+  others.splice(first, 0, ...inOrder);
+  return removePanel({ ...next, popped: showing(others, name, panel) }, panel);
 }

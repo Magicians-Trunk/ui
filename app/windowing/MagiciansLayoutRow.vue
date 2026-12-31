@@ -23,7 +23,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
 const row = useTemplateRef<HTMLElement>('row');
 const namesFit = useNamesFit(
   row,
-  () => props.layouts.map(({ id, label }) => ({ id, title: label })),
+  () => props.layouts.map(({ id, icon, label }) => ({ id, title: label, symbol: icon })),
   () => props.used,
 );
 const each = computed(() =>

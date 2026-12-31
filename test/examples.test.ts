@@ -63,6 +63,24 @@ const tabs = () =>
     [...list.querySelectorAll('[role=tab]')].map((tab) => tab.textContent?.trim()),
   );
 
+/** The names of the chosen tabs on a tab bar of the Windowing example. */
+const chosenOn = (bar: string) =>
+  [...named('[role=tablist]', bar)!.querySelectorAll('[role=tab][aria-selected=true]')].map((tab) =>
+    tab.textContent?.trim(),
+  );
+
+/** Clicks a tab with the pointer, with a key held. */
+async function clickHolding(held: MouseEventInit, name: string) {
+  const tab = named('[role=tab]', name)!;
+  const init = { bubbles: true, button: 0, detail: 1, ...held };
+  tab.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 1 }));
+  tab.dispatchEvent(new MouseEvent('mousedown', init));
+  tab.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerId: 1 }));
+  tab.dispatchEvent(new MouseEvent('mouseup', init));
+  tab.dispatchEvent(new MouseEvent('click', init));
+  await pass();
+}
+
 /** Drags a tab to a point of the window. */
 const drag = (tab: string, x: number, y: number) => dragFrom(named('[role=tab]', tab)!, x, y);
 
@@ -151,6 +169,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   for (const page of pages.splice(0)) {
     page.unmount();
   }
@@ -313,6 +332,18 @@ describe('the Windowing example', () => {
   it('shows a tab that the person chooses', async () => {
     const page = await shown(WorkbenchExample);
     await press('Notes', '[role=tab]');
+    expect(page.get('#pane-editor').text()).toContain('Made-up contents of Notes.');
+  });
+
+  it.each([
+    ['Command', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+  ])('chooses a tab with others by a click with %s, and shows it', async (_key, held) => {
+    vi.spyOn(globalThis.navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const page = await shown(WorkbenchExample);
+    expect(chosenOn('Editor')).toEqual(['Page']);
+    await clickHolding(held, 'Notes');
+    expect(chosenOn('Editor')).toEqual(['Page', 'Notes']);
     expect(page.get('#pane-editor').text()).toContain('Made-up contents of Notes.');
   });
 

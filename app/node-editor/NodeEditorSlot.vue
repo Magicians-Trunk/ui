@@ -19,11 +19,3 @@ const shows = computed(() => editor.carried === props.node);
     data-move-slot
   />
 </template>
-
-<style>
-.move-slot {
-  border-color: var(--stage, var(--ui-primary));
-  background: color-mix(in oklab, var(--stage, var(--ui-primary)) 10%, transparent);
-  translate: calc(var(--carried-x, 0px) * -1) calc(var(--carried-y, 0px) * -1);
-}
-</style>

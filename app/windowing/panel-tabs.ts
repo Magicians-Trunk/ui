@@ -3,6 +3,27 @@ import { metrics } from './sizes.ts';
 /** Which side of another tab a moved one goes. */
 export type TabSide = 'before' | 'after';
 
+/**
+ * How wide a pinned tab is: `normal` as any other tab, `shrink` with a part of its name, or
+ * `compact` with its symbol or its first letter alone.
+ */
+export type PinnedSize = 'normal' | 'shrink' | 'compact';
+
+/** How a tab bar shows its pinned tabs. With nothing said, as other tabs, in the one row. */
+export interface PinnedLook {
+  size?: PinnedSize;
+  /** Whether they have a row of their own over the other tabs, while the bar has both. */
+  ownRow?: boolean;
+}
+
+/** The width of a pinned tab, in rem, where its size is not that of any other tab. */
+export const pinnedWidth = (size: PinnedSize = 'normal'): number | undefined =>
+  ({ normal: undefined, shrink: metrics.shrunkTab, compact: metrics.compactTab })[size];
+
+/** How many rows a bar of `count` tabs has, `pins` of them pinned. */
+export const rowsOf = (count: number, pins: number, { ownRow }: PinnedLook = {}): 1 | 2 =>
+  ownRow && pins > 0 && pins < count ? 2 : 1;
+
 /** A tab on a place's tab strip (`MagiciansPanelTabs`). */
 export interface PanelTab {
   /** The panel the tab shows. */
@@ -21,6 +42,11 @@ export interface PanelTab {
    * in italics after an eye, and a screen reader hears "Preview." A group has one at most.
    */
   preview?: boolean;
+  /**
+   * Whether the person pinned it. It stands before the tabs that are not pinned, with a pin in place
+   * of its close button, and a screen reader hears "Pinned."
+   */
+  pinned?: boolean;
   /** Where the tab goes in the strip, when the frame has worked it out. */
   place?: Record<string, string>;
   /** Whether its page still loads, which shows a skeleton for its name. */
@@ -29,7 +55,7 @@ export interface PanelTab {
   icon?: { name: string; label: string; error?: boolean };
   /**
    * The icon before its name. It stands for the tab while the strip has no room for every name in
-   * full, if each of its tabs has one. Its name is then its accessible name and starts its tooltip.
+   * full. Its name is then its accessible name and starts its tooltip.
    */
   symbol?: string;
   /** Whether the tab has a close button. */

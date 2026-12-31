@@ -108,6 +108,21 @@ export const Buttons: StoryObj<typeof MagiciansPanelTabs> = {
   }),
 };
 
+/** The first two tabs, which the person chose together. A close, a move or a drag acts on both. */
+export const SeveralChosen: StoryObj<typeof MagiciansPanelTabs> = {
+  args: {
+    label: 'Open documents',
+    active: 'draft',
+    focused: 'draft',
+    chosen: ['draft', 'notes'],
+    tabs: [
+      { id: 'draft', title: 'Chapter One', says: 'Shows Chapter One', closable: true },
+      { id: 'notes', title: 'Notes', says: 'Shows Notes', closable: true },
+      { id: 'history', title: 'History', says: 'Shows History', closable: true },
+    ],
+  },
+};
+
 /** The button that adds a tab, right after the last one. */
 export const WithAdd: StoryObj<typeof MagiciansPanelTabs> = {
   args: {
@@ -128,4 +143,40 @@ export const WithAdd: StoryObj<typeof MagiciansPanelTabs> = {
         </template>
       </MagiciansPanelTabs>`,
   }),
+};
+
+/** Two pinned tabs, then five others. */
+const PINNED = [
+  { id: 'plan', title: 'Garden plan', says: 'Shows Garden plan', pinned: true, closable: true },
+  { id: 'log', title: 'Log', symbol: 'i-lucide-history', pinned: true, closable: true },
+  ...['Spring', 'Summer', 'Soil', 'Seeds', 'Water'].map((title) => ({
+    id: title.toLowerCase(),
+    title,
+    says: `Shows ${title}`,
+    closable: true,
+  })),
+];
+
+/**
+ * Two pinned tabs, each with a pin in place of its close button. They stay in sight as the others scroll
+ * under them.
+ */
+export const Pinned: StoryObj<typeof MagiciansPanelTabs> = {
+  args: { label: 'Open documents', active: 'water', focused: 'water', tabs: PINNED },
+  decorators: [() => ({ template: '<div class="w-lg"><story /></div>' })],
+};
+
+/** Each pinned tab shows a part of its name. */
+export const PinnedSmaller: StoryObj<typeof MagiciansPanelTabs> = {
+  args: { ...Pinned.args, pinned: { size: 'shrink' } },
+};
+
+/** Each pinned tab shows its symbol, or the first letter of its name. */
+export const PinnedCompact: StoryObj<typeof MagiciansPanelTabs> = {
+  args: { ...Pinned.args, pinned: { size: 'compact' } },
+};
+
+/** The pinned tabs have a row of their own over the others. */
+export const PinnedRow: StoryObj<typeof MagiciansPanelTabs> = {
+  args: { ...Pinned.args, pinned: { ownRow: true } },
 };

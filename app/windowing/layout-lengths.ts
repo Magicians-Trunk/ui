@@ -40,7 +40,8 @@ export function leastOf(node: LayoutNode, dir: Direction, sizing: Sizing): numbe
   if (node.type === 'group') {
     return dir === 'row'
       ? px.least
-      : (sizing.height(node) ?? Math.max(px.least, px.row + sizing.rows(node)));
+      : (sizing.height(node) ??
+          Math.max(px.least, px.row * sizing.tabRows(node.panels) + sizing.rows(node)));
   }
   const open = openIn(node);
   if (node.dir !== dir) {

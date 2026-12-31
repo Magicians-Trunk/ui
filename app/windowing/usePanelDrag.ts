@@ -7,16 +7,24 @@ import { windowRects } from './window-rects.ts';
 import type { WindowFit } from './window-rects.ts';
 import { dropTargetAt } from './layout-drag.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
-import { afterLeaving } from './split-window.ts';
-import { describeDrop, LEAVES } from './drag.ts';
+import { afterLeaving, groupOf } from './split-window.ts';
+import { carriedName, COPY_LEAVES, describeDrop, LEAVES } from './drag.ts';
+import { movePanels, splitsItself } from './layout-several.ts';
 import type { DropPicture } from './drag.ts';
 import { followPress, isElement } from './follow-press.ts';
 import type { Point } from './follow-press.ts';
 import { drawnTabs } from './drawn-tabs.ts';
 import { WIDE } from './sizes.ts';
 
-/** What a drag carries: one panel by its tab, or a whole group by its tab bar. */
-export type Carried = { kind: 'panel'; panel: string } | { kind: 'group'; groupId: string };
+/** The panel of the tab pressed, and those of all the tabs chosen with it, itself among them. */
+export interface CarriedTabs {
+  kind: 'panel';
+  panel: string;
+  panels: readonly string[];
+}
+
+/** What a drag carries: the tab pressed, with any chosen with it, or a whole group by its tab bar. */
+export type Carried = CarriedTabs | { kind: 'group'; groupId: string };
 
 /** What a drag of a panel works on. */
 export interface PanelDragOptions {
@@ -27,12 +35,23 @@ export interface PanelDragOptions {
   title: (panel: string) => string;
   /** A group's name, as the drop says where the panel will land. */
   groupName: (layout: Layout, groupId: string) => string;
-  /** Where a carried panel may land, if not everywhere. */
-  rules?: (panel: string) => DropRules;
+  /** The panels that a drag of a tab carries, where the person chose several (`useChosenTabs`). */
+  carries?: (panel: string) => readonly string[];
+  /**
+   * What makes a copy of a tab, for a drop with the copy key held (`Point.copies`): whether a panel
+   * can have one, and what opens it and gives its panel, for the drop to land. With nothing said, and
+   * for a panel that can't, such a drop moves the tab.
+   */
+  copies?: { may: (panel: string) => boolean; make: (panel: string) => string };
+  /** Where a carried panel may land, if not everywhere, by it and by all that the drag carries. */
+  rules?: (panel: string, all: readonly string[]) => DropRules;
   /** Where a thing brought from outside the layout may land, if not everywhere. */
   bringRules?: DropRules;
-  /** The layout a drop makes. With nothing said, it moves the panel there. */
-  land?: (layout: Layout, panel: string, target: DropTarget) => Layout;
+  /**
+   * The layout a drop makes of one panel. A copy lands in place of `was`, which stays. With nothing
+   * said, it moves the panel there.
+   */
+  land?: (layout: Layout, panel: string, target: DropTarget, was: string) => Layout;
   /**
    * Chooses a tab dropped in the window, as a click on its tab does, once it has landed as its
    * group's active tab. With nothing said, the layout's active tab is all.
@@ -45,10 +64,10 @@ export interface PanelDragOptions {
    */
   leave?: (what: Carried, at: Point) => void;
   /**
-   * Where a tab dropped outside the window lands instead: another window of the app's, under that
+   * Where tabs dropped outside the window land instead: another window of the app's, under that
    * point on the screen, with what a drop there does in words. With nothing there, it leaves.
    */
-  elsewhere?: (panel: string, at: Point) => Elsewhere | undefined;
+  elsewhere?: (what: CarriedTabs, at: Point) => Elsewhere | undefined;
 }
 
 /**
@@ -57,7 +76,7 @@ export interface PanelDragOptions {
  */
 export interface Elsewhere {
   says: string;
-  /** Drops the carried tab in that window. */
+  /** Drops the carried tabs in that window. */
   drop: () => void;
   window: string;
 }
@@ -97,41 +116,70 @@ function pressedAway(event: PointerEvent) {
 }
 
 /**
+ * Whether a drop on a target copies the tab. Among the tabs of its own group, it moves there, as in
+ * VS Code.
+ */
+function copiesTo(
+  { layout, copies }: PanelDragOptions,
+  what: Carried,
+  at: Point,
+  target?: DropTarget,
+) {
+  if (what.kind === 'group' || !at.copies || copies?.may(what.panel) !== true) {
+    return false;
+  }
+  const own = groupOf(toRaw(layout.value), what.panel)?.id;
+  return !(target?.kind === 'tab' && target.groupId === own);
+}
+
+/** Where the carried would land at a point, by the layout of now. Nothing on its own group. */
+function hitOf(options: PanelDragOptions, what: Carried, at: Point): DropHit | undefined {
+  const { layout, fit, rules } = options;
+  const now = toRaw(layout.value);
+  const lead = leadOf(now, what);
+  if (lead === null) {
+    return undefined;
+  }
+  const all = what.kind === 'panel' ? what.panels : [lead];
+  const rects = drawnTabs(windowRects(now, fit()));
+  const hitFor = (panel: string) => dropTargetAt(now, rects, panel, at.x, at.y, rules?.(lead, all));
+  if (what.kind === 'panel') {
+    // A copy can go beside a tab alone in its group, so nothing there is the tab's own.
+    const copy = copiesTo(options, what, at) ? hitFor('') : undefined;
+    if (copy && copiesTo(options, what, at, copy.target)) {
+      return copy;
+    }
+    const moved = hitFor(lead);
+    return moved && splitsItself(now, all, moved.target) ? undefined : moved;
+  }
+  const hit = hitFor(lead);
+  const target = hit?.target;
+  if (target && joinsAway(now, what.groupId, target)) {
+    return undefined;
+  }
+  return target && 'groupId' in target && target.groupId === what.groupId ? undefined : hit;
+}
+
+/**
  * Where a carried tab or group would land, what it is called, whether it leaves the window, and
  * what the window shows of it.
  */
-function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: PanelDragOptions) {
-  /** Where the carried would land at a point, by the layout of now. Nothing on its own group. */
-  function dropAt(what: Carried, at: Point): DropHit | undefined {
-    const now = toRaw(layout.value);
-    const lead = leadOf(now, what);
-    if (lead === null) {
-      return undefined;
-    }
-    const hit = dropTargetAt(
-      now,
-      drawnTabs(windowRects(now, fit())),
-      lead,
-      at.x,
-      at.y,
-      rules?.(lead),
-    );
-    const target = hit?.target;
-    if (what.kind === 'group' && target && joinsAway(now, what.groupId, target)) {
-      return undefined;
-    }
-    const own = what.kind === 'group' && target && 'groupId' in target;
-    return own && target.groupId === what.groupId ? undefined : hit;
-  }
+function dropFinder(options: PanelDragOptions) {
+  const { layout, fit, title, groupName, rules, leave, elsewhere } = options;
+  const dropAt = (what: Carried, at: Point) => hitOf(options, what, at);
 
   /** Whether a panel may leave the window, and a group, while each of its panels may. */
-  const may = (panel: string) => rules?.(panel).leaves !== false;
+  const may = (panel: string, all: readonly string[]) => rules?.(panel, all).leaves !== false;
   const mayLeave = (what: Carried) => {
     if (what.kind === 'panel') {
-      return may(what.panel);
+      return what.panels.every((panel) => may(panel, what.panels));
     }
     const node = find(toRaw(layout.value), what.groupId)?.node;
-    return node?.type === 'group' && node.panels.length > 0 && node.panels.every(may);
+    return (
+      node?.type === 'group' &&
+      node.panels.length > 0 &&
+      node.panels.every((panel) => may(panel, [panel]))
+    );
   };
 
   /** Whether a release at a point leaves the window, for the app to give it one of its own. */
@@ -143,13 +191,11 @@ function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: 
    * press began in one. That window is in front, so the windows of their own come first.
    */
   const awayAt = (what: Carried, at: Point, front: boolean) =>
-    what.kind === 'panel' && (front || !inside(fit().box, at))
-      ? elsewhere?.(what.panel, at)
-      : undefined;
+    what.kind === 'panel' && (front || !inside(fit().box, at)) ? elsewhere?.(what, at) : undefined;
 
   const named = (what: Carried) => {
     if (what.kind === 'panel') {
-      return title(what.panel);
+      return carriedName(what.panels, title);
     }
     const lead = leadOf(toRaw(layout.value), what);
     return lead ? title(lead) : groupName(toRaw(layout.value), what.groupId);
@@ -160,8 +206,14 @@ function dropFinder({ layout, fit, title, groupName, rules, leave, elsewhere }: 
     const now = toRaw(layout.value);
     const away = awayAt(what, at, front);
     const hit = away ? undefined : dropAt(what, at);
-    const stays = what.kind === 'panel' ? afterLeaving(now, what.panel) : now;
-    const says = leaving(what, at) ? LEAVES : describeDrop(hit, (id) => groupName(stays, id));
+    const copies = copiesTo(options, what, at, hit?.target);
+    const goes = what.kind === 'panel' && !copies ? what.panels : [];
+    const stays = goes.reduce(afterLeaving, now);
+    const says = leaving(what, at)
+      ? copies
+        ? COPY_LEAVES
+        : LEAVES
+      : describeDrop(hit, (id) => groupName(stays, id), copies);
     return {
       rect: hit?.rect,
       marker: hit?.marker,
@@ -220,6 +272,32 @@ const bringing = (
   letGo: clear,
 });
 
+/** Lands the carried tabs, or copies of them, and gives the panel that then shows. */
+function landAll(
+  { layout, land = movePanel, copies }: PanelDragOptions,
+  { panel, panels }: CarriedTabs,
+  target: DropTarget,
+  copied: boolean,
+) {
+  const was = new Map(
+    panels.map((each) => [copied && copies!.may(each) ? copies!.make(each) : each, each]),
+  );
+  const lead = [...was].find(([, each]) => each === panel)![0];
+  layout.value = movePanels(toRaw(layout.value), [...was.keys()], target, lead, (now, each, to) =>
+    land(now, each, to, was.get(each)!),
+  );
+  return lead;
+}
+
+/** What a drag carries: the panel of the tab pressed, those of all its tabs, or a whole group. */
+const carriedParts = (carried: Ref<Carried | undefined>) => ({
+  carriedPanel: computed(() => (carried.value?.kind === 'panel' ? carried.value.panel : undefined)),
+  carriedPanels: computed(() => (carried.value?.kind === 'panel' ? carried.value.panels : [])),
+  carriedGroup: computed(() =>
+    carried.value?.kind === 'group' ? carried.value.groupId : undefined,
+  ),
+});
+
 /**
  * A drag of a tab, or of a whole editor group, to anywhere in a window of free splits
  * (`windowing/split-window.ts`), on the one press follower (`windowing/follow-press.ts`). A press
@@ -231,10 +309,11 @@ const bringing = (
  * Over another window of the app's, the drop's words show in that window. Escape, or a release where
  * nothing takes it, leaves everything as it was. Only a wide window takes a drop: a narrow one
  * slides its groups over the document instead. A tab in a window of its own carries whatever that
- * window's width, while this window, which takes the drop, is wide.
+ * window's width, while this window, which takes the drop, is wide. A press on one of several chosen
+ * tabs carries them all, and a drop with the copy key held leaves the tabs and lands copies.
  */
 export function usePanelDrag(options: PanelDragOptions) {
-  const { layout, land = movePanel, leave, choose } = options;
+  const { layout, leave, choose } = options;
   const { dropAt, leaving, awayAt, pictured } = dropFinder(options);
   /** What a drag carries, while one does. */
   const carried = ref<Carried>();
@@ -266,13 +345,12 @@ export function usePanelDrag(options: PanelDragOptions) {
     if (!hit) {
       return;
     }
-    const now = toRaw(layout.value);
     if (what.kind === 'group') {
-      layout.value = moveGroup(now, what.groupId, hit.target);
+      layout.value = moveGroup(toRaw(layout.value), what.groupId, hit.target);
       return;
     }
-    layout.value = land(now, what.panel, hit.target);
-    choose?.(what.panel);
+    const shows = landAll(options, what, hit.target, copiesTo(options, what, at, hit.target));
+    choose?.(shows);
   }
 
   /** Follows a press: a click stays one, and a drag carries what it pressed. */
@@ -294,26 +372,19 @@ export function usePanelDrag(options: PanelDragOptions) {
     });
   }
 
+  const carriesOf = (panel: string) => options.carries?.(panel) ?? [panel];
+
   /** Follows a press on a panel's tab. */
   const press = (event: PointerEvent, panel: string, click?: () => void) =>
-    follow(event, { kind: 'panel', panel }, click);
+    follow(event, { kind: 'panel', panel, panels: carriesOf(panel) }, click);
 
   /** Follows a press on the empty part of a group's tab bar, which carries the whole group. */
   const pressGroup = (event: PointerEvent, groupId: string) =>
     follow(event, { kind: 'group', groupId });
 
-  /** The panel whose tab a drag carries, and the group a drag carries whole, while one does. */
-  const carriedPanel = computed(() =>
-    carried.value?.kind === 'panel' ? carried.value.panel : undefined,
-  );
-  const carriedGroup = computed(() =>
-    carried.value?.kind === 'group' ? carried.value.groupId : undefined,
-  );
-
   return {
     carried,
-    carriedPanel,
-    carriedGroup,
+    ...carriedParts(carried),
     picture,
     press,
     pressGroup,

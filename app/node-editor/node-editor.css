@@ -1,0 +1,93 @@
+/* The look of a network, its nodes, wires, frames and arrows. It is in the theme, and not in the
+   components: a tab in a window of its own is drawn by the window that popped it, and that window's
+   page has the theme, but never the styles that load with a component. */
+/* Vue Flow's own styles, which its nodes, wires and map need to draw. */
+@import '@vue-flow/core/dist/style.css';
+@import '@vue-flow/core/dist/theme-default.css';
+@import '@vue-flow/minimap/dist/style.css';
+
+/* A wire of a stage keeps its width on the screen, so it shows zoomed out too. */
+.staged-network .vue-flow__edge-path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2;
+}
+/* What a wire says stands over the wire, and grows as the network zooms out. */
+.staged-network .vue-flow__edge-textbg {
+  display: none;
+}
+.staged-network .vue-flow__edge-text {
+  font-size: min(0.75rem / var(--zoom), 1.5rem);
+  fill: var(--ui-text-toned);
+  stroke: var(--ui-bg);
+  stroke-width: 0.25em;
+  paint-order: stroke;
+  translate: 0 -0.8em;
+}
+
+/*
+ * What the lit path leaves out fades. What has the keyboard's focus stays clear, and so does a place
+ * that something of the app's is carried over, which the app marks with `data-over`.
+ */
+[data-lit] [data-node]:not([data-on], :has(:focus-visible, [data-over])),
+[data-lit]
+  [data-in-part]
+  [data-item]:not([data-on], :has(:focus-visible), :focus-visible, [data-over]),
+[data-lit] [data-frame]:not([data-on]) > .stage-heading:not(:has(:focus-visible)),
+[data-lit] .stage-arrow:not(:focus-visible) {
+  opacity: 0.3;
+}
+[data-lit] [data-wire]:not([data-on]) {
+  opacity: 0.15;
+}
+[data-lit] [data-wire][data-on] .vue-flow__edge-path {
+  stroke-width: 3;
+}
+
+/* The node that the person carries follows the pointer, and the others make room for it. */
+.staged-network .carried-node {
+  translate: var(--carried-x, 0) var(--carried-y, 0);
+}
+.staged-network .carried-node [data-node] {
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.35);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .network-moving .vue-flow__node:not(.carried-node) {
+    transition: transform 0.16s;
+  }
+}
+
+/* The edge keeps its width on the screen as the network zooms out. */
+.stage-frame {
+  border-width: max(0.125rem, 0.0625rem / var(--zoom));
+  --line: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
+  border-color: color-mix(in oklab, var(--line) var(--stage-edge-share), var(--ui-bg));
+  background: color-mix(in oklab, var(--stage) 5%, var(--ui-bg));
+}
+/* The stage's colour, mixed with the text's own, so a pale or a dark one still reads. */
+.stage-heading {
+  color: color-mix(in oklab, var(--stage) 40%, var(--ui-text-highlighted));
+}
+
+.stage-arrow {
+  fill: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
+}
+.stage-arrow:hover {
+  background: color-mix(in oklab, var(--stage) 20%, transparent);
+}
+
+[data-node][data-staged] {
+  border-top: 0.25rem solid
+    color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
+}
+
+.move-slot {
+  border-color: var(--stage, var(--ui-primary));
+  background: color-mix(in oklab, var(--stage, var(--ui-primary)) 10%, transparent);
+  translate: calc(var(--carried-x, 0px) * -1) calc(var(--carried-y, 0px) * -1);
+}
+
+/* The places that the buttons stand for change while the person moves a node. */
+.network-moving .add-buttons {
+  visibility: hidden;
+}

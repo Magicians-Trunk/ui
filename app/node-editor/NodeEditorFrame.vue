@@ -169,17 +169,3 @@ const fixed = computed(() => props.node.unavailable ?? editor.readOnly);
     />
   </div>
 </template>
-
-<style>
-/* The edge keeps its width on the screen as the network zooms out. */
-.stage-frame {
-  border-width: max(0.125rem, 0.0625rem / var(--zoom));
-  --line: color-mix(in oklab, var(--stage) var(--stage-share), var(--ui-text-highlighted));
-  border-color: color-mix(in oklab, var(--line) var(--stage-edge-share), var(--ui-bg));
-  background: color-mix(in oklab, var(--stage) 5%, var(--ui-bg));
-}
-/* The stage's colour, mixed with the text's own, so a pale or a dark one still reads. */
-.stage-heading {
-  color: color-mix(in oklab, var(--stage) 40%, var(--ui-text-highlighted));
-}
-</style>

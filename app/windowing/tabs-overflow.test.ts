@@ -368,3 +368,11 @@ describe('a list of tabs of the app', () => {
     expect(listOf(bar).scrollLeft).toBe(0);
   });
 });
+
+it('measures nothing once its window has closed', async () => {
+  const bar = await mountBar();
+  // A page loses its window as that closes.
+  document.implementation.createHTMLDocument().body.append(bar.element);
+  await bar.setProps({ tabs: tabs.slice(1) });
+  expect(bar.findAll('[role=tab]')).toHaveLength(tabs.length - 1);
+});

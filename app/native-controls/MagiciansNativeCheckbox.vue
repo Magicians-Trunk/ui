@@ -54,6 +54,8 @@ async function ticked() {
   }
   await nextTick();
   shown.checked = props.modelValue;
+  // A press clears the dash of a box that is partly on, also where the page above takes no tick.
+  shown.indeterminate = attrs.indeterminate === true;
 }
 </script>
 

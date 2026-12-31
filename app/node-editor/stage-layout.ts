@@ -10,7 +10,7 @@ import type { HeldNode, LaidOutNetwork, PlacedNode } from './expand.ts';
 import { EDITOR_NODE_TYPE, MUTED_NODE, inOrder, kindOf, stageLine, toEdges } from './network.ts';
 import type { Network } from './network.ts';
 import { columnsOf, sidesIn, uncovered } from './stage-columns.ts';
-import { wireWay } from './stage-wires.ts';
+import { leadAside, wireWay } from './stage-wires.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
 /** The Vue Flow node types that a frame and a fat arrow draw as. */
@@ -98,7 +98,7 @@ export interface StageLayout {
 export interface DrawnWire {
   /** Whether the wire goes from one stage to another, so it draws only on the lit path. */
   crosses: boolean;
-  /** The points that the wire goes through, where it goes round the boxes between two stages. */
+  /** The points that the wire goes through, where it goes round boxes that stand in its way. */
   way?: XYPosition[];
 }
 
@@ -290,6 +290,7 @@ function drawWires(laid: LaidOutNetwork, wires: EditorWire[], given: StageLayout
     stages: between * given.rem,
     margin: STAGE_ROOM.margin * given.rem,
   };
+  leadAside(laid, rects, room.columns);
   for (const wire of wires) {
     const [from, to] = [wire.from, wire.to].map(({ node }) => framesRound(node, laid.holders));
     const stage = laid.holders.get(from!.at(-1) ?? '');

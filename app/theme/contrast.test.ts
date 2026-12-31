@@ -223,3 +223,19 @@ describe('the frame, the arrow and the icon of a stage', () => {
     expect(shareOf('--stage-share', 'dark')).toBe(1);
   });
 });
+
+describe('the focus ring of a control that the person cannot use', () => {
+  const ring = "[aria-disabled='true']:not([role='tab']):focus-visible";
+  it('draws at full strength, as every ring does, and dims only what the control holds', () => {
+    expect(declared(LAYER, ring, false).get('opacity')).toBe('1');
+    expect(declared(LAYER, `${ring} > *`, false).get('opacity')).toBe(
+      'var(--disabled-opacity, 0.75)',
+    );
+  });
+
+  it('dims what the control holds as little as the control, where the person asks for more contrast', () => {
+    const control = declared(LAYER, "[aria-disabled='true']", true).get('opacity');
+    expect(control).toBe('var(--disabled-opacity, 0.9)');
+    expect(declared(LAYER, `${ring} > *`, true).get('opacity')).toBe(control);
+  });
+});

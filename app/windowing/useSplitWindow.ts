@@ -56,6 +56,8 @@ export interface SplitWindowOptions {
   height?: WindowFit['height'];
   /** The least width, in rem, of a tab in a bar of these panels, as `leastTabOf` gives it. */
   leastTab?: WindowFit['leastTab'];
+  /** How the tab bars show their pinned tabs. With nothing said, as other tabs. */
+  pinned?: () => WindowFit['pinned'];
   /** The height, in rem, of the window's own title bar over the panels. With nothing said, none. */
   titleBar?: number;
 }
@@ -186,7 +188,14 @@ const UNMEASURED = { w: 1024, h: 768 };
  * one at a time, from the strip it leaves at its edge. The panels share the whole window. What the
  * groups hold, and where the layout lives, are the app's.
  */
-export function useSplitWindow({ layout, keep, fold, titleBar = 0, ...sizes }: SplitWindowOptions) {
+export function useSplitWindow({
+  layout,
+  keep,
+  fold,
+  pinned,
+  titleBar = 0,
+  ...sizes
+}: SplitWindowOptions) {
   const top = titleBar * BASE_REM;
   const box = ref({ x: 0, y: top, w: UNMEASURED.w, h: UNMEASURED.h - top });
   const remPx = ref(BASE_REM);
@@ -200,6 +209,7 @@ export function useSplitWindow({ layout, keep, fold, titleBar = 0, ...sizes }: S
     keep: keep(),
     rem: remPx.value,
     ...sizes,
+    pinned: pinned?.(),
   });
   const room = computed(() => ({ keep: keep(), fold: fold() }));
   const rects = computed(() => windowRects(layout.value, fit()));
@@ -223,11 +233,6 @@ export function useSplitWindow({ layout, keep, fold, titleBar = 0, ...sizes }: S
     globalThis.addEventListener('resize', resized);
   });
   onBeforeUnmount(() => globalThis.removeEventListener('resize', resized));
-
-  /** Whether the group a panel is in shows as its strip (`foldedComputed`). */
-  const foldedOf = (panel: () => string) => foldedComputed(layout, rects, fit, panel);
-  /** Whether the group a panel is in slides over a narrow window (`overComputed`). */
-  const overOf = (panel: () => string) => overComputed(layout, over, panel);
 
   /**
    * Shows a panel in the window. Beside a wide window its group comes back with it as the tab that
@@ -259,8 +264,10 @@ export function useSplitWindow({ layout, keep, fold, titleBar = 0, ...sizes }: S
     wide,
     over,
     groups,
-    foldedOf,
-    overOf,
+    /** Whether the group a panel is in shows as its strip (`foldedComputed`). */
+    foldedOf: (panel: () => string) => foldedComputed(layout, rects, fit, panel),
+    /** Whether the group a panel is in slides over a narrow window (`overComputed`). */
+    overOf: (panel: () => string) => overComputed(layout, over, panel),
     /** Shows a panel in the window, with its group beside a wide window or over a narrow one. */
     showPlaced,
   };

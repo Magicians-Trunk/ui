@@ -5,7 +5,8 @@ import { usePanelDrag } from './usePanelDrag.ts';
 import type { Layout } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import { groupOf, paneId } from './split-window.ts';
-import { groupsOf, movePanel } from './layout.ts';
+import { COPY_LEAVES } from './drag.ts';
+import { addPanel, groupsOf, movePanel } from './layout.ts';
 import { BASE_REM, pixels } from './sizes.ts';
 import { first } from '../../test/split-app.ts';
 
@@ -25,10 +26,17 @@ function dragging(
     rules = () => ({ drawers: false, splits: true }),
     choose,
     groupName = (_, id) => `<${id}>`,
-  }: Partial<Pick<Options, 'land' | 'leave' | 'rules' | 'choose' | 'groupName'>> = {},
+    ...more
+  }: Partial<
+    Pick<
+      Options,
+      'land' | 'leave' | 'rules' | 'choose' | 'groupName' | 'carries' | 'copies' | 'elsewhere'
+    >
+  > = {},
 ) {
   const held = ref<Layout>(layout);
   const drag = usePanelDrag({
+    ...more,
     leave,
     ...(choose ? { choose } : {}),
     layout: held,
@@ -58,6 +66,7 @@ const centre = () => computeRects(first(), box).nodes.page!;
 const allButA = (panel: string) => ({ leaves: panel !== 'a' });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -263,7 +272,12 @@ describe('usePanelDrag at the window’s edge', () => {
       rect: { x: 0, y: 400, w: 1200, h: 400 },
     });
     at('pointerup', 600, 795);
-    expect(land).toHaveBeenCalledWith(expect.anything(), 'b', { kind: 'edge', side: 'bottom' });
+    expect(land).toHaveBeenCalledWith(
+      expect.anything(),
+      'b',
+      { kind: 'edge', side: 'bottom' },
+      'b',
+    );
   });
 
   it('takes the half of the window on the left or the right edge', () => {
@@ -356,7 +370,7 @@ describe('usePanelDrag out of the window', () => {
     }
     at('pointerup', 1300, 400);
     expect(leave).toHaveBeenCalledWith(
-      { kind: 'panel', panel: 'b' },
+      { kind: 'panel', panel: 'b', panels: ['b'] },
       expect.objectContaining({ x: 1300, y: 400 }),
     );
     expect(held.value).toEqual(before);
@@ -500,7 +514,7 @@ describe('usePanelDrag across the app’s windows', () => {
     const narrowThere = inAnotherWindow(undefined, { otherWide: false });
     narrowThere.at('pointerdown', 0, 0);
     narrowThere.at('pointermove', 300, 300);
-    expect(narrowThere.drag.carried.value).toEqual({ kind: 'panel', panel: 'b' });
+    expect(narrowThere.drag.carried.value).toEqual({ kind: 'panel', panel: 'b', panels: ['b'] });
     narrowThere.at('pointerup', 300, 300);
     const narrowHere = inAnotherWindow(undefined, { mainWide: false });
     narrowHere.at('pointerdown', 0, 0);
@@ -520,9 +534,117 @@ describe('usePanelDrag across the app’s windows', () => {
       says: 'Joins HISTORY',
       away: { window: 'history', screenX: 3000, screenY: 300 },
     });
-    expect(elsewhere).toHaveBeenLastCalledWith('b', expect.objectContaining({ screenX: 3000 }));
+    expect(elsewhere).toHaveBeenLastCalledWith(
+      { kind: 'panel', panel: 'b', panels: ['b'] },
+      expect.objectContaining({ screenX: 3000 }),
+    );
     at('pointerup', 3000, 300);
     expect(drop).toHaveBeenCalledOnce();
     expect(held.value).toEqual(first());
+  });
+});
+
+const mac = () => vi.spyOn(globalThis.navigator, 'platform', 'get').mockReturnValue('MacIntel');
+const together = () => movePanel(first(), 'b', { kind: 'tab', groupId: 'page' });
+const bars = (layout: Layout) =>
+  Object.fromEntries(groupsOf(layout.root).map(({ id, panels }) => [id, panels]));
+/** A drag of `b` from its tab to a point, with Option held or not. */
+function carry(drag: ReturnType<typeof dragging>, x: number, y: number, altKey = false) {
+  const send = (type: string, atX: number, atY: number) =>
+    drag.tab.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, clientX: atX, clientY: atY, altKey }),
+    );
+  send('pointerdown', 5, 5);
+  send('pointermove', 60, 60);
+  send('pointermove', x, y);
+  return () => send('pointerup', x, y);
+}
+
+describe('usePanelDrag with several tabs, and with copies', () => {
+  it('carries every chosen tab, and shows the one pressed where they land', () => {
+    wide(true);
+    const layout = together();
+    const all = groupOf(layout, 'b')!.panels;
+    const drag = dragging(layout, { carries: () => all });
+    const right = computeRects(layout, box).nodes.right!;
+    const drop = carry(drag, right.x + right.w / 2, right.y + right.h / 2);
+    expect(drag.drag.carriedPanels.value).toEqual(all);
+    expect(drag.drag.picture.value!.title).toBe(`${all.length} tabs`);
+    drop();
+    const landed = groupOf(drag.held.value, 'b')!;
+    expect(landed.id).toBe('right');
+    expect(landed.active).toBe('b');
+    expect(landed.panels.slice(-all.length)).toEqual(all);
+    expect(drag.drag.carriedPanels.value).toEqual([]);
+  });
+
+  it('splits no group with all of its own tabs', () => {
+    wide(true);
+    const layout = together();
+    const drag = dragging(layout, { carries: () => groupOf(layout, 'b')!.panels });
+    const { x, y, h } = computeRects(layout, box).nodes.page!;
+    const drop = carry(drag, x + 10, y + h / 2);
+    expect(drag.drag.picture.value!.says).toBe('Stays where it was');
+    drop();
+    expect(bars(drag.held.value)).toEqual(bars(layout));
+  });
+
+  it('leaves the tab with the copy key held, and lands a copy that it says', () => {
+    wide(true);
+    mac();
+    const layout = together();
+    const choose = vi.fn<(panel: string) => void>();
+    const drag = dragging(layout, {
+      choose,
+      copies: { may: () => true, make: (panel) => `${panel}2` },
+      land: (now, panel, target, was) => {
+        expect(was).toBe('b');
+        return addPanel(now, panel, target);
+      },
+    });
+    const right = computeRects(layout, box).nodes.right!;
+    const drop = carry(drag, right.x + right.w / 2, right.y + right.h / 2, true);
+    expect(drag.drag.picture.value!.says).toBe('A copy joins <right> as a tab');
+    drop();
+    expect(groupOf(drag.held.value, 'b')!.id).toBe('page');
+    expect(groupOf(drag.held.value, 'b2')!.id).toBe('right');
+    expect(choose).toHaveBeenCalledWith('b2');
+  });
+
+  it('moves among the tabs of its own group, and a tab that has no copy, with the key held', () => {
+    wide(true);
+    mac();
+    const layout = together();
+    const make = vi.fn<(panel: string) => string>();
+    const own = dragging(layout, { copies: { may: () => true, make } });
+    const { x, y } = computeRects(layout, box).nodes.page!;
+    carry(own, x + 2, y + 5, true)();
+    expect(groupOf(own.held.value, 'b')!.panels[0]).toBe('b');
+    const tool = dragging(layout, { copies: { may: () => false, make } });
+    const right = computeRects(layout, box).nodes.right!;
+    carry(tool, right.x + right.w / 2, right.y + right.h / 2, true)();
+    expect(groupOf(tool.held.value, 'b')!.id).toBe('right');
+    expect(make).not.toHaveBeenCalled();
+  });
+
+  it('gives a window outside every chosen tab, and says so for a copy', () => {
+    wide(true);
+    mac();
+    const leave = vi.fn<NonNullable<Options['leave']>>();
+    const elsewhere = vi.fn<NonNullable<Options['elsewhere']>>();
+    const drag = dragging(together(), {
+      leave,
+      elsewhere,
+      carries: () => ['a', 'b'],
+      copies: { may: () => true, make: (panel) => panel },
+    });
+    const drop = carry(drag, 5000, 5000, true);
+    expect(drag.drag.picture.value!.says).toBe(COPY_LEAVES);
+    drop();
+    expect(elsewhere.mock.calls.at(-1)![0]).toMatchObject({ panel: 'b', panels: ['a', 'b'] });
+    expect(leave).toHaveBeenCalledWith(
+      { kind: 'panel', panel: 'b', panels: ['a', 'b'] },
+      expect.objectContaining({ copies: true }),
+    );
   });
 });

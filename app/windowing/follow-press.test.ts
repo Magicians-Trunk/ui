@@ -1,7 +1,7 @@
 /** The one press follower: a click or a carry, and every way a carry ends, once and cleanly. */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { followPress } from './follow-press.ts';
-import type { PressHandlers } from './follow-press.ts';
+import type { Point, PressHandlers } from './follow-press.ts';
 
 /** A tab on the page, whose presses `followPress` follows, and what the handlers heard. */
 function tabOnPage() {
@@ -270,5 +270,54 @@ describe('followPress in another window of the app', () => {
     at('pointermove', 60);
     at('pointerup', 80);
     expect(heard).toEqual(['start 40', 'move 60', 'drop 80']);
+  });
+});
+
+const key = (type: string, altKey: boolean) =>
+  window.dispatchEvent(new KeyboardEvent(type, { key: 'Alt', altKey }));
+
+describe('followPress with the key that has a drop copy', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says so as the key goes down and up, also while the pointer rests', () => {
+    vi.spyOn(globalThis.navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const tab = document.createElement('button');
+    tab.setPointerCapture = () => {};
+    document.body.append(tab);
+    const copies: (true | undefined)[] = [];
+    const heard = (at: Point) => copies.push(at.copies);
+    tab.addEventListener('pointerdown', (event) =>
+      followPress(event, { start: heard, move: heard, drop: heard, cancel() {} }),
+    );
+    const send = (type: string, x: number, altKey = false) =>
+      tab.dispatchEvent(new PointerEvent(type, { clientX: x, altKey }));
+    send('pointerdown', 0);
+    key('keydown', true);
+    send('pointermove', 100);
+    key('keydown', true);
+    key('keydown', true);
+    key('keyup', false);
+    send('pointerup', 100, true);
+    expect(copies).toEqual([undefined, true, undefined, true]);
+    tab.remove();
+  });
+
+  it('unmarks the page at the next press, where the pointer has not moved', () => {
+    const tab = document.createElement('button');
+    tab.setPointerCapture = () => {};
+    document.body.append(tab);
+    tab.addEventListener('pointerdown', (event) =>
+      followPress(event, { start() {}, move() {}, drop() {}, cancel() {} }),
+    );
+    const send = (type: string, x: number) =>
+      tab.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x }));
+    send('pointerdown', 0);
+    send('pointermove', 100);
+    send('pointerup', 100);
+    expect(document.documentElement.dataset.carrying).toBe('');
+    send('pointerdown', 100);
+    expect(document.documentElement.dataset.carrying).toBeUndefined();
+    send('pointerup', 100);
+    tab.remove();
   });
 });

@@ -44,6 +44,7 @@ const Popped = z.object({
   bounds: Bounds.optional(),
   window: z.string().optional(),
   shows: z.boolean().optional(),
+  preview: z.boolean().optional(),
 });
 
 /**
@@ -59,6 +60,7 @@ export const LayoutShape: z.ZodType<Layout> = z.object({
   maximized: z.object({ group: z.string(), folded: z.array(z.string()) }).optional(),
   lastPlaces: z.record(z.string(), Bounds).optional(),
   ties: z.record(z.string(), z.string()).optional(),
+  pinned: z.array(z.string()).optional(),
 });
 
 /** Whether a layout holds each panel once at most, in the window or in a window of its own. */

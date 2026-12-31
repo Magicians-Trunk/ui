@@ -1,5 +1,6 @@
-import { removeFrom } from './layout-holder.ts';
-import { GROUP_ID, SPLIT_ID, take, untie } from './layout-ids.ts';
+import { pinByPlace, pinnedFirst, removeFrom, setPinned } from './layout-holder.ts';
+import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
+import { normalize } from './layout-normalize.ts';
 import { metrics } from './sizes.ts';
 
 /** A box on the screen, in pixels: its left, its top, its width and its height. */
@@ -79,6 +80,8 @@ export interface Popped {
   window?: string;
   /** Whether it is the tab its window shows. With none marked, the window shows its first. */
   shows?: boolean;
+  /** Whether it is its window's preview, as a group's is (`Group.preview`). */
+  preview?: boolean;
 }
 
 /**
@@ -102,11 +105,20 @@ export interface Layout {
   lastPlaces?: Record<string, Bounds>;
   /** The group that each tied list opens into, by the list's panel (`layout-ties.ts`). */
   ties?: Record<string, string>;
+  /**
+   * The tabs that the person pinned (`layout-pins.ts`), wherever each one is. They stand before the
+   * other tabs of their bar. With none, there is no list.
+   */
+  pinned?: string[];
 }
 
 /** Where a panel can land. */
 export type DropTarget =
-  | { kind: 'tab'; groupId: string; index?: number }
+  /**
+   * Among a group's tabs, at `index` or at the end. `pinned` says whether the tab is pinned there,
+   * in a bar whose pinned tabs have a row of their own. Else its place among them says so.
+   */
+  | { kind: 'tab'; groupId: string; index?: number; pinned?: boolean }
   | { kind: 'split'; groupId: string; side: Side }
   | { kind: 'edge'; side: Side }
   | { kind: 'drawer'; edge: Edge };
@@ -122,7 +134,7 @@ export function must<T>(value: T | undefined, what = 'value'): T {
   return value;
 }
 
-const newGroup = (id: string, panels: string[]): Group => ({
+export const newGroup = (id: string, panels: string[]): Group => ({
   type: 'group',
   id,
   panels,
@@ -206,74 +218,6 @@ export function allPanels(state: Layout): string[] {
   ];
 }
 
-/**
- * Drops empty groups but lasting ones, unwraps one-child splits, and flattens a split in a split of
- * its direction.
- */
-function normalizeNode(node: LayoutNode): LayoutNode | undefined {
-  if (node.type === 'group') {
-    return node.panels.length > 0 || node.lasting ? node : undefined;
-  }
-  const kept: { node: LayoutNode; size: number }[] = [];
-  node.children.forEach((child, i) => {
-    const normal = normalizeNode(child);
-    if (normal) {
-      kept.push({ node: normal, size: node.sizes[i] ?? 1 });
-    }
-  });
-  const [first] = kept;
-  if (!first) {
-    return undefined;
-  }
-  if (kept.length === 1) {
-    return first.node;
-  }
-  const flat = kept.flatMap(({ node: child, size }) => {
-    if (child.type !== 'split' || child.dir !== node.dir || child.collapsed) {
-      return [{ node: child, size }];
-    }
-    const sum = child.sizes.reduce((a, b) => a + b, 0);
-    return child.children.map((grandchild, j) => ({
-      node: grandchild,
-      size: (size * must(child.sizes[j], 'size')) / sum,
-    }));
-  });
-  node.children = flat.map((entry) => entry.node);
-  node.sizes = flat.map((entry) => entry.size);
-  // Something has to fill the space: an all-collapsed split gives up its last collapse.
-  const last = node.children.at(-1);
-  if (last && node.children.every((child) => child.collapsed)) {
-    last.collapsed = false;
-  }
-  return node;
-}
-
-/** Puts back what a maximized group folded, and ends its hold on the window. */
-export function unmaximize(state: Layout): void {
-  for (const id of state.maximized?.folded ?? []) {
-    const found = find(state, id);
-    if (found) {
-      found.node.collapsed = false;
-    }
-  }
-  delete state.maximized;
-}
-
-/**
- * The whole window is the root's: it never folds. A maximized group that has gone puts back what
- * it folded, and a tie goes with its group or its list.
- */
-export function normalize(state: Layout): Layout {
-  const root = normalizeNode(state.root);
-  state.root = root ?? newGroup(take(state, GROUP_ID), []);
-  if (state.maximized && !find(state, state.maximized.group)) {
-    unmaximize(state);
-  }
-  state.root.collapsed = false;
-  untie(state, [...allPanels(state), ...state.popped.map(({ panel }) => panel)]);
-  return state;
-}
-
 const sides: Record<Side, [Direction, 0 | 1]> = {
   left: ['row', 0],
   right: ['row', 1],
@@ -337,7 +281,13 @@ function insert(state: Layout, panel: string, target: DropTarget): void {
   if (found.node.type === 'split') {
     throw new Error(`No group ${target.groupId}`);
   }
-  found.node.panels.splice(target.index ?? found.node.panels.length, 0, panel);
+  const { panels } = found.node;
+  if (target.pinned !== undefined) {
+    setPinned(state, panel, target.pinned);
+  } else if (target.index !== undefined) {
+    pinByPlace(state, panels, panel, target.index);
+  }
+  panels.splice(target.index ?? panels.length, 0, panel);
   found.node.active = panel;
   found.node.collapsed = false;
 }
@@ -356,6 +306,7 @@ export function addBeside(state: Layout, panel: string, near: string | undefined
   const holder = at?.holder ?? must(groupsOf(next.root)[0], 'group');
   const index = near === undefined ? -1 : holder.panels.indexOf(near);
   holder.panels.splice(index < 0 ? holder.panels.length : index + 1, 0, panel);
+  holder.panels = pinnedFirst(next, holder.panels);
   holder.active = panel;
   return reveal(next, panel);
 }

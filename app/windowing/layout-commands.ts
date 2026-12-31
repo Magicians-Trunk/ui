@@ -4,7 +4,8 @@
  * a split's room or the whole window's shared evenly, a split turned between rows and columns,
  * the Trunk's reference panel, and the group the focus goes to by number or by side. Each is a pure function of the layout, or of the rects drawn from it.
  */
-import { find, groupsOf, must, normalize, splitAround, unmaximize } from './layout.ts';
+import { find, groupsOf, must, splitAround } from './layout.ts';
+import { normalize, unmaximize } from './layout-normalize.ts';
 import type { DropTarget, Group, Layout, LayoutNode, Side } from './layout.ts';
 import type { Rects } from './layout-rects.ts';
 
