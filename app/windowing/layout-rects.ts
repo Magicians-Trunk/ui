@@ -214,8 +214,9 @@ export interface Sizing {
   leastTab: (panels: readonly string[]) => number;
   /** The width of a pinned tab, in pixels, where that is not the width of any other tab. */
   pinnedTab: number | undefined;
-  /** How many of a bar's panels are pinned, and how many rows of tabs the bar has. */
+  /** How many of a bar's panels are pinned. */
   pinsOf: (panels: readonly string[]) => number;
+  /** How many rows of tabs a bar of these panels has: 2 where the pinned ones have their own. */
   tabRows: (panels: readonly string[]) => 1 | 2;
 }
 

@@ -134,6 +134,7 @@ export function must<T>(value: T | undefined, what = 'value'): T {
   return value;
 }
 
+/** An open group of these tabs, whose first tab shows. */
 export const newGroup = (id: string, panels: string[]): Group => ({
   type: 'group',
   id,

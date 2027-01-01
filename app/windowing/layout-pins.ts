@@ -9,7 +9,7 @@ import { isPinned, pinnedFirst, setPinned } from './layout-holder.ts';
 import { poppedOf, windowOf } from './layout-popped.ts';
 import { poppedInOrder } from './layout-popped-windows.ts';
 
-export { isPinned, pinnedFirst } from './layout-holder.ts';
+export { isPinned } from './layout-holder.ts';
 
 /** Puts the pinned tabs first in the bar that holds `panel`, in `state` itself. */
 function settle(state: Layout, panel: string): void {

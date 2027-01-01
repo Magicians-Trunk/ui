@@ -100,6 +100,7 @@ export function useChosenTabs(bars: () => readonly Bar[]) {
     return next.show;
   }
   return {
+    /** The tabs of a bar that are chosen together, in the bar's order: none, or at least two. */
     chosenIn: (bar: Bar) => chosenIn(bar, chosen.value),
     /** The tabs that an action on a tab acts on. */
     actedOn: (panel: string) => {

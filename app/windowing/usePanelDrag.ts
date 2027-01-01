@@ -38,11 +38,15 @@ export interface PanelDragOptions {
   /** The panels that a drag of a tab carries, where the person chose several (`useChosenTabs`). */
   carries?: (panel: string) => readonly string[];
   /**
-   * What makes a copy of a tab, for a drop with the copy key held (`Point.copies`): whether a panel
-   * can have one, and what opens it and gives its panel, for the drop to land. With nothing said, and
-   * for a panel that can't, such a drop moves the tab.
+   * What makes a copy of a tab, for a drop with the copy key held (`Point.copies`). With nothing
+   * said, and for a panel that can't have a copy, such a drop moves the tab.
    */
-  copies?: { may: (panel: string) => boolean; make: (panel: string) => string };
+  copies?: {
+    /** Whether a panel can have a copy. */
+    may: (panel: string) => boolean;
+    /** Opens a copy of a panel, and gives the copy's panel, for the drop to land. */
+    make: (panel: string) => string;
+  };
   /** Where a carried panel may land, if not everywhere, by it and by all that the drag carries. */
   rules?: (panel: string, all: readonly string[]) => DropRules;
   /** Where a thing brought from outside the layout may land, if not everywhere. */
