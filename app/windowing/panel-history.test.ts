@@ -53,6 +53,26 @@ describe('MagiciansPanelHistory', () => {
     page.unmount();
   });
 
+  it('goes once the list has closed, and leaves the focus where the step puts it', async () => {
+    const { page, go } = await mounted(['Install', 'Overview'], []);
+    const text = document.body.appendChild(document.createElement('textarea'));
+    go.mockImplementation(() => text.focus());
+    button('Back').focus();
+    await rightClicked('Back');
+    steps()[0]!.click();
+    expect(go).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(go.mock.calls).toEqual([[-1]]);
+    expect(document.activeElement).toBe(text);
+    await rightClicked('Back');
+    steps()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(steps()).toEqual([]);
+    expect(go).toHaveBeenCalledOnce();
+    text.remove();
+    page.unmount();
+  });
+
   it('is disabled with nowhere to go, says so, and lists nothing', async () => {
     const { page, go } = await mounted([], []);
     for (const [label, reason] of [

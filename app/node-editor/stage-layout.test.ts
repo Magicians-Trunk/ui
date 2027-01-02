@@ -299,6 +299,7 @@ describe('the view of a network of stages', () => {
     const from = {
       stages: [],
       ids: [],
+      frames: new Map<string, Rect>(),
       boxes: new Map([
         ['far', { x: 900, y: 0, width: 100, height: 40 }],
         ['near', { x: 100, y: 100, width: 100, height: 40 }],
@@ -307,6 +308,7 @@ describe('the view of a network of stages', () => {
     const to = {
       stages: [],
       ids: [],
+      frames: new Map<string, Rect>(),
       boxes: new Map([
         ['far', { x: 0, y: 0, width: 100, height: 40 }],
         ['near', { x: 300, y: 200, width: 100, height: 160 }],
@@ -315,7 +317,12 @@ describe('the view of a network of stages', () => {
     expect(carried({ x: 150, y: 120 }, from, to)).toEqual({ x: 350, y: 280 });
     expect(carried({ x: 90, y: 90 }, from, to)).toEqual({ x: 290, y: 190 });
     expect(carried({ x: 210, y: 150 }, from, to)).toEqual({ x: 410, y: 370 });
-    const none = { stages: [], ids: [], boxes: new Map<string, Rect>() };
+    const none = {
+      stages: [],
+      ids: [],
+      boxes: new Map<string, Rect>(),
+      frames: new Map<string, Rect>(),
+    };
     expect(carried({ x: 5, y: 6 }, none, none)).toEqual({ x: 5, y: 6 });
   });
 });

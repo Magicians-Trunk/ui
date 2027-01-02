@@ -307,6 +307,8 @@ defineExpose({
   zoomEnd,
   /** Goes to a box where the network shows, and leaves the focus where it is. */
   showBox: (node: string) => shown.value !== 'list' && view.showBox(node, true),
+  /** Goes to a box that is out of the pane, where the network shows, and leaves the focus where it is. */
+  revealBox: (node: string) => shown.value !== 'list' && view.revealBox(node),
   /** Goes at once to a box that shows, opens the heading of one of its rows, and puts the focus there. */
   showRow(node: string, name: string) {
     view.showBox(node, false);

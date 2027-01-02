@@ -1,13 +1,14 @@
 /** How the view of a network of stages goes to one box, and keeps it whole. */
 import { useVueFlow } from '@vue-flow/core';
-import type { Rect, ViewportTransform } from '@vue-flow/core';
+import type { Dimensions, Rect, ViewportTransform } from '@vue-flow/core';
 import { watch } from 'vue';
 import type { Ref } from 'vue';
 import { isSame } from '../jsonforms/row.ts';
 import type { Glide } from './glide.ts';
 import { useFocusedForm } from './pane-fit.ts';
 import type { InHand } from './pane-fit.ts';
-import { anchorOf } from './stage-anchors.ts';
+import { FAR_ZOOM } from './stage-layout.ts';
+import { anchorOf, placeIn } from './stage-anchors.ts';
 import type { Layouts } from './stage-anchors.ts';
 import type { WireEnd } from './types.ts';
 
@@ -24,6 +25,20 @@ const isInUse = (box: string, { selected, wireFrom, placed, carrying }: InUse) =
   wireFrom.value === undefined &&
   placed.value === undefined &&
   !carrying.isBusy();
+
+/** Whether a stretch is whole in a pane this long, or starts in it where it is longer than the pane. */
+const showsIn = (start: number, length: number, pane: number) =>
+  start >= 0 && (length > pane ? start < pane : start + length <= pane);
+
+/** Whether a box is whole in the pane at a viewport, or its top is where it is too tall for that. */
+const isInPane = (
+  { x, y, width, height }: Rect,
+  { x: left, y: top, zoom }: ViewportTransform,
+  pane: Dimensions,
+) =>
+  zoom >= FAR_ZOOM &&
+  showsIn(x * zoom + left, width * zoom, pane.width) &&
+  showsIn(y * zoom + top, height * zoom, pane.height);
 
 /**
  * Shows a box of a network of stages, and keeps it whole while the pane gets smaller.
@@ -43,7 +58,7 @@ export function useBoxView(
   let last: { box: string; place: ViewportTransform } | undefined;
 
   /**
-   * Shows a whole box, as `wholeOf` gives it. A box that has gone moves nothing. The view
+   * Shows a whole box or a whole frame, as `wholeOf` gives it. A box that has gone moves nothing. The view
    * glides there with `glides`, but not as the network opens.
    */
   function showBox(box: string, glides: boolean) {
@@ -52,7 +67,7 @@ export function useBoxView(
       // The view of every stage comes once each box has a size, so the box shows again after it.
       watch(measured, () => showBox(box, false), { flush: 'post', once: true });
     }
-    const rect = layouts.value.near.boxes.get(box);
+    const rect = placeIn(layouts.value.near, box);
     if (rect === undefined) {
       return;
     }
@@ -75,5 +90,13 @@ export function useBoxView(
     },
   );
 
-  return showBox;
+  /** Glides to a box or a frame that is out of the pane, and moves nothing for one that shows at a size to read. */
+  function revealBox(box: string) {
+    const rect = placeIn(layouts.value.near, box);
+    if (rect !== undefined && !isInPane(rect, glide.headed.value, dimensions.value)) {
+      showBox(box, true);
+    }
+  }
+
+  return { showBox, revealBox };
 }

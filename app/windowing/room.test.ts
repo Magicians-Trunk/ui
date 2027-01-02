@@ -6,6 +6,7 @@ import { leastOf } from './layout-lengths.ts';
 import { computeRects, sizingOf } from './layout-rects.ts';
 import type { Rects } from './layout-rects.ts';
 import { dragEdge, resizeEdge, showGroupRoom, showRoom } from './layout-resize.ts';
+import { collapse, restore } from './layout-fold.ts';
 
 import { pixels } from './sizes.ts';
 
@@ -397,5 +398,94 @@ describe('showRoom()', () => {
     const shown = showRoom(state, 'b-panel', box(200), { room: { keep: 'a' } });
     expect(shown).toEqual(state);
     expect(squeezedIds(computeRects(shown, box(200), { room: { keep: 'a' } }))).toEqual(['b']);
+  });
+});
+
+/** Two side bars round an editor area. */
+const three = () => row(['left', 'editor', 'right'], [20, 50, 30]);
+
+describe('a folded part, in a window where one group grows', () => {
+  const WIDE = box(1000);
+  const fit = { grows: ({ id }: Group) => id === 'editor' };
+  const at = (state: Layout) => {
+    const rects = computeRects(state, WIDE, fit);
+    return Object.fromEntries(['left', 'editor', 'right'].map((id) => [id, widthOf(rects, id)]));
+  };
+
+  it('gives its room to that group, and the others keep their lengths', () => {
+    const state = three();
+    const before = at(state);
+    for (const [folds, stays] of [
+      ['right', 'left'],
+      ['left', 'right'],
+    ] as const) {
+      const folded = at(collapse(state, folds));
+      expect(folded[stays]).toBe(before[stays]);
+      expect(folded[folds]).toBe(strip);
+      expect(folded.editor).toBe(before.editor! + before[folds]! - strip);
+      expect(at(restore(collapse(state, folds), folds))).toEqual(before);
+    }
+  });
+
+  it('does so too where it folds for want of room', () => {
+    const state = row(['editor', 'left', 'right'], [40, 30, 30]);
+    const least = 3 * minPanel + 2 * gutter;
+    const rects = computeRects(state, box(least - 1), fit);
+    expect(squeezedIds(rects)).toEqual(['right']);
+    expect(widthOf(rects, 'editor')).toBeGreaterThan(widthOf(rects, 'left'));
+  });
+
+  it('shares its room among the others where the one that grows is folded', () => {
+    const before = at(three());
+    const folded = at(collapse(three(), 'editor'));
+    expect(folded.left).toBeGreaterThan(before.left!);
+    expect(folded.right).toBeGreaterThan(before.right!);
+  });
+
+  it('keeps the others at their lengths for a part smaller than its strip', () => {
+    const state = row(['left', 'editor', 'right'], [40, 59, 1]);
+    const folded = collapse(state, 'right');
+    const shared = 1000 - 2 * gutter;
+    expect(at(folded).left).toBe(Math.round(shared * 0.4));
+    const moved = at(resizeEdge(folded, 's', 0, 50, WIDE, fit));
+    expect(moved.left).toBe(at(folded).left! + 50);
+    expect(moved.editor).toBe(at(folded).editor! - 50);
+  });
+
+  it('opens at its own length again after a drag of the edge between the others', () => {
+    const before = at(three());
+    const folded = collapse(three(), 'right');
+    const moved = resizeEdge(folded, 's', 0, 60, WIDE, fit);
+    expect(at(moved)).toEqual({
+      left: before.left! + 60,
+      editor: at(folded).editor! - 60,
+      right: strip,
+    });
+    expect(at(restore(moved, 'right'))).toEqual({
+      left: before.left! + 60,
+      editor: before.editor! - 60,
+      right: before.right,
+    });
+  });
+
+  it('opens smaller only while a drag leaves it too little room', () => {
+    const before = at(three());
+    const folded = collapse(three(), 'right');
+    const moved = resizeEdge(folded, 's', 0, 5000, WIDE, fit);
+    expect(at(moved).editor).toBe(minPanel);
+    const open = at(restore(moved, 'right'));
+    const left = 1000 - 2 * gutter - 2 * minPanel;
+    expect(open).toEqual({ left, editor: minPanel, right: minPanel });
+    const back = resizeEdge(moved, 's', 0, before.left! - at(moved).left!, WIDE, fit);
+    expect(at(restore(back, 'right'))).toEqual(before);
+  });
+
+  it('opens by a drag of its edge, and takes the room from that group', () => {
+    const before = at(three());
+    const dragged = dragEdge(collapse(three(), 'right'), 's', 1, -200, WIDE, fit);
+    const open = at(dragged);
+    expect(open.left).toBe(before.left);
+    expect(open.right).toBe(strip + 200);
+    expect(open.editor).toBe(before.editor! + before.right! - open.right!);
   });
 });

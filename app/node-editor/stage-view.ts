@@ -354,7 +354,14 @@ export function useStageView(
     glide,
   );
   const measured = computed(() => props.stages && isMeasured(near.value, heads.value));
-  const showBox = useBoxView(layouts, measured, boxTop, (box) => went(box), glide, use);
+  const { showBox, revealBox } = useBoxView(
+    layouts,
+    measured,
+    boxTop,
+    (box) => went(box),
+    glide,
+    use,
+  );
 
   /** The place of a stage in the row, or -1 for one that is not there. */
   const placeOf = (stage: string | undefined) => near.value.ids.indexOf(stage ?? '');
@@ -393,6 +400,8 @@ export function useStageView(
     showTop,
     /** Shows a whole box, or the top of one too tall for the pane, with a glide or at once. */
     showBox,
+    /** Shows a box as `showBox` does where it is out of the pane. One that shows moves nothing. */
+    revealBox,
     /** Goes to the top of a stage, and with `focus` puts the focus on its name. */
     goTo,
     ...zooms,

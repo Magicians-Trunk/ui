@@ -107,7 +107,7 @@ describe('a pinned tab', () => {
     expect(cellOf(bar, 'log').find('[data-slot=tab-symbol]').exists()).toBe(true);
     expect(tabOf(bar, 'plan').attributes()).toMatchObject({
       'aria-label': 'plan',
-      title: 'plan. Shows plan',
+      title: 'Shows plan',
     });
     expect(bar.find('[aria-label="Unpin plan"]').exists()).toBe(false);
   });

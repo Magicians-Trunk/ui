@@ -1,6 +1,8 @@
 import { pinByPlace, pinnedFirst, removeFrom, setPinned } from './layout-holder.ts';
 import { GROUP_ID, SPLIT_ID, take } from './layout-ids.ts';
 import { normalize } from './layout-normalize.ts';
+import { openNode } from './layout-rooms.ts';
+import type { Grows } from './layout-rooms.ts';
 import { metrics } from './sizes.ts';
 
 /** A box on the screen, in pixels: its left, its top, its width and its height. */
@@ -45,6 +47,12 @@ export interface Split {
   children: LayoutNode[];
   sizes: number[];
   collapsed: boolean;
+  /**
+   * The weight that a drag took past the room that the parts that grow have of their own, while a
+   * part is folded (`layout-rooms.ts`). The sizes add up to that much too much. The folded part pays
+   * it as it opens, so a drag back before that leaves it whole.
+   */
+  owed?: number;
 }
 
 /** A part of the layout's tree: an editor group or a split. */
@@ -88,8 +96,8 @@ export interface Popped {
  * Every panel in a window, as plain JSON: the tree of editor groups in splits, the drawers whose
  * tabs slide over the tree, and the windows of their own. Each operation takes a layout and returns
  * a new one, with no Electron, so a test, a save and a restore all read the window as data. A
- * split's sizes are weights among its open children, so a folded child comes back where it was. A
- * panel in a window of its own keeps its window's place and size, and the group it left.
+ * split's sizes are weights among all its children. A folded child keeps its weight, so it comes back
+ * where it was. A panel in a window of its own keeps its window's place and size, and the group it left.
  */
 export interface Layout {
   nextId: number;
@@ -110,6 +118,11 @@ export interface Layout {
    * other tabs of their bar. With none, there is no list.
    */
   pinned?: string[];
+  /**
+   * The share of its split that each group had as it left the window, by the group's id, for when it
+   * comes back (`layout-rooms.ts`).
+   */
+  shares?: Record<string, number>;
 }
 
 /** Where a panel can land. */
@@ -290,7 +303,7 @@ function insert(state: Layout, panel: string, target: DropTarget): void {
   }
   panels.splice(target.index ?? panels.length, 0, panel);
   found.node.active = panel;
-  found.node.collapsed = false;
+  openNode(found.node, found.parent);
 }
 
 /** Puts a panel that is not in the layout yet at `target`. */
@@ -312,8 +325,11 @@ export function addBeside(state: Layout, panel: string, near: string | undefined
   return reveal(next, panel);
 }
 
-/** Moves a panel to `target`. A split on its own lone group changes nothing. */
-export function movePanel(state: Layout, panel: string, target: DropTarget): Layout {
+/**
+ * Moves a panel to `target`. A split on its own lone group changes nothing. A group that goes with
+ * its last tab leaves its room to those that `grows` names.
+ */
+export function movePanel(state: Layout, panel: string, target: DropTarget, grows?: Grows): Layout {
   const next = structuredClone(state);
   const from = must(locate(next, panel), `panel ${panel}`);
   const onItself =
@@ -334,11 +350,14 @@ export function movePanel(state: Layout, panel: string, target: DropTarget): Lay
     from.holder.open = false;
   }
   insert(next, panel, landing);
-  return normalize(next);
+  return normalize(next, grows);
 }
 
-/** Takes a panel out of the layout. */
-export function removePanel(state: Layout, panel: string): Layout {
+/**
+ * Takes a panel out of the layout. A group that goes with its last tab leaves its room to those that
+ * `grows` names.
+ */
+export function removePanel(state: Layout, panel: string, grows?: Grows): Layout {
   const next = structuredClone(state);
   const from = locate(next, panel);
   if (!from) {
@@ -348,7 +367,7 @@ export function removePanel(state: Layout, panel: string): Layout {
   if (from.kind === 'drawer' && from.holder.panels.length === 0) {
     from.holder.open = false;
   }
-  return normalize(next);
+  return normalize(next, grows);
 }
 
 function reveal(state: Layout, panel: string): Layout {
@@ -366,7 +385,7 @@ function reveal(state: Layout, panel: string): Layout {
 /** Brings back a node and each split round it, in `state` itself. */
 export function unfoldAround(state: Layout, id: string): void {
   for (let at = find(state, id); at; at = at.parent && find(state, at.parent.id)) {
-    at.node.collapsed = false;
+    openNode(at.node, at.parent);
   }
 }
 

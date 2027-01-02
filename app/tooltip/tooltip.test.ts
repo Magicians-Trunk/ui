@@ -176,6 +176,17 @@ describe('the tooltip', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('does not show for a control that lost its box before the tooltip came', async () => {
+    await mounted();
+    const choose = placed('<button title="Chooses it">c</button>').querySelector('button')!;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    choose.focus();
+    choose.style.display = 'none';
+    await pass(TOOLTIP_DELAY_MS);
+    expect(tooltip()).toBeNull();
+    expect(choose.title).toBe('Chooses it');
+  });
+
   it("is the pointer's once the pointer rests on the control the keyboard reached", async () => {
     await mounted();
     const holder = placed(
@@ -739,7 +750,7 @@ describe('tooltips by group', () => {
     cutOff(tab!);
     cutOff(described!);
     expect(await restOn(row!)).toBe('A long name. Opens it.');
-    expect(await restOn(tab!)).toBe('First. Show First');
+    expect(await restOn(tab!)).toBe('Show First');
     expect(await restOn(described!)).toBe('First. Opens the first one');
     expect(described!.title).toBe('Opens the first one');
   });
@@ -1017,10 +1028,11 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     ]);
   });
 
-  it('starts with the whole name, also when what it says has the name in it', async () => {
+  it('starts with the whole name, unless what it says is only a word and the name', async () => {
     await mounted();
     const titles = placed(
       [
+        ['First page', 'Shows First page'],
         ['page', 'Opens the page'],
         ['page', 'pages of the draft'],
         ['page', 'page'],
@@ -1044,6 +1056,7 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
       shown.push(await restOn(title));
     }
     expect(shown).toStrictEqual([
+      'Shows First page',
       'page. Opens the page',
       'page. pages of the draft',
       'page',
@@ -1065,7 +1078,7 @@ describe('a name cut off to fit, in the tabs and pickers', () => {
     cutOff(tab.querySelector('.truncate')!);
     pointerOver(tab);
     await pass(TOOLTIP_DELAY_MS);
-    expect(tooltip()!.textContent).toBe('Inspector. Show Inspector');
+    expect(tooltip()!.textContent).toBe('Show Inspector');
     tab.title = "Show the open document's details";
     await pass();
     expect(tooltip()!.textContent).toBe("Inspector. Show the open document's details");

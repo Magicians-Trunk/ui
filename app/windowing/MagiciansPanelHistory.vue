@@ -31,6 +31,18 @@ const emit = defineEmits<{
   go: [steps: number];
 }>();
 
+/** The steps that the person chose in a list, until it has closed. */
+let chosen: number | undefined;
+/** Goes the steps chosen once the list has closed, so that the focus goes where they put it. */
+function closed(event: Event) {
+  const steps = chosen;
+  chosen = undefined;
+  if (steps !== undefined) {
+    event.preventDefault();
+    emit('go', steps);
+  }
+}
+
 const sides = computed(() => [
   {
     label: 'Back',
@@ -57,12 +69,13 @@ const sides = computed(() => [
   <MagiciansContextMenu
     v-for="{ label, icon, way, names, keys, says, none } in sides"
     :key="label"
+    :content="{ onCloseAutoFocus: closed }"
     :disabled="names.length === 0"
     :items="
       names.map((name, at) => ({
         label: name,
         title: `${says} ${name}`,
-        onSelect: () => emit('go', way * (at + 1)),
+        onSelect: () => (chosen = way * (at + 1)),
       }))
     "
     :modal="false"

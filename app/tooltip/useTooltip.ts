@@ -21,7 +21,7 @@
  * An icon's tooltip also goes, but only while its group also asks to hide its icons' tooltips.
  * The tooltip of a name cut off to fit also shows, such as a long title in a list, a tab or a
  * select's value. It gives the whole name before what the control says, unless that already starts
- * with the name as a sentence of its own. The tooltip only shows the whole name: the control's description stays its `title`,
+ * with the name as a sentence of its own, or says only the name, as "Shows Inspector" does. The tooltip only shows the whole name: the control's description stays its `title`,
  * since its name always shows whole.
  * A row of a list has the mark `data-tooltip="name"`, and its name as its `title`. Its tooltip shows
  * only while the name is cut off, whatever its group says, and gives the name alone. A row with
@@ -37,7 +37,7 @@
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId } from 'vue';
 import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
-import { heldIn, submenuItem, toldOf, tooltipAt, tooltipGap } from './place.ts';
+import { heldIn, lostPlace, submenuItem, toldOf, tooltipAt, tooltipGap } from './place.ts';
 import type { Point, Tooltip } from './place.ts';
 import { remIn } from '../theme/rem.ts';
 import { cutIn, isNameAlone, saidOf } from './tooltip-words.ts';
@@ -280,7 +280,7 @@ export function useTooltip(groups: MaybeRefOrGetter<TooltipGroups> = {}): PageTo
     });
     said.value = saidOf({ told, anchor }, toldOf(told));
     const show = () => {
-      if (besideOpenMenu({ told, anchor })) {
+      if (besideOpenMenu({ told, anchor }) || lostPlace(anchor, underPointer)) {
         close();
         return;
       }

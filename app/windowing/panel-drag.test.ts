@@ -2,7 +2,9 @@ import { mediaQueryList } from '@magicians/config/vitest/media-query';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ref, toRaw } from 'vue';
 import { usePanelDrag } from './usePanelDrag.ts';
-import type { Layout } from './layout.ts';
+import type { Group, Layout } from './layout.ts';
+import { collapse } from './layout-fold.ts';
+import type { WindowFit } from './window-rects.ts';
 import { computeRects } from './layout-rects.ts';
 import { groupOf, paneId } from './split-window.ts';
 import { COPY_LEAVES } from './drag.ts';
@@ -26,13 +28,15 @@ function dragging(
     rules = () => ({ drawers: false, splits: true }),
     choose,
     groupName = (_, id) => `<${id}>`,
+    grows,
     ...more
-  }: Partial<
-    Pick<
-      Options,
-      'land' | 'leave' | 'rules' | 'choose' | 'groupName' | 'carries' | 'copies' | 'elsewhere'
-    >
-  > = {},
+  }: Pick<WindowFit, 'grows'> &
+    Partial<
+      Pick<
+        Options,
+        'land' | 'leave' | 'rules' | 'choose' | 'groupName' | 'carries' | 'copies' | 'elsewhere'
+      >
+    > = {},
 ) {
   const held = ref<Layout>(layout);
   const drag = usePanelDrag({
@@ -40,7 +44,7 @@ function dragging(
     leave,
     ...(choose ? { choose } : {}),
     layout: held,
-    fit: () => ({ box, fold: true, keep: 'page', rem: BASE_REM }),
+    fit: () => ({ box, fold: true, keep: 'page', rem: BASE_REM, grows }),
     title: (panel) => panel.toUpperCase(),
     groupName,
     rules,
@@ -87,6 +91,26 @@ describe('usePanelDrag, over the group that the tab is in', () => {
     at('pointermove', x + 30, y + h / 2);
     expect(drag.picture.value!.says).toBe('Sits on the left of page');
     at('pointercancel', x + 30, y + h / 2);
+  });
+});
+
+describe('usePanelDrag, beside a group that shows what the drag carries', () => {
+  it('names the group by its place, and never the tab against itself', () => {
+    wide(true);
+    const { at, drag } = dragging(first(), { groupName: () => 'B' });
+    const { nodes } = computeRects(first(), box);
+    const says = (group: 'page' | 'right') => {
+      const { x, y, w, h } = nodes[group]!;
+      const [px, py] = [x + w * 0.1, y + h / 2];
+      at('pointerdown', 1, 1);
+      at('pointermove', px + 9, py);
+      at('pointermove', px, py);
+      const { says: said, title } = drag.picture.value!;
+      at('pointercancel', px, py);
+      return [title, said];
+    };
+    expect(says('page')).toEqual(['B', 'Sits on the left of the other group']);
+    expect(says('right')).toEqual(['B', 'Sits on the left of its own group']);
   });
 });
 
@@ -334,6 +358,46 @@ describe('usePanelDrag with a whole group', () => {
     onBar('pointermove', 600, 400);
     expect(drag.picture.value).toMatchObject({ says: 'Stays where it was', title: '<right>' });
     onBar('pointerup', 600, 400);
+  });
+});
+
+/** An app whose page alone takes the room of a folded part. */
+const pageGrows = ({ id }: Group) => id === 'page';
+
+const widthIn = (layout: Layout, id: string) =>
+  computeRects(layout, box, { grows: pageGrows }).nodes[id]!.w;
+
+describe('usePanelDrag beside a folded part, where one group grows', () => {
+  it('lands a tab and a whole group at the half that the picture shows', () => {
+    wide(true);
+    const layout = collapse(addPanel(first(), 'z', { kind: 'edge', side: 'right' }), 'left');
+    for (const whole of [false, true]) {
+      const { held, drag, at, onBar } = dragging(layout, { grows: pageGrows });
+      const { x, y, w, h } = computeRects(layout, box, { grows: pageGrows }).nodes.page!;
+      const move = whole ? onBar : at;
+      move('pointerdown', 1, 1);
+      move('pointermove', x + w - 9, y + h / 2);
+      move('pointermove', x + w - 2, y + h / 2);
+      expect(drag.picture.value!.rect!.w).toBeCloseTo(w / 2, -1);
+      move('pointerup', x + w - 2, y + h / 2);
+      const id = groupOf(toRaw(held.value), 'b')!.id;
+      expect(Math.abs(widthIn(held.value, id) - (w - pixels().gutter) / 2)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('usePanelDrag in an app that puts a drop in a drawer', () => {
+  it('leaves the groups as the app has them', () => {
+    wide(true);
+    const { held, at } = dragging(first(), {
+      land: (now, panel) => movePanel(now, panel, { kind: 'drawer', edge: 'left' }),
+    });
+    const { x, y, w, h } = centre();
+    at('pointerdown', 1, 1);
+    at('pointermove', x + w - 9, y + h / 2);
+    at('pointerup', x + w - 2, y + h / 2);
+    expect(held.value.drawers.left.panels).toEqual(['b']);
+    expect(groupsOf(held.value.root).map(({ id }) => id)).toEqual(['left', 'page', 'right']);
   });
 });
 

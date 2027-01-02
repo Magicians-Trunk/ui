@@ -42,13 +42,17 @@ const startsWith = (said: string, name: string) =>
     `${said}\n`.startsWith(start),
   );
 
+/** Whether what a control says is its name after one word, such as "Shows Inspector". */
+export const saysOnlyName = (said: string, name: string) =>
+  said.slice(said.indexOf(' ') + 1) === name && said !== name;
+
 /**
  * What a control's tooltip shows before its `title`: the whole of each name cut off to fit, unless
- * the `title` starts with it.
+ * the `title` starts with it, or says nothing more than it.
  */
 const leadOf = (found: Tooltip, said: string) =>
   cutIn(found)
-    .filter((name) => !startsWith(said, name))
+    .filter((name) => !startsWith(said, name) && !saysOnlyName(said, name))
     .map((name) => `${sentenceOf(name)} `)
     .join('');
 

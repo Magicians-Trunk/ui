@@ -4,11 +4,19 @@
  */
 import { activate, find, locate, must, unfoldAround } from './layout.ts';
 import { collapse } from './layout-fold.ts';
-import type { Edge, Layout, Rect } from './layout.ts';
-import { leastOf, openingAt, weightOf } from './layout-lengths.ts';
+import type { DropTarget, Edge, Layout, Rect } from './layout.ts';
+import {
+  leastOf,
+  openingAt,
+  sharedLength,
+  sumOf,
+  totalWeight,
+  weightOf,
+} from './layout-lengths.ts';
 import type { DrawnSplit } from './layout-lengths.ts';
 import { computeRects, sizingOf } from './layout-rects.ts';
 import type { Fit } from './layout-rects.ts';
+import { setOwed } from './layout-rooms.ts';
 
 /** A copy of a layout to change, and how it draws the split `splitId` now, if it does. */
 function hold(state: Layout, splitId: string, box: Rect, fit: Fit) {
@@ -37,18 +45,40 @@ function hold(state: Layout, splitId: string, box: Rect, fit: Fit) {
 
 /**
  * Gives a split the weights of what it shows, with `changed` lengths, in pixels, in place of some.
- * A child that shows no length keeps its weight, to open at it again.
+ * A child that shows no length keeps its weight, to open at it again, and so does the child `folds`,
+ * which folds now. The children that grow (`Fit.grows`) show what the folded ones leave them too,
+ * which is no weight of theirs. Where a drag takes that room from them, the folded ones owe it
+ * (`Split.owed`).
  */
-function weigh({ node, lengthOf }: DrawnSplit, changed: ReadonlyMap<number, number>): void {
-  const now = node.children.map((_, i) => lengthOf(i));
+function weigh(drawn: DrawnSplit, changed: ReadonlyMap<number, number>, folds?: number): void {
+  const { node, lengthOf, total, sizing } = drawn;
   const weights = node.children.map((_, i) => weightOf(node, i));
-  const sum = (of: (i: number) => number) =>
-    now.reduce<number>((all, length, i) => all + (length === undefined ? 0 : of(i)), 0);
-  const unit = sum((i) => must(weights[i])) / sum((i) => must(now[i]));
+  const now = node.children.map((_, i) => lengthOf(i));
+  const then = now.map((length, i) => (i === folds ? undefined : (changed.get(i) ?? length)));
+  const grows = node.children.map((child) => sizing.grows(child));
+  const shown = grows.filter((_, i) => then[i] !== undefined);
+  if (!shown.includes(true) || !shown.includes(false)) {
+    const own = weights.filter((_, i) => now[i] !== undefined);
+    const unit = sumOf(own) / sumOf(now.map((length) => length ?? 0));
+    node.sizes = weights.map((weight, i) => (then[i] === undefined ? weight : then[i] * unit));
+    return;
+  }
+  const unit = totalWeight(node) / sharedLength(node, total, sizing);
+  const folded = weights.filter((_, i) => then[i] === undefined);
+  const growers = then.flatMap((length, i) =>
+    grows[i] && length !== undefined
+      ? [{ length, least: leastOf(must(node.children[i]), node.dir, sizing) }]
+      : [],
+  );
+  const growing = sumOf(growers.map(({ length }) => length)) * unit;
+  const least = sumOf(growers.map((each) => each.least)) * unit;
+  const own = growing + folded.length * sizing.px.row * unit - sumOf(folded);
+  const kept = folded.length > 0 ? Math.max(own, least) : own;
   node.sizes = weights.map((weight, i) => {
-    const length = changed.get(i) ?? now[i];
-    return length === undefined ? weight : length * unit;
+    const length = then[i];
+    return length === undefined ? weight : length * unit * (grows[i] ? kept / growing : 1);
   });
+  setOwed(node, kept - own);
 }
 
 /** The nearest open child on each side of an edge of a drawn split, with its length, if each side has one. */
@@ -105,6 +135,57 @@ export function resizeEdge(
   return held && resizeDrawn(held.drawn, index, delta) ? held.next : state;
 }
 
+/** A drop that has landed: the layout before it, the group that it put down, and where. */
+export interface Landing {
+  before: Layout;
+  dropped: string;
+  target: DropTarget;
+}
+
+/**
+ * The layout `next` that a drop makes, with the group that landed as long as the picture of the drop
+ * showed it: half of the group that it landed beside. Only groups that grow (`Fit.grows`) can draw
+ * it otherwise, since they take a folded part's room. Each other part keeps the length that it had.
+ * Any room left over goes to the group landed beside, where it grows, or else to the others that do.
+ */
+export function landedHalf(
+  next: Layout,
+  { before, dropped, target }: Landing,
+  box: Rect,
+  fit: Fit,
+): Layout {
+  const was = computeRects(before, box, fit);
+  const halved = fit.grows && target.kind === 'split' ? was.nodes[target.groupId] : undefined;
+  const fresh = find(next, dropped);
+  const held = halved && fresh?.parent && hold(next, fresh.parent.id, box, fit);
+  if (!halved || target.kind !== 'split' || !held) {
+    return next;
+  }
+  const { drawn } = held;
+  const { node, sizing, lengthOf } = drawn;
+  const along = (rect: Rect) => (node.dir === 'row' ? rect.w : rect.h);
+  const folded = new Set(was.strips.map(({ id }) => id));
+  const half = (along(halved) - sizing.px.gutter) / 2;
+  const first = target.side === 'left' || target.side === 'top';
+  const pair = [fresh.index, fresh.index + (first ? 1 : -1)];
+  const open = node.children.flatMap((child, i) => {
+    const now = lengthOf(i);
+    const rect = folded.has(child.id) ? undefined : was.nodes[child.id];
+    const length = pair.includes(i) ? half : rect ? along(rect) : now;
+    return now === undefined || length === undefined ? [] : [{ i, now, length }];
+  });
+  const growing = open.filter(({ i }) => i !== fresh.index && sizing.grows(must(node.children[i])));
+  const beside = open.filter(({ i }) => i === pair[1]);
+  const takers = growing.length === 0 || growing.some(({ i }) => i === pair[1]) ? beside : growing;
+  const rest = sumOf(open.map(({ now, length }) => now - length));
+  const taking = sumOf(takers.map(({ length }) => length));
+  const lengths = open.map(
+    (each) => [each.i, each.length * (takers.includes(each) ? 1 + rest / taking : 1)] as const,
+  );
+  weigh(drawn, new Map(lengths));
+  return held.next;
+}
+
 /**
  * Gives the two open children beside an edge of a split the same room, as a double-click on the edge
  * does. Every other child keeps its own.
@@ -152,9 +233,13 @@ export function dragEdge(
     return state;
   }
   const { opens, gives, length, left } = opening;
-  weigh(drawn, new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]));
+  unfoldAround(next, must(node.children[opens]).id);
+  weigh(
+    drawn,
+    new Map([[opens, length], ...(left === undefined ? [] : [[gives, left] as const])]),
+    left === undefined ? gives : undefined,
+  );
   const { id } = must(node.children[opens]);
-  unfoldAround(next, id);
   must(node.children[gives]).collapsed = left === undefined;
   // The others that folded for want of room would take this one's: they fold for good, until it shows.
   return roomFor(next, id, box, fit);
@@ -163,6 +248,8 @@ export function dragEdge(
 /** The weight and the fold of each child of a split. */
 export interface SplitShares {
   splitId: string;
+  /** What its folded children owe (`Split.owed`). */
+  owed: number;
   children: { id: string; size: number; collapsed: boolean }[];
 }
 
@@ -173,7 +260,7 @@ export function sharesOf(state: Layout, splitId: string): SplitShares {
     node?.type === 'split'
       ? node.children.map(({ id, collapsed }, i) => ({ id, size: weightOf(node, i), collapsed }))
       : [];
-  return { splitId, children };
+  return { splitId, owed: (node?.type === 'split' && node.owed) || 0, children };
 }
 
 /**
@@ -181,8 +268,12 @@ export function sharesOf(state: Layout, splitId: string): SplitShares {
  * has closed since stays closed. One that has left the split, as the split goes with its last
  * other child, gets back its fold alone. The whole window never folds.
  */
-export function putSharesBack(state: Layout, { splitId, children }: SplitShares): Layout {
+export function putSharesBack(state: Layout, { splitId, owed, children }: SplitShares): Layout {
   const next = structuredClone(state);
+  const split = find(next, splitId)?.node;
+  if (split?.type === 'split') {
+    setOwed(split, owed);
+  }
   for (const { id, size, collapsed } of children) {
     const found = find(next, id);
     if (!found?.parent) {

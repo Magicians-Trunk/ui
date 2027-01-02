@@ -379,6 +379,8 @@ export interface StageRects {
   ids: string[];
   /** The place of each box, by its id. */
   boxes: Map<string, Rect>;
+  /** The place of each frame, by its id: every stage, and every frame that a stage holds. */
+  frames: Map<string, Rect>;
 }
 
 /** Where a node of a layout sits, from the layout's own corner. `every` holds the nodes by their ids. */
@@ -404,10 +406,10 @@ export function placesOf(nodes: Node<PlacedNode>[]): Map<string, Rect> {
   );
 }
 
-/** Reads where each stage and each box of a layout sits. */
+/** Reads where each stage, each box and each frame of a layout sits. */
 export function rectsOf(nodes: Node<PlacedNode>[]): StageRects {
   const places = placesOf(nodes);
-  const rects: StageRects = { stages: [], ids: [], boxes: new Map() };
+  const rects: StageRects = { stages: [], ids: [], boxes: new Map(), frames: new Map() };
   for (const { id, type, data } of nodes) {
     const rect = places.get(id)!;
     if (data!.staged!.stage === true) {
@@ -415,6 +417,9 @@ export function rectsOf(nodes: Node<PlacedNode>[]): StageRects {
       rects.ids.push(id);
     } else if (type === EDITOR_NODE_TYPE) {
       rects.boxes.set(id, rect);
+    }
+    if (type === FRAME_NODE_TYPE) {
+      rects.frames.set(id, rect);
     }
   }
   return rects;

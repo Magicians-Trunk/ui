@@ -81,6 +81,22 @@ describe("the system's own select", () => {
     select.unmount();
   });
 
+  it('is no wider than its place, however long a choice is, unless it gets a width', async () => {
+    const select = await mountSuspended(MagiciansNativeSelect, {
+      props: { items: ['one'], modelValue: 'one' },
+      attrs: { class: 'max-w-60' },
+    });
+    const box = select.find('select').element.parentElement!;
+    // A selector with no weight of its own, so that `max-w-60` goes before it.
+    expect([...box.classList]).toEqual(
+      expect.arrayContaining(['[:where(&)]:max-w-full', '[:where(&)]:min-w-0', 'max-w-60']),
+    );
+    expect(select.find('select').classes()).toEqual(
+      expect.arrayContaining(['w-full', 'min-w-0', 'truncate']),
+    );
+    select.unmount();
+  });
+
   it('tells of no choice while it is unavailable, and stays as it was', async () => {
     const select = await mountSuspended(MagiciansNativeSelect, {
       props: { items: ['one', 'two'], modelValue: 'one' },

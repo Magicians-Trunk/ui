@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout } from './layout.ts';
 import type { Layout } from './layout.ts';
+import { collapse } from './layout-fold.ts';
+import { computeRects } from './layout-rects.ts';
 import { addWithShare } from './layout-share.ts';
 import { groupOf } from './split-window.ts';
 
@@ -29,6 +31,16 @@ describe('addWithShare()', () => {
     const pair = addWithShare(createLayout(['a']), 'b', { kind: 'edge', side: 'right' }, 0.5);
     const beside = { kind: 'split', groupId: groupOf(pair, 'b')!.id, side: 'left' } as const;
     expect(shares(addWithShare(pair, 'c', beside, 0.4))).toEqual([50, 20, 30]);
+  });
+
+  it('gives the same share beside a folded part, as its apps name no group that grows', () => {
+    const pair = addWithShare(createLayout(['a']), 'b', { kind: 'edge', side: 'right' }, 0.5);
+    const folded = collapse(pair, groupOf(pair, 'b')!.id);
+    const shown = addWithShare(folded, 'c', { kind: 'split', groupId: 'g1', side: 'left' }, 0.3);
+    const box = { x: 0, y: 0, w: 1200, h: 800 };
+    const { nodes } = computeRects(shown, box);
+    const [a, c] = ['a', 'c'].map((panel) => nodes[groupOf(shown, panel)!.id]!.w);
+    expect(c! / (a! + c!)).toBeCloseTo(0.3, 2);
   });
 
   it('gives the whole window to a panel with nothing beside it', () => {

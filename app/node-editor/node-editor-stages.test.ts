@@ -461,6 +461,72 @@ describe('MagiciansNodeEditor over stages', () => {
     expect(page.emitted('update:selected')).toBeUndefined();
   });
 
+  it('moves for a box that the app reveals only where the box is out of the pane', async () => {
+    const page = await editor();
+    page.vm.showBox('d');
+    await drawn();
+    const there = viewport(page);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(there);
+    page.vm.revealBox('a');
+    await drawn();
+    const back = viewport(page);
+    expect(back).not.toEqual(there);
+    page.vm.revealBox('gone');
+    await drawn();
+    expect(viewport(page)).toEqual(back);
+    // Zoomed out to the titles, no box shows at a size to read.
+    await menuButton(page, 'Everything').trigger('click');
+    await drawn();
+    page.vm.revealBox('a');
+    await drawn();
+    expect(viewport(page).zoom).toBeGreaterThan(0.5);
+  });
+
+  it('leaves the view for a box too tall for the pane while its top shows, and goes to its top where it does not', async () => {
+    const page = await editor();
+    await resizePane({ ...PANE, height: BOX.height / 2 });
+    page.vm.showBox('d');
+    await drawn();
+    const top = viewport(page);
+    await wheel(page, { deltaX: -REM });
+    const aside = viewport(page);
+    expect(aside).not.toEqual(top);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(aside);
+    await wheel(page, { deltaY: -BOX.height });
+    expect(shownAt(page, 'd').y).toBeGreaterThan(BOX.height / 2);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(top);
+  });
+
+  it('moves for a frame that the app reveals, and for a stage, where it is out of the pane', async () => {
+    const page = await editor();
+    page.vm.showBox('a');
+    await drawn();
+    const there = viewport(page);
+    page.vm.revealBox('general');
+    await drawn();
+    const atFrame = viewport(page);
+    expect(atFrame).not.toEqual(there);
+    const { x, y } = shownAt(page, 'general');
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThan(PANE.width);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThan(PANE.height);
+    page.vm.revealBox('general');
+    await drawn();
+    expect(viewport(page)).toEqual(atFrame);
+    page.vm.revealBox('first');
+    await drawn();
+    expect(shownAt(page, 'first').x).toBeGreaterThanOrEqual(0);
+    expect(shownAt(page, 'first').x).toBeLessThan(PANE.width);
+    expect(viewport(page)).not.toEqual(atFrame);
+  });
+
   it('goes to a box that the app names as the network opens, once the box has a size', async () => {
     const page = await editor({ nodes: [] });
     page.vm.showBox('d');

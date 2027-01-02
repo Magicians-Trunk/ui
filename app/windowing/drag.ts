@@ -75,6 +75,13 @@ const drawerName = { left: 'left', right: 'right', bottom: 'bottom' };
 export const carriedName = (panels: readonly string[], title: (panel: string) => string) =>
   panels.length === 1 ? title(panels[0]!) : `${panels.length} tabs`;
 
+/**
+ * The name of a group beside what a drag carries, by its `title`. A group that shows the same thing
+ * goes by its place, so that the words never name a tab against itself.
+ */
+export const besideCarried = (name: string, title: string, own: boolean) =>
+  name !== title ? name : own ? 'its own group' : 'the other group';
+
 /** What a release will do, in the words the overlay shows. One that `copies` leaves the tab. */
 export function describeDrop(
   hit: DropHit | undefined,
