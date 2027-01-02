@@ -1,8 +1,10 @@
 import axe from 'axe-core';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
 import { PANE, drawn, stagedEditor, useStagedPages } from '../../test/staged-editor.ts';
 import MagiciansNodeForms from './MagiciansNodeForms.vue';
+import MagiciansNodeItem from './MagiciansNodeItem.vue';
 import type { EditorNode, NodeKind, NodeSettings } from './types.ts';
 
 const control = (name: string) => ({ type: 'Control', scope: `#/properties/${name}` });
@@ -299,6 +301,20 @@ describe('a row of the node editor that the app asks for', () => {
     await drawn();
     await drawn();
     expect(document.activeElement?.id).toContain('#/properties/note');
+  });
+});
+
+/** An item that the app draws under a form. */
+const itemUnderForm = () => h(MagiciansNodeItem, { item: 'x', title: 'File x' }, () => 'x');
+
+describe('an item that the app draws under a form', () => {
+  it('stays as it is on a press, since a page of forms has no path to light', async () => {
+    const page = await forms({}, { contents: itemUnderForm });
+    const item = page.find('[data-item="x"]');
+    await item.trigger('click');
+    expect(item.attributes()).toMatchObject({ 'aria-pressed': 'false', title: 'File x' });
+    expect(item.attributes('data-on')).toBeUndefined();
+    page.unmount();
   });
 });
 

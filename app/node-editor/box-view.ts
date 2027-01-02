@@ -98,5 +98,10 @@ export function useBoxView(
     }
   }
 
-  return { showBox, revealBox };
+  return {
+    /** Shows a whole box, or the top of one too tall for the pane. */
+    showBox,
+    /** Glides to a box that is out of the pane. One that shows moves nothing. */
+    revealBox,
+  };
 }

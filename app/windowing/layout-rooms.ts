@@ -69,10 +69,17 @@ export function keepShare(state: Layout, id: string, share: number): void {
   }
 }
 
-/** Where a group that left comes back: with its id, on a side of a part of the window. */
-interface Return {
+/**
+ * Where a group that left comes back: with its id, on a side of a part of the window.
+ *
+ * @public
+ */
+export interface Return {
+  /** The id of the group. */
   id: string;
+  /** The part of the window that it comes back beside. */
   beside: string;
+  /** The side of that part. */
   side: Side;
 }
 

@@ -18,8 +18,10 @@
   overflow: clip;
 }
 /* A drag on a node that the person can't move pans the network. */
-[data-node-editor] .vue-flow__node:not(.dragging) {
-  cursor: grab;
+@layer xyflow {
+  [data-node-editor] .vue-flow__node {
+    cursor: grab;
+  }
 }
 
 /* A wire of a stage keeps its width on the screen, so it shows zoomed out too. */

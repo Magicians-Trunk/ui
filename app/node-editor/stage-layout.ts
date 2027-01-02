@@ -13,8 +13,9 @@ import { columnsOf, sidesIn, uncovered } from './stage-columns.ts';
 import { leadAside, wireWay } from './stage-wires.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
-/** The Vue Flow node types that a frame and a fat arrow draw as. */
+/** The Vue Flow node type that a frame draws as. */
 export const FRAME_NODE_TYPE = 'frame';
+/** The Vue Flow node type that a fat arrow draws as. */
 export const ARROW_NODE_TYPE = 'arrow';
 /** The Vue Flow edge type that a wire over stages draws as. */
 const WIRE_EDGE_TYPE = 'wire';
