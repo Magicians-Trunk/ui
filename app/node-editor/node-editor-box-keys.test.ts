@@ -171,6 +171,12 @@ describe('Tab over stages', () => {
     const nodes = [step('only', { kind: 'stage', nodes: [step('a'), step('b')] })];
     const page = await editor({ nodes, expanded: ['only'], opensOn: 'only' });
     page.find<HTMLElement>('[aria-label="Display a"]').element.focus();
+    // Vue Flow's own link is the last stop, where the network shows it.
+    const link = page.find<HTMLElement>('.vue-flow__attribution a').element;
+    expect(press('Tab')).toBe(true);
+    expect(document.activeElement).toBe(link);
+    link.remove();
+    page.find<HTMLElement>('[aria-label="Display a"]').element.focus();
     // The focus goes to the last control, and the browser's own Tab leaves from there.
     expect(press('Tab')).toBe(false);
     expect(focused()).toBe('Display b');

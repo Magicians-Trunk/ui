@@ -1,5 +1,5 @@
 /** The largest size at which a title fits its room, as the page's own font draws it. */
-import type { Dimensions } from '@vue-flow/core';
+import type { Dimensions } from '@xyflow/vue';
 
 /** The height of a line of a title, as a share of its font size. */
 export const TITLE_LINE = 1.15;

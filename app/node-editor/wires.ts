@@ -1,5 +1,5 @@
 /** The wires that the person draws and takes off with the keys or the pointer, and why the editor refuses one. */
-import type { Connection } from '@vue-flow/core';
+import type { Connection, IsValidConnection } from '@xyflow/vue';
 import type { Ref, ShallowRef } from 'vue';
 import type { LaidOutNetwork } from './expand.ts';
 import type { EditorWire, WireEnd } from './types.ts';
@@ -59,7 +59,7 @@ export function useWires(
    * Whether the editor takes a wire: one of the network's own, which Vue Flow checks again each time
    * the wires change, or one drawn with the pointer where the editor would take it by keys.
    */
-  const takes = (made: Connection) =>
+  const takes: IsValidConnection = (made) =>
     ('id' in made && flow.value.wires.some(({ id }) => id === made.id)) ||
     (props.readOnly === undefined &&
       refused(

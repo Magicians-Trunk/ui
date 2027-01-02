@@ -1,6 +1,6 @@
 /** How the view of a network of stages goes to one box, and keeps it whole. */
-import { useVueFlow } from '@vue-flow/core';
-import type { Dimensions, Rect, ViewportTransform } from '@vue-flow/core';
+import { storeToRefs, useVueFlowStore } from '@xyflow/vue';
+import type { Dimensions, Rect, Viewport } from '@xyflow/vue';
 import { watch } from 'vue';
 import type { Ref } from 'vue';
 import { isSame } from '../jsonforms/row.ts';
@@ -33,7 +33,7 @@ const showsIn = (start: number, length: number, pane: number) =>
 /** Whether a box is whole in the pane at a viewport, or its top is where it is too tall for that. */
 const isInPane = (
   { x, y, width, height }: Rect,
-  { x: left, y: top, zoom }: ViewportTransform,
+  { x: left, y: top, zoom }: Viewport,
   pane: Dimensions,
 ) =>
   zoom >= FAR_ZOOM &&
@@ -47,15 +47,15 @@ const isInPane = (
 export function useBoxView(
   layouts: Readonly<Ref<Layouts>>,
   measured: Readonly<Ref<boolean>>,
-  topIn: (box: Rect) => ViewportTransform,
+  topIn: (box: Rect) => Viewport,
   went: (box: string) => void,
   glide: Glide,
   use: () => InUse,
 ) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   const formBox = useFocusedForm();
   /** The box that the view last went to, and where that was. */
-  let last: { box: string; place: ViewportTransform } | undefined;
+  let last: { box: string; place: Viewport } | undefined;
 
   /**
    * Shows a whole box or a whole frame, as `wholeOf` gives it. A box that has gone moves nothing. The view

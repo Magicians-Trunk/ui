@@ -2,7 +2,7 @@
  * The move of a row of a list by its grip. The other rows make room, and a dashed slot shows where
  * the row would land. The rows keep their new places until the app gives them in their new order.
  */
-import type { XYPosition } from '@vue-flow/core';
+import type { XYPosition } from '@xyflow/vue';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { FormContext } from './editor-context.ts';

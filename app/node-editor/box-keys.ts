@@ -3,7 +3,7 @@
  * that way. Tab stops at one box of each stage, the one that had the focus last, with its own
  * controls. So a stage with many boxes takes few presses.
  */
-import type { Node, Rect } from '@vue-flow/core';
+import type { Node, Rect } from '@xyflow/vue';
 import type { Ref } from 'vue';
 import type { PlacedNode } from './expand.ts';
 import { EDITOR_NODE_TYPE } from './network.ts';
@@ -36,7 +36,7 @@ interface StageStop {
 /** Reads where each box and the title of each frame of a layout sits, in the Tab order. */
 function stopsOf(nodes: Node<PlacedNode>[]): StageStop[] {
   const places = placesOf(nodes);
-  const holders = new Map(nodes.map(({ id, parentNode }) => [id, parentNode]));
+  const holders = new Map(nodes.map(({ id, parentId }) => [id, parentId]));
   const stageOf = (id: string): string => {
     const holder = holders.get(id);
     return holder === undefined ? id : stageOf(holder);
@@ -46,7 +46,7 @@ function stopsOf(nodes: Node<PlacedNode>[]): StageStop[] {
     .map(({ id, type, data }) => {
       const frame = type === FRAME_NODE_TYPE;
       const rect = places.get(id)!;
-      const height = frame ? data!.staged!.head : rect.height;
+      const height = frame ? data.staged!.head : rect.height;
       return { id, stage: stageOf(id), frame, rect: { ...rect, height } };
     });
 }

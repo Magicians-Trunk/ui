@@ -4,8 +4,8 @@
  * follows the pointer, and lands at the place nearest to it, of those that the app takes. By keyboard, the arrow keys go through
  * the places in their order. The box keeps its new place until the app gives the network again.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { Rect, XYPosition } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Rect, XYPosition } from '@xyflow/vue';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import { remIn } from '../theme/rem.ts';
@@ -106,7 +106,8 @@ function useSpots({ placed, rectAt, far, pane }: MovesOf) {
 
 /** Pans by the least that shows a box or a row where the keys moved it. */
 export function useShowRect(glide: Glide, pane: Readonly<Ref<HTMLElement | null>>) {
-  const { dimensions, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   return ({ x, y, width, height }: Rect) => {
     const { x: left, y: top, zoom } = viewport.value;
     const rem = remIn(pane.value!.ownerDocument);
@@ -202,7 +203,7 @@ function useMoveEnd(
 /** The person's move of a box, from its lift until they put it down or take it back. */
 export function useMoves(of: MovesOf) {
   const { props, placed, nodeOf, pane, carrying, show, say } = of;
-  const { screenToFlowCoordinate } = useVueFlow();
+  const { screenToFlowPosition } = useVueFlow();
   const landing = useSpots(of);
   const { places, spots } = landing;
   /** Where the pointer holds the box, from the box's corner. */
@@ -236,7 +237,7 @@ export function useMoves(of: MovesOf) {
     element.take(node);
     label = spokenName(nodeOf(node)!);
     const { x, y, width, height } = rectOf(place);
-    const point = at && screenToFlowCoordinate(at);
+    const point = at && screenToFlowPosition(at);
     // A press puts down a box that no drag holds with its middle there.
     hold = point ? { x: point.x - x, y: point.y - y } : { x: width / 2, y: height / 2 };
     say(saysLifted(label, at !== undefined));
@@ -247,7 +248,7 @@ export function useMoves(of: MovesOf) {
     if (!isCarried(placed, node)) {
       return;
     }
-    const point = screenToFlowCoordinate(at);
+    const point = screenToFlowPosition(at);
     const corner = { x: point.x - hold.x, y: point.y - hold.y };
     const away = ({ rect }: Spot) => Math.hypot(rect.x - corner.x, rect.y - corner.y);
     const spot = spots.value

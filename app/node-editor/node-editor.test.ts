@@ -1,5 +1,4 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
@@ -7,6 +6,7 @@ import type { VNode } from 'vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { KEY_STEP, groupsOn, kindOf, networkAt, nodeBorder, rowsMoved } from './network.ts';
 import type { EditorNode, EditorWire, NodeKind, WireEnd } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [
@@ -274,9 +274,7 @@ describe('MagiciansNodeEditor', () => {
     await one.trigger('keydown', { key: 'ArrowUp', altKey: true });
     await one.trigger('keydown', { key: 'ArrowLeft' });
     await one.trigger('keydown', { key: 'Enter', altKey: true });
-    page
-      .findComponent(VueFlow)
-      .vm.$emit('nodeDragStop', { node: { id: 'two', position: { x: 5, y: 6 } } });
+    flowIn(page).vm.$emit('nodeDragStop', { node: { id: 'two', position: { x: 5, y: 6 } } });
     expect(emitted(page, 'move')).toEqual([
       ['one', { x: 40 + KEY_STEP, y: 60 }],
       ['one', { x: 40, y: 60 - KEY_STEP }],
@@ -305,7 +303,7 @@ describe('MagiciansNodeEditor', () => {
     for (const event of ['bypass', 'move', 'bypassRow', 'reorder']) {
       expect(emitted(page, event)).toEqual([]);
     }
-    page.findComponent(VueFlow).vm.$emit('connect', connection('one', 'three'));
+    flowIn(page).vm.$emit('connect', connection('one', 'three'));
     expect(emitted(page, 'connect')).toEqual([]);
   });
 
@@ -347,7 +345,7 @@ describe('MagiciansNodeEditor', () => {
 
   it('writes what a wire says along it', async () => {
     const page = await editor({ wires: [{ ...wire('one', 'two'), label: 'On failure' }] });
-    expect(page.findComponent(VueFlow).props('edges')).toMatchObject([{ label: 'On failure' }]);
+    expect(flowIn(page).props('edges')).toMatchObject([{ label: 'On failure' }]);
   });
 
   it("adds what the parent gives under each node's own body, and keeps the editor's", async () => {
@@ -453,7 +451,7 @@ describe('the wires of MagiciansNodeEditor', () => {
     ]);
     await button(page, 'Input of Label two').trigger('click');
     expect(emitted(page, 'connect')).toEqual([]);
-    const flow = page.findComponent(VueFlow);
+    const flow = flowIn(page);
     expect(flow.props('isValidConnection')).toBeTypeOf('function');
     flow.vm.$emit('connect', connection('one', 'three'));
     flow.vm.$emit('connect', connection('two', 'one'));
@@ -481,10 +479,23 @@ describe('the wires of MagiciansNodeEditor', () => {
     await output.trigger('click');
     await page.find('[data-node-editor]').trigger('keydown', { key: 'Escape' });
     expect(output.attributes('aria-pressed')).toBe('false');
-    page.findComponent(VueFlow).vm.$emit('connect', connection('two', 'three'));
+    flowIn(page).vm.$emit('connect', connection('two', 'three'));
     expect(emitted(page, 'connect')).toEqual([
       [{ from: { node: 'two', port: 'out' }, to: { node: 'three', port: 'in' } }],
     ]);
+  });
+
+  it('starts a wire by a drag only at a port that takes one', async () => {
+    const page = await editor({
+      nodes: [node('one', 'step'), node('two', 'step', { unavailable: 'Not yet.' })],
+      wires: [],
+    });
+    const takes = (id: string) =>
+      page
+        .findAll(`[data-node="${id}"] .vue-flow__handle`)
+        .map((handle) => handle.classes().includes('connectable'));
+    expect(takes('one')).toEqual([true, true]);
+    expect(takes('two')).toEqual([false, false]);
   });
 
   it('puts the ports along the top and bottom of a network that runs down', async () => {

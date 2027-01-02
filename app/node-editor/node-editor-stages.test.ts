@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, inject, nextTick } from 'vue';
@@ -20,6 +19,7 @@ import { ZOOM_STEP } from './network.ts';
 import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
 import { TITLE_LINE, headingSize, titleSize } from './title-fit.ts';
 import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [
@@ -96,9 +96,9 @@ const focusOn = (page: Page, id: string) =>
   page.find<HTMLElement>(`[data-node="${id}"] [data-choose]`).element.focus();
 /** Where the editor put a node, from the corner of the row. */
 function placeOf(page: Page, id: string): { x: number; y: number } {
-  const nodes = page.findComponent(VueFlow).props('nodes')!;
-  const { position, parentNode } = nodes.find((each) => each.id === id)!;
-  const from = parentNode === undefined ? { x: 0, y: 0 } : placeOf(page, parentNode);
+  const nodes = flowIn(page).props('nodes');
+  const { position, parentId } = nodes.find((each) => each.id === id)!;
+  const from = parentId === undefined ? { x: 0, y: 0 } : placeOf(page, parentId);
   return { x: from.x + position.x, y: from.y + position.y };
 }
 /** Where a node's corner shows in the pane. */
@@ -142,7 +142,7 @@ describe('MagiciansNodeEditor over stages', () => {
     expect(page.find('[aria-label="Path to this network"]').exists()).toBe(false);
     expect(page.find('.vue-flow__minimap').exists()).toBe(false);
     expect(button(page, 'Fit the network').exists()).toBe(false);
-    expect(page.findComponent(VueFlow).props()).toMatchObject({
+    expect(flowIn(page).props()).toMatchObject({
       nodesDraggable: false,
       panOnScroll: true,
       zoomOnDoubleClick: false,
@@ -601,10 +601,9 @@ describe('MagiciansNodeEditor over stages', () => {
     const page = await editor();
     /** Where the last stage ends on the screen. */
     const end = () => {
-      const { width } = page
-        .findComponent(VueFlow)
-        .props('nodes')!
-        .find(({ id }) => id === 'third')!.data.staged.size;
+      const { width } = flowIn(page)
+        .props('nodes')
+        .find(({ id }) => id === 'third')!.data.staged!.size;
       return shownAt(page, 'third').x + width * viewport(page).zoom;
     };
     for (const width of [900, 1890]) {
@@ -814,12 +813,12 @@ describe('MagiciansNodeEditor over stages', () => {
       nodes: [step('first', { kind: 'stage', nodes: boxes })],
       expanded: ['first'],
     });
-    const layouts = new Set([page.findComponent(VueFlow).props('nodes')]);
+    const layouts = new Set([flowIn(page).props('nodes')]);
     // The browser runs each observer on its own, and Vue draws between two of them.
     for (const { resized, heads } of pending.filter((each) => each.heads.length > 0)) {
       deliver(resized, heads);
       await nextTick();
-      layouts.add(page.findComponent(VueFlow).props('nodes'));
+      layouts.add(flowIn(page).props('nodes'));
     }
     expect(layouts.size).toBe(2);
   });
@@ -846,7 +845,7 @@ describe('MagiciansNodeEditor over stages', () => {
       const size: unknown = each.props('titleSize');
       return size === undefined ? [] : [size];
     });
-    const { title } = page.findComponent(VueFlow).props('nodes')![0]!.data.staged;
+    const title = flowIn(page).props('nodes')[0]!.data.staged!.title!;
     expect(title * EVERY_ZOOM).toBeGreaterThanOrEqual(0.75 * REM);
     expect(new Set(sizes)).toEqual(new Set([`${title}px`]));
     for (const heading of page.findAll('.stage-heading')) {

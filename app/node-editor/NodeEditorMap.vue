@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The map of the whole network, over a corner of it. A drag there pans, and a scroll zooms. */
-import { MiniMap } from '@vue-flow/minimap';
-import type { Dimensions } from '@vue-flow/core';
+import { MiniMap } from '@xyflow/vue';
+import type { Dimensions } from '@xyflow/vue';
 
 const props = defineProps<{ size: Dimensions }>();
 </script>

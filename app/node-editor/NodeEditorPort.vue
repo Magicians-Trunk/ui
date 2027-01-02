@@ -8,7 +8,7 @@
  * over stages whose wires the app keeps as they are, the ports leave the Tab order, so Tab moves
  * from node to node.
  */
-import { Handle, Position } from '@vue-flow/core';
+import { Handle, Position } from '@xyflow/vue';
 import { computed, inject } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';
@@ -85,7 +85,7 @@ function pressed() {
     :id="props.port.id"
     :type="props.input ? 'target' : 'source'"
     :position="props.side"
-    :connectable="blocked === undefined"
+    :is-connectable="blocked === undefined"
     class="size-3! border-0! bg-transparent!"
     :style="upright ? { left: offset } : { top: offset }"
   >

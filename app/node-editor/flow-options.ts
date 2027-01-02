@@ -1,6 +1,6 @@
 /** How the editor sets up Vue Flow, the same for every network. */
-import { ConnectionMode } from '@vue-flow/core';
-import type { EdgeProps } from '@vue-flow/core';
+import { ConnectionMode } from '@xyflow/vue';
+import type { Edge, EdgeProps } from '@xyflow/vue';
 import { h, markRaw } from 'vue';
 import NodeEditorWire from './NodeEditorWire.vue';
 import type { DrawnWire } from './stage-layout.ts';
@@ -11,7 +11,7 @@ import type { DrawnWire } from './stage-layout.ts';
  */
 const EDGE_TYPES = {
   /** The wire between two nodes, which `NodeEditorWire` draws. */
-  wire: markRaw((wire: EdgeProps<DrawnWire>) => h(NodeEditorWire, { wire: { ...wire } })),
+  wire: markRaw((wire: EdgeProps<Edge<DrawnWire>>) => h(NodeEditorWire, { wire: { ...wire } })),
 };
 
 /**
@@ -26,4 +26,6 @@ export const FLOW_OPTIONS = {
   nodesFocusable: false,
   edgesFocusable: false,
   deleteKeyCode: null,
-};
+  // The layout gives each wire its level, so Vue Flow adds none of its own.
+  zIndexMode: 'manual',
+} as const;

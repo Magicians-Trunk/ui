@@ -6,7 +6,7 @@
  * `aria-disabled`, with why in its tooltip.
  */
 import { UIcon } from '#components';
-import type { XYPosition } from '@vue-flow/core';
+import type { XYPosition } from '@xyflow/vue';
 import { useTemplateRef } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { followPress } from '../windowing/follow-press.ts';

@@ -19,8 +19,8 @@
  * after it stand under it.
  */
 import { NodeEditorSettings } from '#build/node-settings';
-import { Position } from '@vue-flow/core';
-import type { Dimensions } from '@vue-flow/core';
+import { Position } from '@xyflow/vue';
+import type { Dimensions } from '@xyflow/vue';
 import { computed, inject, onBeforeUnmount, onMounted, useSlots, useTemplateRef, watch } from 'vue';
 import { DISABLED_LOOK } from '../theme/disabled-look.ts';
 import { editorContextKey } from './editor-context.ts';

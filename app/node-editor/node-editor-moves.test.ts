@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BOX,
@@ -21,6 +20,7 @@ import { TIED_ON_SCREEN, TIED_STEP } from './move-spots.ts';
 import { topsOf } from './row-move.ts';
 import { STAGE_ROOM } from './stage-layout.ts';
 import type { EditorNode, EditorWire, MovePlace, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const PORTS = {
   inputs: [{ id: 'in', label: 'Input' }],
@@ -111,16 +111,14 @@ async function editor(props: Record<string, unknown> = {}) {
   return page;
 }
 const drawnNode = (page: Page, id: string) =>
-  page
-    .findComponent(VueFlow)
-    .props('nodes')!
+  flowIn(page)
+    .props('nodes')
     .find((each) => each.id === id)!;
 /** The steps of a stage from the top down, as the editor draws them. */
 const orderIn = (page: Page, stage: string) =>
-  page
-    .findComponent(VueFlow)
-    .props('nodes')!
-    .filter(({ parentNode, id }) => parentNode === stage && id !== 'inner')
+  flowIn(page)
+    .props('nodes')
+    .filter(({ parentId, id }) => parentId === stage && id !== 'inner')
     .toSorted((one, other) => one.position.y - other.position.y)
     .map(({ id }) => id);
 function carriedBy(page: Page, id: string) {
@@ -143,7 +141,7 @@ describe('a grip moves a step', () => {
     expect(orderIn(page, 'first')).toEqual(['b', 'c', 'a']);
     await keys(page, 'Label a', 'ArrowDown', 'ArrowDown');
     expect(orderIn(page, 'second')).toEqual(['a', 'd']);
-    expect(drawnNode(page, 'a').parentNode).toBe('second');
+    expect(drawnNode(page, 'a').parentId).toBe('second');
     await keys(page, 'Label a', 'ArrowLeft', 'Enter');
     expect(page.emitted('place')).toEqual([['a', 'first 2']]);
     expect(line(page)).toBe('Moved Label a: step 3 of 3 in First');

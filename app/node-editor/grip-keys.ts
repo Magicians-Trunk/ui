@@ -4,7 +4,7 @@
  * a press on a place puts it down there. Escape takes it back, and so does a press anywhere else. It
  * goes back as the focus moves, as the grip leaves the page, and as a reason comes why it can't move.
  */
-import type { XYPosition } from '@vue-flow/core';
+import type { XYPosition } from '@xyflow/vue';
 import { onBeforeUnmount, watch } from 'vue';
 import type { Ref } from 'vue';
 import { isElement } from '../windowing/follow-press.ts';

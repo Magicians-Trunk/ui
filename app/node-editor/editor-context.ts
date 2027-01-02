@@ -1,4 +1,4 @@
-import type { Dimensions, Rect, XYPosition } from '@vue-flow/core';
+import type { Dimensions, Rect, XYPosition } from '@xyflow/vue';
 import type { InjectionKey, ShallowRef } from 'vue';
 import type { Carrying } from './edge-pan.ts';
 import type { EditorNode, NetworkDirection, NodeRow, WireEnd } from './types.ts';

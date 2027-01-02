@@ -1,13 +1,13 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
 import type { Mark } from '../jsonforms/row.ts';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { asForeign } from '../../test/other-window.ts';
 import { countMarks, headingsOf, saysOf } from './settings-form.ts';
 import type { EditorNode, NodeKind, NodeSettings } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const KINDS: NodeKind[] = [
   { id: 'step', label: 'Step', form: 'step', inputs: [], outputs: [], flags: false },
@@ -568,7 +568,8 @@ describe("the form in a node's box", () => {
         }
       },
     );
-    const boxes = ['a', 'b', 'c'].map((id) => step(id, { settings: SETTINGS }));
+    // The test page gives later props as reactive ones, so the boxes are reactive from the start.
+    const boxes = reactive(['a', 'b', 'c'].map((id) => step(id, { settings: SETTINGS })));
     const redrawn: (string | undefined)[] = [];
     let counts = false;
     const watching = {
@@ -604,9 +605,8 @@ describe("the form in a node's box", () => {
     );
     await drawn();
     const topOf = (id: string) =>
-      page
-        .findComponent(VueFlow)
-        .props('nodes')!
+      flowIn(page)
+        .props('nodes')
         .find((each) => each.id === id)!.position.y;
     const before = topOf('c');
     counts = true;

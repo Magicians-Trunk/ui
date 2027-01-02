@@ -128,7 +128,7 @@ export type Page = Awaited<ReturnType<typeof stagedEditor>>;
 
 /** The viewport that the network draws at. */
 export function viewport(page: Page) {
-  const style = page.find('.vue-flow__transformationpane').attributes('style') ?? '';
+  const style = page.find('.vue-flow__viewport').attributes('style') ?? '';
   const [, x, y, zoom] = /translate\((\S+)px, ?(\S+)px\) scale\((\S+)\)/.exec(style)!;
   return { x: Number(x), y: Number(y), zoom: Number(zoom) };
 }

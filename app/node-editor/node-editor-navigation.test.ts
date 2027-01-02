@@ -1,5 +1,4 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
@@ -7,6 +6,7 @@ import type { VNode } from 'vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { KEY_STEP, inOrder, nodeBorder, pinchedAt } from './network.ts';
 import type { EditorNode, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 /** A rem in pixels, as the test page draws it. */
 const REM = 16;
@@ -129,8 +129,12 @@ function blurAll() {
 /** A wheel over the network, with Ctrl held where `ctrlKey` says, as a touchpad pinch sends it. */
 function wheel(deltaY: number, ctrlKey: boolean) {
   const event = new WheelEvent('wheel', { deltaY, cancelable: true, bubbles: true });
-  // The test page's WheelEvent leaves out the keys held, so the test sets Ctrl itself.
-  Object.defineProperty(event, 'ctrlKey', { value: ctrlKey });
+  // The test page's WheelEvent leaves out the keys held and the pointer's place, so the test sets them.
+  Object.defineProperties(event, {
+    ctrlKey: { value: ctrlKey },
+    clientX: { value: 0 },
+    clientY: { value: 0 },
+  });
   return event;
 }
 
@@ -204,17 +208,16 @@ describe('MagiciansNodeEditor navigation', () => {
 
   it('zooms on scroll, or pans on scroll where the parent asks', async () => {
     const page = await editor();
-    expect(page.findComponent(VueFlow).props('panOnScroll')).toBe(false);
+    expect(flowIn(page).props('panOnScroll')).toBe(false);
     await page.setProps({ scrollPans: true });
-    expect(page.findComponent(VueFlow).props('panOnScroll')).toBe(true);
+    expect(flowIn(page).props('panOnScroll')).toBe(true);
   });
 
   it('zooms on a touchpad pinch off the Mac where scroll pans, and leaves other wheels to Vue Flow', async () => {
     vi.spyOn(globalThis.navigator, 'platform', 'get').mockReturnValue('Win32');
     const page = await editor({ scrollPans: true });
     const pane = network(page).element;
-    const transform = () =>
-      page.find<HTMLElement>('.vue-flow__transformationpane').element.style.transform;
+    const transform = () => page.find<HTMLElement>('.vue-flow__viewport').element.style.transform;
     const before = transform();
     const plain = wheel(10, false);
     pane.dispatchEvent(plain);

@@ -1,5 +1,6 @@
-import { MarkerType } from '@vue-flow/core';
-import type { Edge, Node, ViewportTransform, XYPosition } from '@vue-flow/core';
+import { MarkerType } from '@xyflow/vue';
+import type { Edge, Node, Viewport, XYPosition } from '@xyflow/vue';
+import type { DrawnWire } from './stage-layout.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
 
 /** Whether a network holds a node, in its groups too. */
@@ -17,6 +18,9 @@ export const KEY_STEP = 20;
  * fits whole in a narrow side bar.
  */
 export const ZOOM_RANGE = { min: 0.01, max: 2 };
+
+/** The room that a fit leaves at each side of the network, as a share of the pane. */
+export const FIT_OPTIONS = { padding: '4.5%' } as const;
 
 /** The size of the map of the network: Vue Flow's own, and half of it in a narrow pane. */
 export const MAP_SIZE = { wide: { width: 200, height: 150 }, narrow: { width: 100, height: 75 } };
@@ -54,10 +58,10 @@ export const stageLine = (colour: string) =>
 export const MUTED_WIRE = 'opacity-40';
 
 /** What each drawn node carries: the node itself and its kind. */
-export interface DrawnNode {
+export type DrawnNode = {
   node: EditorNode;
   kind: NodeKind;
-}
+};
 
 /** One network: the nodes and the wires at one level. */
 export interface Network {
@@ -109,7 +113,7 @@ export function positionOf({ id, position }: EditorNode): XYPosition {
 }
 
 /** A network's wires, as Vue Flow draws them. */
-export function toEdges(wires: EditorWire[]): Edge[] {
+export function toEdges(wires: EditorWire[]): Edge<DrawnWire>[] {
   return wires.map((wire) => ({
     id: wire.id,
     source: wire.from.node,
@@ -126,7 +130,7 @@ export function toEdges(wires: EditorWire[]): Edge[] {
 export function toFlow(
   network: Network,
   kinds: NodeKind[],
-): { nodes: Node<DrawnNode>[]; edges: Edge[] } {
+): { nodes: Node<DrawnNode>[]; edges: Edge<DrawnWire>[] } {
   return {
     nodes: network.nodes.map((node) => ({
       id: node.id,
@@ -166,11 +170,7 @@ const PINCH_STEP = { pixel: 0.02, line: 0.5, page: 10 };
 export const ZOOM_STEP = 1.2;
 
 /** The viewport at another zoom, about the point at `at`, in the pane's pixels, which stays still. */
-export function zoomedAt(
-  viewport: ViewportTransform,
-  at: XYPosition,
-  zoom: number,
-): ViewportTransform {
+export function zoomedAt(viewport: Viewport, at: XYPosition, zoom: number): Viewport {
   const scale = zoom / viewport.zoom;
   return {
     x: at.x - (at.x - viewport.x) * scale,
@@ -196,10 +196,10 @@ export function pinchedZoom(
 
 /** The viewport after a touchpad pinch, which zooms about the pointer at `at`. */
 export function pinchedAt(
-  viewport: ViewportTransform,
+  viewport: Viewport,
   at: XYPosition,
   wheel: Pick<WheelEvent, 'deltaY' | 'deltaMode'>,
   range: { min: number; max: number },
-): ViewportTransform {
+): Viewport {
   return zoomedAt(viewport, at, pinchedZoom(viewport.zoom, wheel, range));
 }

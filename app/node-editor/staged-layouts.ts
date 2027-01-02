@@ -1,5 +1,5 @@
 /** The two layouts of a network of stages: at a size to read, and zoomed out to the titles. */
-import type { Dimensions, Rect } from '@vue-flow/core';
+import type { Dimensions, Rect } from '@xyflow/vue';
 import { computed } from 'vue';
 import type { Ref } from 'vue';
 import type { LaidOutNetwork, StagedLook } from './expand.ts';
@@ -29,14 +29,14 @@ type Looks = Map<string, StagedLook>;
 function keepLooks(laid: LaidOutNetwork, before: Looks) {
   for (const { id, data } of laid.nodes) {
     // A fat arrow's look holds the stage that it goes on to, which changes with what it holds.
-    if (data!.staged!.next !== undefined) {
+    if (data.staged!.next !== undefined) {
       continue;
     }
     const kept = before.get(id);
-    if (kept !== undefined && JSON.stringify(kept) === JSON.stringify(data!.staged)) {
-      data!.staged = kept;
+    if (kept !== undefined && JSON.stringify(kept) === JSON.stringify(data.staged)) {
+      data.staged = kept;
     }
-    before.set(id, data!.staged!);
+    before.set(id, data.staged!);
   }
   return laid;
 }

@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
@@ -7,6 +6,7 @@ import type { Page } from '../../test/staged-editor.ts';
 import MagiciansNodeItem from './MagiciansNodeItem.vue';
 import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const PORTS = {
   inputs: [{ id: 'in', label: 'Input' }],
@@ -280,9 +280,8 @@ describe('the lit path', () => {
         .map((each) => each.element.closest('[data-id]')!.getAttribute('data-id'));
     // Vue Flow draws no wire before it knows both of its nodes.
     expect(
-      page
-        .findComponent(VueFlow)
-        .props('edges')!
+      flowIn(page)
+        .props('edges')
         .map(({ id }) => id),
     ).toEqual(['a-b', 'a-c', 'c-d']);
     expect(wires()).toEqual(['a-b', 'c-d']);

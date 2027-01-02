@@ -55,7 +55,7 @@ const laid = (direction?: NetworkDirection, far?: FarLook) =>
 /** Where the boxes sit in their frames. */
 const placesIn = (direction: NetworkDirection) =>
   laid(direction)
-    .nodes.filter(({ parentNode }) => parentNode !== undefined)
+    .nodes.filter(({ parentId }) => parentId !== undefined)
     .map(({ id, position }) => [id, position]);
 const rect = (y: number, height: number) => ({ x: 0, y, width: 400, height });
 /** The look of every stage in a pane of a width, and how wide the stages draw. */
@@ -92,7 +92,7 @@ describe('a network of stages from top to bottom', () => {
       { x: 0, y: stages[0]!.height },
       { x: 0, y: stages[1]!.y + stages[1]!.height },
     ]);
-    expect(arrows[0]!.data!.staged!.size).toEqual({
+    expect(arrows[0]!.data.staged!.size).toEqual({
       width: box.width,
       height: STAGE_ROOM.near.stages * REM,
     });

@@ -1,6 +1,6 @@
 /** What a pinch, a wheel and a focus that a key moves do to the network's pane. */
-import { useVueFlow } from '@vue-flow/core';
-import type { XYPosition } from '@vue-flow/core';
+import { useVueFlow } from '@xyflow/vue';
+import type { XYPosition } from '@xyflow/vue';
 import type { Ref } from 'vue';
 import { onMac } from '../platform/on-mac.ts';
 import { remIn } from '../theme/rem.ts';

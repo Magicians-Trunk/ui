@@ -4,15 +4,15 @@
  * where it is while the focus is in a form of a box, so no form leaves from under the keys. A network
  * of stages opens at the place that its parent kept, or else on its first view.
  */
-import { getRectOfNodes, getTransformForBounds, useVueFlow } from '@vue-flow/core';
-import type { Dimensions, ViewportTransform } from '@vue-flow/core';
+import { getViewportForBounds, storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Dimensions, Viewport } from '@xyflow/vue';
 import { computed, nextTick, watch } from 'vue';
 import type { Ref } from 'vue';
 import { isSame } from '../jsonforms/row.ts';
 import type { NetworkCarrying } from './edge-pan.ts';
 import type { Glide } from './glide.ts';
 import type { PlacedMove } from './move-place.ts';
-import { MAP_SIZE, NARROW_PANE, ZOOM_STEP, zoomedAt } from './network.ts';
+import { FIT_OPTIONS, MAP_SIZE, NARROW_PANE, ZOOM_STEP, zoomedAt } from './network.ts';
 import { formAround } from './rows-away.ts';
 import type { Layouts } from './stage-anchors.ts';
 import type { NetworkDirection, StagesPlace, ZoomEnd } from './types.ts';
@@ -28,11 +28,11 @@ export interface StagesFit {
   /** Shows every stage, with a glide or at once. */
   showEvery: (glides: boolean) => void;
   /** The viewport that shows every stage, or for no place, the first view of the network. */
-  homeOf: (place: 'every' | undefined) => ViewportTransform;
+  homeOf: (place: 'every' | undefined) => Viewport;
   /** The view that shows what a view showed while the network ran the other way. */
-  turned: (now: ViewportTransform, from: NetworkDirection) => ViewportTransform;
+  turned: (now: Viewport, from: NetworkDirection) => Viewport;
   /** Goes on from the other way to a view, or to one that keeps the stage in view. */
-  turn: (from: NetworkDirection, glides: boolean, goal?: ViewportTransform) => void;
+  turn: (from: NetworkDirection, glides: boolean, goal?: Viewport) => void;
   /** Leaves the stage that holds a box where it draws, as the network turns. */
   holdBox: (from: NetworkDirection, box: string) => void;
   /** Whether the view is still where the person went to a box. */
@@ -47,7 +47,7 @@ export interface StagesFit {
 
 /** What the buttons and the map of the network go by, as its pane and its view stand. */
 function paneLook(view: StagesFit) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   return {
     /** Why a network of stages zooms out no further, where it doesn't. */
     zoomEnd: view.zoomEnd,
@@ -73,7 +73,7 @@ export interface FitProps {
   /** The most zoom. */
   maxZoom: number;
   /** The viewport that shows the whole network in a pane of a size, where the parent gives one. */
-  fitViewport?: (pane: Dimensions) => ViewportTransform;
+  fitViewport?: (pane: Dimensions) => Viewport;
 }
 
 /**
@@ -81,7 +81,7 @@ export interface FitProps {
  * every stage, as Everything does.
  */
 function zoomSteps(props: FitProps, view: StagesFit, showEvery: () => void, glide: Glide) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   return (closer: boolean) => {
     if (!props.stages) {
       const now = glide.headed.value;
@@ -99,15 +99,24 @@ function zoomSteps(props: FitProps, view: StagesFit, showEvery: () => void, glid
 
 /** The viewport that shows every node, as Vue Flow fits them, or the view of a network of none. */
 function useEveryNode(props: FitProps) {
-  const { dimensions, getNodes, viewport } = useVueFlow();
-  return (): ViewportTransform => {
-    const drawn = getNodes.value.filter(
-      ({ dimensions: { width, height } }) => width > 0 && height > 0,
+  const { getNodesBounds, viewport } = useVueFlow();
+  const { nodeLookup } = useVueFlowStore();
+  const { dimensions } = storeToRefs(useVueFlowStore());
+  return (): Viewport => {
+    const drawn = [...nodeLookup.values()].filter(
+      ({ measured }) => Boolean(measured.width) && Boolean(measured.height),
     );
     const { width, height } = dimensions.value;
     return drawn.length === 0
       ? viewport.value
-      : getTransformForBounds(getRectOfNodes(drawn), width, height, props.minZoom, props.maxZoom);
+      : getViewportForBounds(
+          getNodesBounds(drawn),
+          width,
+          height,
+          props.minZoom,
+          props.maxZoom,
+          FIT_OPTIONS.padding,
+        );
   };
 }
 
@@ -121,7 +130,7 @@ export interface InHand {
 
 /** The box of the form that has the focus, or none where no form of the network has it. */
 export function useFocusedForm() {
-  const { vueFlowRef } = useVueFlow();
+  const { vueFlowRef } = storeToRefs(useVueFlowStore());
   return () => {
     const flow = vueFlowRef.value!;
     const form = formAround(flow.ownerDocument.activeElement!);
@@ -139,12 +148,12 @@ function useFitted(
   glide: Glide,
 ) {
   /** The viewport that the last fit gave, which the view keeps until the person moves it. */
-  let fitted: ViewportTransform | undefined;
+  let fitted: Viewport | undefined;
   /** The place in a network of stages that the last fit showed, or none for its first view. */
   let fittedPlace: StagesPlace | undefined;
 
   /** The place of a viewport, which goes by the way that the stages run. */
-  const placeAt = (now: ViewportTransform): StagesPlace =>
+  const placeAt = (now: Viewport): StagesPlace =>
     props.direction === 'down' ? { ...now, down: true } : { ...now };
 
   /** Shows a place in a network of stages, or its first view where there is none. */
@@ -186,7 +195,7 @@ function useFitted(
     homeNow,
     keep,
     /** Takes a viewport as the one that the last fit gave. */
-    take: (now: ViewportTransform) => (fitted = now),
+    take: (now: Viewport) => (fitted = now),
     /** Whether a fit gave a viewport. */
     isGiven: () => fitted !== undefined,
     /** Whether the view is still where the last fit left it. */
@@ -270,7 +279,8 @@ export function usePaneFit(
   hand: InHand,
   glide: Glide,
 ) {
-  const { dimensions, fitViewOnInitDone, onPaneReady, viewport } = useVueFlow();
+  const { onInit } = useVueFlow();
+  const { dimensions, fitViewOnInitDone } = storeToRefs(useVueFlowStore());
   const everyNode = useEveryNode(props);
   const formBox = useFocusedForm();
   const fitted = useFitted(props, view, place, glide);
@@ -302,12 +312,12 @@ export function usePaneFit(
     fit();
     open();
   }
-  onPaneReady(() => (props.stages || props.fitViewport !== undefined) && fit());
+  onInit(() => (props.stages || props.fitViewport !== undefined) && fit());
   watch(() => props.fitViewport, refit);
   // The frames have no height to read at before their boxes have measured themselves.
   watch(view.measured, opened, { flush: 'post', once: true });
-  // Without a layout of the parent's, Vue Flow fits the network itself as it opens.
-  watch(fitViewOnInitDone, () => fitted.take(viewport.value));
+  // Without a layout of the parent's, Vue Flow says when it has measured the nodes, before its own fit.
+  watch(fitViewOnInitDone, () => fit());
   watch(
     () => [dimensions.value.width, dimensions.value.height],
     () => fitted.isFitted() && refit(),

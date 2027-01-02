@@ -1,6 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { VueFlow } from '@vue-flow/core';
-import type { Dimensions, Node } from '@vue-flow/core';
+import type { Dimensions, Node } from '@xyflow/vue';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
@@ -9,6 +8,7 @@ import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
 import { GROUP_PAD, layOut } from './expand.ts';
 import { KEY_STEP, toFlow } from './network.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 /** A rem in pixels, as the test page draws it. */
 const REM = 16;
@@ -87,12 +87,12 @@ describe('a group that expands in place, as the editor lays it out', () => {
   it('draws the network as it is, where no group is expanded', () => {
     const laid = laidOut([]);
     expect(places(laid.nodes)).toEqual(places(toFlow(network, KINDS).nodes));
-    expect(laid.nodes.every(({ data }) => data!.grown === undefined)).toBe(true);
+    expect(laid.nodes.every(({ data }) => data.grown === undefined)).toBe(true);
   });
 
   it('grows the group to hold its nodes, and moves the nodes right of it and below it aside', () => {
     const laid = laidOut(['group']);
-    expect(at(laid, 'group').data!.grown).toEqual({ width: ROOM.width, height: ROOM.height });
+    expect(at(laid, 'group').data.grown).toEqual({ width: ROOM.width, height: ROOM.height });
     expect(places(laid.nodes)).toEqual([
       ['above', { x: 0, y: 0 }],
       ['group', { x: 0, y: 100 }],
@@ -102,9 +102,9 @@ describe('a group that expands in place, as the editor lays it out', () => {
       ['below', { x: 0, y: 200 + ROOM.height }],
       ['corner', { x: 300 + WIDER, y: 300 + ROOM.height }],
     ]);
-    expect(at(laid, 'first').parentNode).toBe('group');
-    expect(at(laid, 'first').data!.offset).toEqual(INTO);
-    expect(at(laid, 'corner').data!.offset).toEqual({ x: WIDER, y: ROOM.height });
+    expect(at(laid, 'first').parentId).toBe('group');
+    expect(at(laid, 'first').data.offset).toEqual(INTO);
+    expect(at(laid, 'corner').data.offset).toEqual({ x: WIDER, y: ROOM.height });
     expect(laid.edges.map(({ id, zIndex }) => [id, zIndex])).toEqual([
       ['above-group', undefined],
       ['group-below', undefined],
@@ -144,7 +144,7 @@ describe('a group that expands in place, as the editor lays it out', () => {
       ['group', { x: 0, y: 0 }],
       ['only', { x: INTO.x + 60, y: INTO.y + 40 }],
     ]);
-    expect(laid.nodes[0]!.data!.grown).toEqual({
+    expect(laid.nodes[0]!.data.grown).toEqual({
       width: 60 + HEAD.width + 2 * PAD,
       height: 40 + HEAD.height + 2 * PAD,
     });
@@ -171,7 +171,7 @@ describe('a group that expands in place, as the editor lays it out', () => {
       ['left', INTO],
       ['stays', { x: INTO.x + 50, y: INTO.y + 20 }],
     ]);
-    expect(laid.nodes[0]!.data!.grown).toEqual({
+    expect(laid.nodes[0]!.data.grown).toEqual({
       width: 50 + HEAD.width + 2 * PAD,
       height: 20 + HEAD.height + 2 * PAD,
     });
@@ -250,18 +250,18 @@ describe('a group that expands in place, as the editor lays it out', () => {
       pad: PAD,
     });
     const inner = { width: HEAD.width + 2 * PAD, height: HEAD.height + 2 * PAD };
-    expect(laid.nodes.map(({ id, parentNode, position }) => [id, parentNode, position])).toEqual([
+    expect(laid.nodes.map(({ id, parentId, position }) => [id, parentId, position])).toEqual([
       ['outer', undefined, { x: 0, y: 0 }],
       ['inner', 'outer', INTO],
       ['deep', 'inner', INTO],
       // Right of the outer group, which grows wider round the inner one.
       ['empty', undefined, { x: 400 + inner.width + 2 * PAD - HEAD.width, y: 0 }],
     ]);
-    expect(laid.nodes.find(({ id }) => id === 'outer')!.data!.grown).toEqual({
+    expect(laid.nodes.find(({ id }) => id === 'outer')!.data.grown).toEqual({
       width: inner.width + 2 * PAD,
       height: HEAD.height + inner.height + 2 * PAD,
     });
-    expect(laid.nodes.find(({ id }) => id === 'empty')!.data!.grown).toEqual({
+    expect(laid.nodes.find(({ id }) => id === 'empty')!.data.grown).toEqual({
       width: HEAD.width,
       height: 2 * PAD,
     });
@@ -399,9 +399,8 @@ const emitted = (page: Page, event: string) => page.emitted(event) ?? [];
 const choose = (page: Page, id: string) => page.find(`[data-node="${id}"] [data-choose]`);
 /** Where the flow draws each node, as the editor gives it to Vue Flow. */
 const drawnAt = (page: Page, id: string) =>
-  page
-    .findComponent(VueFlow)
-    .props('nodes')!
+  flowIn(page)
+    .props('nodes')
     .find((each: Node) => each.id === id)!.position;
 
 describe('MagiciansNodeEditor, where groups expand in place', () => {
@@ -439,7 +438,7 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
 
   it('moves a node inside a grown group, and one moved aside, from its own position', async () => {
     const page = await editor({ expanded: ['group'] });
-    const flow = page.findComponent(VueFlow);
+    const flow = flowIn(page);
     flow.vm.$emit('nodeDragStop', { node: { id: 'first', position: { x: 20, y: 70 } } });
     flow.vm.$emit('nodeDragStop', {
       node: { id: 'below', position: { x: 0, y: 200 + ROOM.height + 5 } },
@@ -455,7 +454,7 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
   it('keeps a group’s only node where the person dragged it', async () => {
     const lone = [node('group', 'group', 0, 0, { nodes: [node('only', 'step', 0, 0)] })];
     const page = await editor({ nodes: lone, wires: [], expanded: ['group'] });
-    page.findComponent(VueFlow).vm.$emit('nodeDragStop', {
+    flowIn(page).vm.$emit('nodeDragStop', {
       node: { id: 'only', position: { x: INTO.x + 40, y: INTO.y + 30 } },
     });
     expect(emitted(page, 'move')).toEqual([['only', { x: 40, y: 30 }]]);
@@ -484,7 +483,7 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
   it('keeps its own wires each time Vue Flow checks them again, read only too', async () => {
     const page = await editor({ expanded: ['group'], readOnly: 'The project is read only.' });
     await page.setProps({ wires: [...WIRES] });
-    expect(page.findComponent(VueFlow).vm.edges.map(({ id }) => id)).toEqual([
+    expect(flowIn(page).vm.getEdges.map(({ id }) => id)).toEqual([
       'above-group',
       'group-below',
       'first-second',
@@ -497,7 +496,7 @@ describe('MagiciansNodeEditor, where groups expand in place', () => {
     expect(button(page, 'Input of Label first').attributes('title')).toBe(
       'A wire cannot join nodes in different groups.',
     );
-    page.findComponent(VueFlow).vm.$emit('connect', {
+    flowIn(page).vm.$emit('connect', {
       source: 'second',
       sourceHandle: 'out',
       target: 'below',

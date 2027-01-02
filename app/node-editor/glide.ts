@@ -3,8 +3,8 @@
  * that anything else makes of the view, such as a drag or a scroll, stops it at once, and so does a
  * press on the network. A hidden window draws no frame, so there the view goes to the end at once.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { ViewportTransform, XYPosition } from '@vue-flow/core';
+import { useVueFlow } from '@xyflow/vue';
+import type { Viewport, XYPosition } from '@xyflow/vue';
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 import { FAR_ZOOM } from './stage-layout.ts';
@@ -38,17 +38,17 @@ const CORNER: Anchor = { near: { x: 0, y: 0 }, far: { x: 0, y: 0 } };
 /** The view of one editor, and its way to a new place. */
 export interface Glide {
   /** The place that the view glides to, or the place where it is. */
-  headed: ComputedRef<ViewportTransform>;
+  headed: ComputedRef<Viewport>;
   /** Where the glide started and where it goes, or the place where the view stands. */
-  ends: ComputedRef<ViewportTransform[]>;
+  ends: ComputedRef<Viewport[]>;
   /** How many times the person asked the view to go somewhere. */
   asked: () => number;
   /** Goes to a place that the person asked for: at once where they ask for less motion. */
-  to: (goal: ViewportTransform, anchor?: Anchor) => void;
+  to: (goal: Viewport, anchor?: Anchor) => void;
   /** Goes to a place at once. */
-  jump: (goal: ViewportTransform) => void;
+  jump: (goal: Viewport) => void;
   /** Changes the view at once, and with it both ends of the glide under way, which goes on. */
-  shift: (change: (place: ViewportTransform) => ViewportTransform) => void;
+  shift: (change: (place: Viewport) => Viewport) => void;
   /** Stops where the view is. */
   stop: () => void;
 }
@@ -58,15 +58,10 @@ const EASE = 3;
 const eased = (share: number) => 1 - (1 - share) ** EASE;
 
 /** The viewport at a share of the way between two, which takes the anchor straight across. */
-function between(
-  from: ViewportTransform,
-  goal: ViewportTransform,
-  anchor: Anchor,
-  share: number,
-): ViewportTransform {
+function between(from: Viewport, goal: Viewport, anchor: Anchor, share: number): Viewport {
   const mixed = (one: number, other: number) => one + (other - one) * share;
   const pointAt = (zoom: number) => (zoom < FAR_ZOOM ? anchor.far : anchor.near);
-  const shown = ({ x, y, zoom }: ViewportTransform) => ({
+  const shown = ({ x, y, zoom }: Viewport) => ({
     x: x + pointAt(zoom).x * zoom,
     y: y + pointAt(zoom).y * zoom,
   });
@@ -84,12 +79,12 @@ function between(
 export function useGlide(pane: Readonly<Ref<HTMLElement | null>>): Glide {
   const { setViewport, viewport } = useVueFlow();
   /** The glide under way, and how it lets go of its window. */
-  const way = shallowRef<{ from: ViewportTransform; goal: ViewportTransform; leave: () => void }>();
+  const way = shallowRef<{ from: Viewport; goal: Viewport; leave: () => void }>();
   let times = 0;
   /** Whether the glide itself moves the view now. */
   let moves = false;
 
-  function put(place: ViewportTransform) {
+  function put(place: Viewport) {
     moves = true;
     void setViewport(place);
     moves = false;
@@ -102,12 +97,12 @@ export function useGlide(pane: Readonly<Ref<HTMLElement | null>>): Glide {
   watch(viewport, () => !moves && stop(), { flush: 'sync' });
   onBeforeUnmount(stop);
 
-  function jump(place: ViewportTransform) {
+  function jump(place: Viewport) {
     stop();
     put(place);
   }
 
-  function to(place: ViewportTransform, anchor = CORNER) {
+  function to(place: Viewport, anchor = CORNER) {
     times += 1;
     const page = pane.value!.ownerDocument.defaultView!;
     const { document } = page;
@@ -144,7 +139,7 @@ export function useGlide(pane: Readonly<Ref<HTMLElement | null>>): Glide {
     };
   }
 
-  function shift(change: (place: ViewportTransform) => ViewportTransform) {
+  function shift(change: (place: Viewport) => Viewport) {
     if (way.value !== undefined) {
       const { from, goal, leave } = way.value;
       way.value = { from: change(from), goal: change(goal), leave };

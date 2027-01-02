@@ -1,5 +1,5 @@
 import type { JsonSchema, Layout } from '@jsonforms/core';
-import type { XYPosition } from '@vue-flow/core';
+import type { XYPosition } from '@xyflow/vue';
 import type { Mark } from '../jsonforms/row.ts';
 
 /** One port of a node kind, where a wire comes in or goes out. */

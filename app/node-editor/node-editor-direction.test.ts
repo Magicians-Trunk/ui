@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FRAME,
@@ -31,6 +30,7 @@ import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
 import { GLIDE } from './glide.ts';
 import { BROAD, STAGE_ROOM } from './stage-layout.ts';
 import type { EditorNode, MovePlace, NetworkDirection, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 useStagedPages();
 
@@ -44,10 +44,10 @@ const current = (page: Page) =>
   page.findAll('nav [aria-current]').map((each) => each.text().replace(/^\d/, ''));
 /** Where a node's corner shows in the pane. */
 function shownAt(page: Page, id: string) {
-  const nodes = page.findComponent(VueFlow).props('nodes')!;
+  const nodes = flowIn(page).props('nodes');
   const cornerOf = (of: string): { x: number; y: number } => {
-    const { position, parentNode } = nodes.find((each) => each.id === of)!;
-    const from = parentNode === undefined ? { x: 0, y: 0 } : cornerOf(parentNode);
+    const { position, parentId } = nodes.find((each) => each.id === of)!;
+    const from = parentId === undefined ? { x: 0, y: 0 } : cornerOf(parentId);
     return { x: from.x + position.x, y: from.y + position.y };
   };
   const { x, y, zoom } = viewport(page);
@@ -510,13 +510,12 @@ describe('a long hold at the edge of the pane', () => {
     for (const direction of ['right', 'down'] as const) {
       const page = await editor({ direction, opensOn: 'first' });
       const hand = await holdAt(page, PANE.width - 101, PANE.height - 101);
-      const { box } = page
-        .findComponent(VueFlow)
-        .props('nodes')!
+      const { box } = flowIn(page)
+        .props('nodes')
         .reduce(
           (all, each) => {
             const { x, y } = shownAt(page, each.id);
-            const { width, height } = each.data.staged.size;
+            const { width, height } = each.data.staged!.size;
             const { zoom } = viewport(page);
             return {
               box: {

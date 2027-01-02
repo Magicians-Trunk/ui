@@ -1,6 +1,6 @@
 /** The columns that the boxes of a frame stand in, and the wires between them. */
-import { Position } from '@vue-flow/core';
-import type { Rect } from '@vue-flow/core';
+import { Position } from '@xyflow/vue';
+import type { Rect } from '@xyflow/vue';
 import type { EditorNode, EditorWire } from './types.ts';
 
 /** The nodes of a frame in its columns, from left to right. */

@@ -1,13 +1,13 @@
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { Meta, StoryObj } from '@storybook-vue/nuxt';
-import { getTransformForBounds } from '@vue-flow/core';
-import type { Dimensions } from '@vue-flow/core';
+import { getViewportForBounds } from '@xyflow/vue';
+import type { Dimensions } from '@xyflow/vue';
 import { computed, shallowRef, watchEffect } from 'vue';
 import type { ShallowRef } from 'vue';
 import type { Mark } from '../jsonforms/row.ts';
 import MagiciansNativeCheckbox from '../native-controls/MagiciansNativeCheckbox.vue';
 import MagiciansNodeEditor from './MagiciansNodeEditor.vue';
-import { networkAt, positionOf } from './network.ts';
+import { FIT_OPTIONS, networkAt, positionOf } from './network.ts';
 import { countMarks } from './settings-form.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind, NodeSettings } from './types.ts';
 
@@ -372,7 +372,7 @@ function fitPlan({ width, height }: Dimensions) {
     width: Math.max(...xs) + TASK_SIZE.width - x,
     height: Math.max(...ys) + TASK_SIZE.height - y,
   };
-  return getTransformForBounds(bounds, width, height, 0.1, 2);
+  return getViewportForBounds(bounds, width, height, 0.1, 2, FIT_OPTIONS.padding);
 }
 
 /**

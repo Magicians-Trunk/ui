@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { Rect, XYPosition } from '@vue-flow/core';
+import type { Rect, XYPosition } from '@xyflow/vue';
 import type { LaidOutNetwork } from './expand.ts';
 import { heldStill, nodesById } from './move-place.ts';
 import { STAGE_ROOM, layStages, rectsOf } from './stage-layout.ts';

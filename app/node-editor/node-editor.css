@@ -1,10 +1,26 @@
 /* The look of a network, its nodes, wires, frames and arrows. It is in the theme, and not in the
    components: a tab in a window of its own is drawn by the window that popped it, and that window's
    page has the theme, but never the styles that load with a component. */
-/* Vue Flow's own styles, which its nodes, wires and map need to draw. */
-@import '@vue-flow/core/dist/style.css';
-@import '@vue-flow/core/dist/theme-default.css';
-@import '@vue-flow/minimap/dist/style.css';
+/* Vue Flow's own styles, which its nodes, wires and map need to draw. They are in the layer `xyflow`. */
+@import '@xyflow/vue/style.css';
+
+/* The canvas takes the page's colour and colour scheme. A wire is one grey in both, and a label on
+   it is dark on white. */
+[data-node-editor] .vue-flow {
+  color-scheme: inherit;
+  --xy-background-color: transparent;
+  --xy-edge-stroke: #b1b1b7;
+  --xy-edge-label-color: #000;
+  --xy-edge-label-background-color: #fff;
+}
+/* The browser can't scroll the canvas to what takes the focus, since the editor pans to it. */
+[data-node-editor] .vue-flow__renderer {
+  overflow: clip;
+}
+/* A drag on a node that the person can't move pans the network. */
+[data-node-editor] .vue-flow__node:not(.dragging) {
+  cursor: grab;
+}
 
 /* A wire of a stage keeps its width on the screen, so it shows zoomed out too. */
 .staged-network .vue-flow__edge-path {

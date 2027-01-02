@@ -2,7 +2,7 @@
  * The places that a view of a network of stages goes by: the stage in its middle, and the top of a
  * stage or a box in both layouts.
  */
-import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
+import type { Dimensions, Rect, Viewport, XYPosition } from '@xyflow/vue';
 import type { Anchor } from './glide.ts';
 import { AXES, FAR_ZOOM } from './stage-layout.ts';
 import type { StageRects } from './stage-layout.ts';
@@ -16,7 +16,7 @@ export interface Layouts {
 
 /** The place in their order of the stage nearest to the middle of the view, or -1 for no stages. */
 export function middleStage(
-  viewport: ViewportTransform,
+  viewport: Viewport,
   pane: Dimensions,
   stages: Rect[],
   direction: NetworkDirection,
@@ -30,8 +30,7 @@ export function middleStage(
 }
 
 /** The layout that shows at the zoom of a view. */
-export const lookOf = ({ zoom }: ViewportTransform): keyof Layouts =>
-  zoom < FAR_ZOOM ? 'far' : 'near';
+export const lookOf = ({ zoom }: Viewport): keyof Layouts => (zoom < FAR_ZOOM ? 'far' : 'near');
 
 /** Where a box or a frame sits, or nothing where the layout draws neither. */
 export const placeIn = ({ boxes, frames }: StageRects, id: string): Rect | undefined =>
