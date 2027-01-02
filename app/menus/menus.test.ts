@@ -259,6 +259,21 @@ const drawn = () => document.querySelectorAll('[role=menuitem]').length - 1;
 const press = (key: string, on: Element) =>
   on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
+describe.each(MENUS)('%s, in a narrow window', (name, menu) => {
+  it('is no wider than the room beside what opens it, and nor is its submenu', async () => {
+    const page = await openIn(menu, { items: WITH_SUBMENUS });
+    press('ArrowRight', item('Move to'));
+    await runTimers();
+    const kind = name === 'MagiciansContextMenu' ? 'context' : 'dropdown';
+    const open = [...document.body.querySelectorAll('[role=menu]')];
+    expect(open).toHaveLength(2);
+    for (const each of open) {
+      expect([...each.classList]).toContain(`max-w-(--reka-${kind}-menu-content-available-width)`);
+    }
+    page.unmount();
+  });
+});
+
 describe.each(MENUS)('%s, with a long submenu', (_name, menu) => {
   it('draws one stretch as it opens, the next near its end, and starts again', async () => {
     const count = STRETCH * 2 + 1;

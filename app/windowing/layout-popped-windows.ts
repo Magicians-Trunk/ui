@@ -6,6 +6,7 @@
  */
 import { locate, removePanel } from './layout.ts';
 import type { Bounds, Layout, Popped } from './layout.ts';
+import type { Grows } from './layout-rooms.ts';
 import { isPinned, pinByPlace } from './layout-holder.ts';
 import { canPopOut, fromOf, poppedOf, windowOf } from './layout-popped.ts';
 
@@ -71,7 +72,7 @@ export function joinWindow(
   state: Layout,
   panel: string,
   name: string,
-  { index, from }: { index?: number; from?: string } = {},
+  { index, from, grows }: { index?: number | undefined; from?: string; grows?: Grows } = {},
 ): Layout {
   const into = poppedWindows(state).find((each) => each.name === name);
   if (!into || into.tabs.includes(panel)) {
@@ -105,5 +106,5 @@ export function joinWindow(
   const inOrder = poppedInOrder(next, tabs);
   const others = left.filter((each) => windowOf(each) !== name);
   others.splice(first, 0, ...inOrder);
-  return removePanel({ ...next, popped: showing(others, name, panel) }, panel);
+  return removePanel({ ...next, popped: showing(others, name, panel) }, panel, grows);
 }

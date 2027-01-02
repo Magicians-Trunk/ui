@@ -2,8 +2,8 @@
  * The turn of a network of stages from left to right into top to bottom, and back, and the hold of a
  * stage as the others move.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { Rect, ViewportTransform } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Rect, Viewport } from '@xyflow/vue';
 import type { Ref } from 'vue';
 import { isSame } from '../jsonforms/row.ts';
 import type { Glide } from './glide.ts';
@@ -14,7 +14,7 @@ import { AXES } from './stage-layout.ts';
 import type { NetworkDirection } from './types.ts';
 
 /** The viewport at which one rectangle draws where the other drew, at the same zoom. */
-const heldAt = (now: ViewportTransform, before: Rect, after: Rect): ViewportTransform => ({
+const heldAt = (now: Viewport, before: Rect, after: Rect): Viewport => ({
   x: now.x + (before.x - after.x) * now.zoom,
   y: now.y + (before.y - after.y) * now.zoom,
   zoom: now.zoom,
@@ -27,11 +27,11 @@ const heldAt = (now: ViewportTransform, before: Rect, after: Rect): ViewportTran
  */
 export interface TurnGoals {
   /** The viewport that shows the top of a stage. */
-  stageTop: (stage: Rect) => ViewportTransform;
+  stageTop: (stage: Rect) => Viewport;
   /** The viewport that shows a box at a size to read. */
-  boxTop: (box: Rect) => ViewportTransform;
+  boxTop: (box: Rect) => Viewport;
   /** The viewport that shows every stage. */
-  everyTop: () => ViewportTransform;
+  everyTop: () => Viewport;
 }
 
 /**
@@ -43,10 +43,10 @@ function useKeptStage(
   layouts: Readonly<Ref<Layouts>>,
   glide: Glide,
 ) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   /** The box that the person went to last, and the view that it took them to. */
-  let gone: { box: string; view: ViewportTransform } | undefined;
-  const goneTo = (now: ViewportTransform) => (isSame(gone?.view, now) ? gone?.box : undefined);
+  let gone: { box: string; view: Viewport } | undefined;
+  const goneTo = (now: Viewport) => (isSame(gone?.view, now) ? gone?.box : undefined);
 
   /** Does a move of the view that keeps the box that the person went to last. */
   function keepsGone(move: () => void) {
@@ -56,12 +56,7 @@ function useKeptStage(
   }
 
   /** The place in their order of the stage that a view keeps, of those that it showed. */
-  function keptIn(
-    now: ViewportTransform,
-    shown: Layouts,
-    way: NetworkDirection,
-    box = goneTo(now),
-  ) {
+  function keptIn(now: Viewport, shown: Layouts, way: NetworkDirection, box = goneTo(now)) {
     const rects = shown[lookOf(now)];
     const place = stageOf(rects, box);
     return place === -1 ? middleStage(now, dimensions.value, rects.stages, way) : place;
@@ -71,7 +66,7 @@ function useKeptStage(
    * The stage that a view from before a turn keeps: its place in their order, and where it sat and
    * sits. None in a network of no stages.
    */
-  function keptBefore(now: ViewportTransform, from: NetworkDirection) {
+  function keptBefore(now: Viewport, from: NetworkDirection) {
     const before = rectsIn(from);
     const place = keptIn(now, before, from);
     const look = lookOf(now);
@@ -95,7 +90,7 @@ function useKeptStage(
  */
 function heldIn(shown: Layouts, now: Layouts, [place, next]: [number, number], box = '') {
   const [was, is] = [shown, now].map(({ near }) => near.boxes.get(box));
-  return (at: ViewportTransform): ViewportTransform => {
+  return (at: Viewport): Viewport => {
     const look = lookOf(at);
     return look === 'near' && was !== undefined && is !== undefined
       ? heldAt(at, was, is)
@@ -115,11 +110,12 @@ export function useStageTurn(
   { stageTop, boxTop, everyTop }: TurnGoals,
   glide: Glide,
 ) {
-  const { dimensions, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   const { goneTo, keepsGone, keptIn, keptBefore, went } = useKeptStage(rectsIn, layouts, glide);
 
   /** Every stage from their start, moved along by the least that shows this one. */
-  function everyWith(stage: Rect): ViewportTransform {
+  function everyWith(stage: Rect): Viewport {
     const { along, length } = AXES[props.direction];
     const every = everyTop();
     const start = every[along] + stage[along] * every.zoom;
@@ -128,7 +124,7 @@ export function useStageTurn(
     return { ...every, [along]: every[along] + by };
   }
 
-  function turned(now: ViewportTransform, from: NetworkDirection): ViewportTransform {
+  function turned(now: Viewport, from: NetworkDirection): Viewport {
     const kept = keptBefore(now, from);
     if (kept === undefined) {
       return now;

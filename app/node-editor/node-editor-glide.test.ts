@@ -1,5 +1,4 @@
-import { VueFlow } from '@vue-flow/core';
-import type { ViewportTransform } from '@vue-flow/core';
+import type { Viewport } from '@xyflow/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FRAME,
@@ -30,6 +29,7 @@ import { EVERY_MARGIN, EVERY_ZOOM } from './far-look.ts';
 import { GLIDE, LONGEST_FRAME } from './glide.ts';
 import { ZOOM_STEP } from './network.ts';
 import { FAR_ZOOM } from './stage-layout.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const EVERY = { x: EVERY_MARGIN * REM, y: EVERY_MARGIN * REM, zoom: EVERY_ZOOM };
 useStagedPages();
@@ -50,11 +50,11 @@ async function onTheWay(page: Page, name: string) {
 }
 /** The middle of a node, as the pane shows it. */
 function middleOf(page: Page, id: string) {
-  const nodes = page.findComponent(VueFlow).props('nodes')!;
+  const nodes = flowIn(page).props('nodes');
   const { x, y, zoom } = viewport(page);
   const box = nodes.find((each) => each.id === id)!;
-  const stage = nodes.find((each) => each.id === box.parentNode)!;
-  const { width, height } = box.data.staged.size;
+  const stage = nodes.find((each) => each.id === box.parentId)!;
+  const { width, height } = box.data.staged!.size;
   return {
     x: x + (stage.position.x + box.position.x + width / 2) * zoom,
     y: y + (stage.position.y + box.position.y + height / 2) * zoom,
@@ -193,7 +193,7 @@ describe('the glide of the view over stages', () => {
   it('zooms a step for each quick press, and goes on from where the view is', async () => {
     const page = await editor({ opensOn: 'first', maxZoom: 4 });
     const { zoom } = viewport(page);
-    const seen: ViewportTransform[] = [viewport(page)];
+    const seen: Viewport[] = [viewport(page)];
     for (let times = 0; times < 3; times += 1) {
       await zoomIn(page).trigger('click');
       expect(viewport(page)).toEqual(seen.at(-1));

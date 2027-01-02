@@ -90,6 +90,9 @@ describe('narrowPlaces()', () => {
 
 const nameOf = (node: LayoutNode) => ({ name: node.id.toUpperCase(), said: node.id });
 
+/** The name of each group where all of them show one page. */
+const installs = () => ({ name: 'Install', said: 'Install' });
+
 describe('edgeName()', () => {
   it('names an edge beside the kept group for the other side, and any other for both', () => {
     const layout = withBottom();
@@ -106,6 +109,15 @@ describe('edgeName()', () => {
       resizes: 'page and under',
       controls: paneId('page'),
       folds: 'page',
+    });
+  });
+
+  it('names two groups that show one thing by what they show, once', () => {
+    const layout = withBottom();
+    const [, under] = computeRects(layout, box).gutters;
+    expect(edgeName(layout, under!, 'tree-nowhere', installs)).toMatchObject({
+      label: 'Sash between two groups that show Install',
+      resizes: 'two groups that show Install',
     });
   });
 

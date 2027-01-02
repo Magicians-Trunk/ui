@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { Position } from '@vue-flow/core';
-import type { Rect } from '@vue-flow/core';
+import { Position } from '@xyflow/vue';
+import type { Rect } from '@xyflow/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LetterCanvas } from '../../test/letter-canvas.ts';
 import { MUTED_NODE, positionOf, stageLine, zoomedAt } from './network.ts';
@@ -70,7 +70,7 @@ const laid = ({
   );
 type Laid = ReturnType<typeof laid>;
 const at = (given: Laid, id: string) => given.nodes.find((each) => each.id === id)!;
-const sizeOf = (given: Laid, id: string) => at(given, id).data!.staged!.size;
+const sizeOf = (given: Laid, id: string) => at(given, id).data.staged!.size;
 
 describe('the layout of a network of stages', () => {
   it('draws no wire past the next box where the boxes of a frame stack in one column', () => {
@@ -151,7 +151,7 @@ describe('the layout of a network of stages', () => {
     const given = laid();
     const arrow = at(given, 'first-to-second');
     expect(arrow.position).toEqual({ x: sizeOf(given, 'first').width, y: 0 });
-    expect(arrow.data!.staged).toMatchObject({ colour: 'red', next: { id: 'second' } });
+    expect(arrow.data.staged).toMatchObject({ colour: 'red', next: { id: 'second' } });
     expect(given.nodes.filter(({ type }) => type === 'arrow')).toHaveLength(2);
   });
 
@@ -189,14 +189,14 @@ describe('the layout of a network of stages', () => {
     expect(general).toEqual({ width: 30 * REM + 2 * PAD, height: HEAD + 40 + PAD });
     expect(sizeOf(given, 'yours').width).toBe(general.width);
     expect(at(given, 'yours').position.y).toBe(HEAD + general.height + GAP);
-    expect(at(given, 'f')).toMatchObject({ parentNode: 'yours', position: { x: PAD, y: HEAD } });
+    expect(at(given, 'f')).toMatchObject({ parentId: 'yours', position: { x: PAD, y: HEAD } });
     expect(given.holders.get('f')!.holder).toBe('yours');
     expect(given.holders.get('second')!.holder).toBeUndefined();
   });
 
   it('runs a wire down a column, and across from one column to another', () => {
     const given = laid();
-    const sides = (id: string) => at(given, id).data!.staged!.sides;
+    const sides = (id: string) => at(given, id).data.staged!.sides;
     expect(sides('a')).toEqual({ input: Position.Left, output: Position.Bottom });
     expect(sides('b')).toEqual({ input: Position.Top, output: Position.Right });
     expect(sides('c')).toEqual({ input: Position.Left, output: Position.Right });
@@ -231,7 +231,7 @@ describe('the layout of a network of stages', () => {
     for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
       expect(sizeOf(given, id)).toEqual(FAR.box);
     }
-    expect(new Set(given.nodes.map(({ data }) => data!.staged!.title))).toEqual(new Set([24]));
+    expect(new Set(given.nodes.map(({ data }) => data.staged!.title))).toEqual(new Set([24]));
     expect(sizeOf(given, 'third').width).toBe(FAR.box.width + 2 * STAGE_ROOM.far.pad * REM);
     expect(sizeOf(laid({ heads: {} }), 'a').height).toBe(0);
   });
@@ -299,6 +299,7 @@ describe('the view of a network of stages', () => {
     const from = {
       stages: [],
       ids: [],
+      frames: new Map<string, Rect>(),
       boxes: new Map([
         ['far', { x: 900, y: 0, width: 100, height: 40 }],
         ['near', { x: 100, y: 100, width: 100, height: 40 }],
@@ -307,6 +308,7 @@ describe('the view of a network of stages', () => {
     const to = {
       stages: [],
       ids: [],
+      frames: new Map<string, Rect>(),
       boxes: new Map([
         ['far', { x: 0, y: 0, width: 100, height: 40 }],
         ['near', { x: 300, y: 200, width: 100, height: 160 }],
@@ -315,7 +317,12 @@ describe('the view of a network of stages', () => {
     expect(carried({ x: 150, y: 120 }, from, to)).toEqual({ x: 350, y: 280 });
     expect(carried({ x: 90, y: 90 }, from, to)).toEqual({ x: 290, y: 190 });
     expect(carried({ x: 210, y: 150 }, from, to)).toEqual({ x: 410, y: 370 });
-    const none = { stages: [], ids: [], boxes: new Map<string, Rect>() };
+    const none = {
+      stages: [],
+      ids: [],
+      boxes: new Map<string, Rect>(),
+      frames: new Map<string, Rect>(),
+    };
     expect(carried({ x: 5, y: 6 }, none, none)).toEqual({ x: 5, y: 6 });
   });
 });

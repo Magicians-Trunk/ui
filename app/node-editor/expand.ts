@@ -3,8 +3,8 @@
  * the nodes beside it and under it move aside. The nodes it holds keep their places from the
  * group's own corner, and follow it in the Tab order.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { Dimensions, Edge, GraphNode, Node, Position, Rect, XYPosition } from '@vue-flow/core';
+import { storeToRefs, useVueFlowStore } from '@xyflow/vue';
+import type { Dimensions, Edge, Node, Position, Rect, XYPosition } from '@xyflow/vue';
 import { computed, shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import { remIn } from '../theme/rem.ts';
@@ -13,8 +13,8 @@ import type { SizeOfNode } from './editor-context.ts';
 import { inOrder, positionOf, toFlow } from './network.ts';
 import type { DrawnNode, Network } from './network.ts';
 import type { PlacedMove } from './move-place.ts';
+import type { DrawnWire } from './stage-layout.ts';
 import { useStagedLayouts } from './staged-layouts.ts';
-import { useTakenLayout } from './taken-layout.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind, WireEnd } from './types.ts';
 
 /** The room around the nodes that a group expanded in place shows, inside its card, in rem. */
@@ -44,7 +44,7 @@ export interface StagedLook {
  *
  * @public
  */
-export interface PlacedNode extends DrawnNode {
+export type PlacedNode = DrawnNode & {
   /**
    * Where the group is expanded in place: the width of its grown card, and the height of the room
    * under its head where the nodes it holds sit.
@@ -54,7 +54,7 @@ export interface PlacedNode extends DrawnNode {
   offset: XYPosition;
   /** How the node draws in a network of stages. */
   staged?: StagedLook;
-}
+};
 
 /**
  * A node the editor draws, with the id of the group expanded in place that holds it, if one does.
@@ -69,7 +69,7 @@ export interface HeldNode {
 /** A network laid out, with each group expanded in place grown to hold its own. */
 export interface LaidOutNetwork {
   nodes: Node<PlacedNode>[];
-  edges: Edge[];
+  edges: Edge<DrawnWire>[];
   /** Each node drawn, by id, with the group that holds it. */
   holders: Map<string, HeldNode>;
   /** Every wire drawn, those inside the groups expanded in place included. */
@@ -175,7 +175,7 @@ export function layOut(
   const wires = [...network.wires];
   const placed: Rect[] = [];
   for (const drawn of flow.nodes) {
-    const node = drawn.data!.node;
+    const node = drawn.data.node;
     const offset = shiftOf(node, network.nodes, grown);
     const at = plus(drawn.position, offset);
     const group = grown.get(node.id);
@@ -184,7 +184,7 @@ export function layOut(
       ...drawn,
       position: at,
       data: {
-        ...drawn.data!,
+        ...drawn.data,
         offset,
         grown: group && { width: group.card.width, height: group.room.height },
       },
@@ -200,14 +200,14 @@ export function layOut(
       const { laid, head } = group;
       const into = { x: pad - laid.box.x, y: head.height + pad - laid.box.y };
       for (const inner of laid.nodes) {
-        const own = inner.parentNode === undefined;
+        const own = inner.parentId === undefined;
         nodes.push(
           own
             ? {
                 ...inner,
-                parentNode: node.id,
+                parentId: node.id,
                 position: plus(inner.position, into),
-                data: { ...inner.data!, offset: plus(inner.data!.offset, into) },
+                data: { ...inner.data, offset: plus(inner.data.offset, into) },
               }
             : inner,
         );
@@ -327,7 +327,7 @@ export function useExpandInPlace(
   placed: Readonly<Ref<PlacedMove | undefined>>,
   pane: Readonly<Ref<HTMLElement | null>>,
 ) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   const { heads, rem, measure, forget } = useHeads(pane);
   const staged = useStagedLayouts(props, network, expanded, heads, rem, placed, dimensions);
   const flow = computed(() => {
@@ -342,8 +342,6 @@ export function useExpandInPlace(
       pad: GROUP_PAD * rem.value,
     });
   });
-
-  useTakenLayout(flow);
 
   // A selection never holds a node the editor doesn't draw. However a node leaves, as a group
   // collapses or opens, or as the app takes it out, the editor lets go of it.
@@ -364,8 +362,8 @@ export function useExpandInPlace(
   }
 
   /** Where a node that the person dragged now sits, less how far the editor drew it from there. */
-  function ownPlace({ id, position }: GraphNode): XYPosition {
-    const { offset } = flow.value.nodes.find((drawn) => drawn.id === id)!.data!;
+  function ownPlace({ id, position }: Node): XYPosition {
+    const { offset } = flow.value.nodes.find((drawn) => drawn.id === id)!.data;
     return { x: position.x - offset.x, y: position.y - offset.y };
   }
 

@@ -2,7 +2,7 @@
  * The places that a view of a network of stages goes by: the stage in its middle, and the top of a
  * stage or a box in both layouts.
  */
-import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
+import type { Dimensions, Rect, Viewport, XYPosition } from '@xyflow/vue';
 import type { Anchor } from './glide.ts';
 import { AXES, FAR_ZOOM } from './stage-layout.ts';
 import type { StageRects } from './stage-layout.ts';
@@ -16,7 +16,7 @@ export interface Layouts {
 
 /** The place in their order of the stage nearest to the middle of the view, or -1 for no stages. */
 export function middleStage(
-  viewport: ViewportTransform,
+  viewport: Viewport,
   pane: Dimensions,
   stages: Rect[],
   direction: NetworkDirection,
@@ -30,12 +30,16 @@ export function middleStage(
 }
 
 /** The layout that shows at the zoom of a view. */
-export const lookOf = ({ zoom }: ViewportTransform): keyof Layouts =>
-  zoom < FAR_ZOOM ? 'far' : 'near';
+export const lookOf = ({ zoom }: Viewport): keyof Layouts => (zoom < FAR_ZOOM ? 'far' : 'near');
 
-/** The place in their order of the stage that holds a box, or -1 where none draws it. */
-export function stageOf({ stages, boxes }: StageRects, box: string | undefined): number {
-  const at = boxes.get(box ?? '');
+/** Where a box or a frame sits, or nothing where the layout draws neither. */
+export const placeIn = ({ boxes, frames }: StageRects, id: string): Rect | undefined =>
+  boxes.get(id) ?? frames.get(id);
+
+/** The place in their order of the stage that holds a box or a frame, or -1 where none draws it. */
+export function stageOf(rects: StageRects, box: string | undefined): number {
+  const { stages } = rects;
+  const at = placeIn(rects, box ?? '');
   return at === undefined
     ? -1
     : stages.findIndex(
@@ -44,7 +48,7 @@ export function stageOf({ stages, boxes }: StageRects, box: string | undefined):
       );
 }
 
-/** The middle of the top edge of a stage or a box. */
+/** The middle of the top edge of a stage, a box or a frame. */
 const topMiddle = ({ x, y, width }: Rect): XYPosition => ({ x: x + width / 2, y });
 
 /** The top of the stage at a place in their order, in both layouts. */
@@ -53,8 +57,8 @@ export const anchorOfStage = (place: number, { near, far }: Layouts): Anchor => 
   far: topMiddle(far.stages[place]!),
 });
 
-/** The top of a box in both layouts. */
+/** The top of a box or a frame in both layouts. */
 export const anchorOf = (box: string, { near, far }: Layouts): Anchor => ({
-  near: topMiddle(near.boxes.get(box)!),
-  far: topMiddle(far.boxes.get(box)!),
+  near: topMiddle(placeIn(near, box)!),
+  far: topMiddle(placeIn(far, box)!),
 });

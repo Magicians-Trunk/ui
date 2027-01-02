@@ -115,8 +115,22 @@ export default defineAppConfig({
       compoundVariants: TOASTS.map((color) => ({ color, class: { root: RING } })),
     },
     navigationMenu: { slots: { link: DISABLED_LOOK } },
-    dropdownMenu: { slots: { item: DISABLED_LOOK } },
-    contextMenu: { slots: { item: DISABLED_LOOK } },
+    /**
+     * A menu, and each submenu, is no wider than the room beside what opens it, so no part of it is
+     * past the window's edge. An item with a longer name cuts it.
+     */
+    dropdownMenu: {
+      slots: {
+        content: 'max-w-(--reka-dropdown-menu-content-available-width)',
+        item: DISABLED_LOOK,
+      },
+    },
+    contextMenu: {
+      slots: {
+        content: 'max-w-(--reka-context-menu-content-available-width)',
+        item: DISABLED_LOOK,
+      },
+    },
     /**
      * A tooltip of Nuxt UI's has the one tooltip's frame, with its padding on its text. So it
      * looks as the one tooltip does, and grows with the text size.

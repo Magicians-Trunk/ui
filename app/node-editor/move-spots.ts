@@ -4,7 +4,7 @@
  * one before it, clear of every other, so the pointer reaches each, and its slot shows apart. The place that the box has
  * now keeps its own corner, so a drag that ends near its start moves nothing.
  */
-import type { Rect, XYPosition } from '@vue-flow/core';
+import type { Rect, XYPosition } from '@xyflow/vue';
 import type { MovePlace } from './types.ts';
 
 /** How far apart the spots at one corner stand, in rem of the network. */

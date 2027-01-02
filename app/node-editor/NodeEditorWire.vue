@@ -5,20 +5,20 @@
  * points that the layout gives, round the boxes. Zoomed out to the titles, where the boxes would cover
  * them, a wire shows no words.
  */
-import { BaseEdge, BezierEdge } from '@vue-flow/core';
-import type { EdgeProps } from '@vue-flow/core';
+import { BaseEdge, BezierEdge } from '@xyflow/vue';
+import type { Edge, EdgeProps } from '@xyflow/vue';
 import { computed, inject } from 'vue';
 import { editorContextKey } from './editor-context.ts';
 import type { DrawnWire } from './stage-layout.ts';
 
-const props = defineProps<{ wire: EdgeProps<DrawnWire> }>();
+const props = defineProps<{ wire: EdgeProps<Edge<DrawnWire>> }>();
 const editor = inject(editorContextKey)!;
 const on = computed(() => editor.litWire(props.wire.id));
 /** What the wire says, where the space between the boxes holds it. */
 const label = computed(() => (editor.far ? undefined : props.wire.label));
 /** How the wire draws where the layout gives its points: its line, and the middle of it for its words. */
 const round = computed(() => {
-  const { way } = props.wire.data;
+  const { way } = props.wire.data!;
   if (way === undefined) {
     return undefined;
   }
@@ -32,7 +32,7 @@ const round = computed(() => {
 </script>
 
 <template>
-  <g v-if="on || !props.wire.data.crosses" data-wire :data-on="on || undefined">
+  <g v-if="on || !props.wire.data!.crosses" data-wire :data-on="on || undefined">
     <!-- A press beside the wire is the frame's, such as on the button that folds it. -->
     <BaseEdge
       v-if="round"

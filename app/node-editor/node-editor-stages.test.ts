@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, inject, nextTick } from 'vue';
@@ -20,6 +19,7 @@ import { ZOOM_STEP } from './network.ts';
 import { FAR_ZOOM, STAGE_ROOM } from './stage-layout.ts';
 import { TITLE_LINE, headingSize, titleSize } from './title-fit.ts';
 import type { EditorNode, EditorWire, NodeKind, NodeSettings } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const port = (id: string, label: string) => ({ id, label });
 const KINDS: NodeKind[] = [
@@ -96,9 +96,9 @@ const focusOn = (page: Page, id: string) =>
   page.find<HTMLElement>(`[data-node="${id}"] [data-choose]`).element.focus();
 /** Where the editor put a node, from the corner of the row. */
 function placeOf(page: Page, id: string): { x: number; y: number } {
-  const nodes = page.findComponent(VueFlow).props('nodes')!;
-  const { position, parentNode } = nodes.find((each) => each.id === id)!;
-  const from = parentNode === undefined ? { x: 0, y: 0 } : placeOf(page, parentNode);
+  const nodes = flowIn(page).props('nodes');
+  const { position, parentId } = nodes.find((each) => each.id === id)!;
+  const from = parentId === undefined ? { x: 0, y: 0 } : placeOf(page, parentId);
   return { x: from.x + position.x, y: from.y + position.y };
 }
 /** Where a node's corner shows in the pane. */
@@ -142,7 +142,7 @@ describe('MagiciansNodeEditor over stages', () => {
     expect(page.find('[aria-label="Path to this network"]').exists()).toBe(false);
     expect(page.find('.vue-flow__minimap').exists()).toBe(false);
     expect(button(page, 'Fit the network').exists()).toBe(false);
-    expect(page.findComponent(VueFlow).props()).toMatchObject({
+    expect(flowIn(page).props()).toMatchObject({
       nodesDraggable: false,
       panOnScroll: true,
       zoomOnDoubleClick: false,
@@ -461,6 +461,72 @@ describe('MagiciansNodeEditor over stages', () => {
     expect(page.emitted('update:selected')).toBeUndefined();
   });
 
+  it('moves for a box that the app reveals only where the box is out of the pane', async () => {
+    const page = await editor();
+    page.vm.showBox('d');
+    await drawn();
+    const there = viewport(page);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(there);
+    page.vm.revealBox('a');
+    await drawn();
+    const back = viewport(page);
+    expect(back).not.toEqual(there);
+    page.vm.revealBox('gone');
+    await drawn();
+    expect(viewport(page)).toEqual(back);
+    // Zoomed out to the titles, no box shows at a size to read.
+    await menuButton(page, 'Everything').trigger('click');
+    await drawn();
+    page.vm.revealBox('a');
+    await drawn();
+    expect(viewport(page).zoom).toBeGreaterThan(0.5);
+  });
+
+  it('leaves the view for a box too tall for the pane while its top shows, and goes to its top where it does not', async () => {
+    const page = await editor();
+    await resizePane({ ...PANE, height: BOX.height / 2 });
+    page.vm.showBox('d');
+    await drawn();
+    const top = viewport(page);
+    await wheel(page, { deltaX: -REM });
+    const aside = viewport(page);
+    expect(aside).not.toEqual(top);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(aside);
+    await wheel(page, { deltaY: -BOX.height });
+    expect(shownAt(page, 'd').y).toBeGreaterThan(BOX.height / 2);
+    page.vm.revealBox('d');
+    await drawn();
+    expect(viewport(page)).toEqual(top);
+  });
+
+  it('moves for a frame that the app reveals, and for a stage, where it is out of the pane', async () => {
+    const page = await editor();
+    page.vm.showBox('a');
+    await drawn();
+    const there = viewport(page);
+    page.vm.revealBox('general');
+    await drawn();
+    const atFrame = viewport(page);
+    expect(atFrame).not.toEqual(there);
+    const { x, y } = shownAt(page, 'general');
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThan(PANE.width);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThan(PANE.height);
+    page.vm.revealBox('general');
+    await drawn();
+    expect(viewport(page)).toEqual(atFrame);
+    page.vm.revealBox('first');
+    await drawn();
+    expect(shownAt(page, 'first').x).toBeGreaterThanOrEqual(0);
+    expect(shownAt(page, 'first').x).toBeLessThan(PANE.width);
+    expect(viewport(page)).not.toEqual(atFrame);
+  });
+
   it('goes to a box that the app names as the network opens, once the box has a size', async () => {
     const page = await editor({ nodes: [] });
     page.vm.showBox('d');
@@ -535,10 +601,9 @@ describe('MagiciansNodeEditor over stages', () => {
     const page = await editor();
     /** Where the last stage ends on the screen. */
     const end = () => {
-      const { width } = page
-        .findComponent(VueFlow)
-        .props('nodes')!
-        .find(({ id }) => id === 'third')!.data.staged.size;
+      const { width } = flowIn(page)
+        .props('nodes')
+        .find(({ id }) => id === 'third')!.data.staged!.size;
       return shownAt(page, 'third').x + width * viewport(page).zoom;
     };
     for (const width of [900, 1890]) {
@@ -748,12 +813,12 @@ describe('MagiciansNodeEditor over stages', () => {
       nodes: [step('first', { kind: 'stage', nodes: boxes })],
       expanded: ['first'],
     });
-    const layouts = new Set([page.findComponent(VueFlow).props('nodes')]);
+    const layouts = new Set([flowIn(page).props('nodes')]);
     // The browser runs each observer on its own, and Vue draws between two of them.
     for (const { resized, heads } of pending.filter((each) => each.heads.length > 0)) {
       deliver(resized, heads);
       await nextTick();
-      layouts.add(page.findComponent(VueFlow).props('nodes'));
+      layouts.add(flowIn(page).props('nodes'));
     }
     expect(layouts.size).toBe(2);
   });
@@ -780,7 +845,7 @@ describe('MagiciansNodeEditor over stages', () => {
       const size: unknown = each.props('titleSize');
       return size === undefined ? [] : [size];
     });
-    const { title } = page.findComponent(VueFlow).props('nodes')![0]!.data.staged;
+    const title = flowIn(page).props('nodes')[0]!.data.staged!.title!;
     expect(title * EVERY_ZOOM).toBeGreaterThanOrEqual(0.75 * REM);
     expect(new Set(sizes)).toEqual(new Set([`${title}px`]));
     for (const heading of page.findAll('.stage-heading')) {

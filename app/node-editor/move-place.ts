@@ -2,7 +2,7 @@
  * The network with a node at a place of its move: each frame that the move changes takes its nodes
  * as the place gives them. The editor lays that network out, so the others make room.
  */
-import type { Edge } from '@vue-flow/core';
+import type { Edge } from '@xyflow/vue';
 import type { LaidOutNetwork } from './expand.ts';
 import type { Network } from './network.ts';
 import type { DrawnWire } from './stage-layout.ts';
@@ -83,7 +83,7 @@ export function heldStill(
       ...each,
       ...(each.id === moved ? { position: { ...each.position, x: each.position.x + aside } } : {}),
       ...(each.id === moved && carried ? { class: CARRIED_NODE, zIndex: CARRIED_LEVEL } : {}),
-      data: { ...each.data!, node: own.get(each.data!.node.id)! },
+      data: { ...each.data, node: own.get(each.data.node.id)! },
     }))
     .toSorted((one, other) => placeOf(one.id) - placeOf(other.id));
   return { ...laid, nodes, edges: laid.edges.map((wire) => wireAside(wire, moved, aside)) };

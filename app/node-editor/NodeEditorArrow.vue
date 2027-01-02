@@ -5,7 +5,7 @@
  * arrow follows the middle of the view, as far as the frames beside it reach. It points right, or
  * down where the stages run from top to bottom.
  */
-import { useVueFlow } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
 import { computed, inject } from 'vue';
 import { editorContextKey } from './editor-context.ts';
 import type { StagedLook } from './expand.ts';
@@ -14,7 +14,8 @@ import type { EditorNode } from './types.ts';
 
 const props = defineProps<{ next: EditorNode; look: StagedLook }>();
 const editor = inject(editorContextKey)!;
-const { dimensions, viewport } = useVueFlow();
+const { viewport } = useVueFlow();
+const { dimensions } = storeToRefs(useVueFlowStore());
 
 const runsDown = computed(() => editor.direction === 'down');
 /** Where the arrow stands across its way, and how much room it takes there. */

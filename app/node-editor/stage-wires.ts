@@ -5,8 +5,8 @@
  * It crosses to the side in the space between two stages, clear of the fat arrow. Past a stage in
  * between, it runs in the left margin of the frame. So it passes behind no box.
  */
-import { Position } from '@vue-flow/core';
-import type { Node, Rect, XYPosition } from '@vue-flow/core';
+import { Position } from '@xyflow/vue';
+import type { Node, Rect, XYPosition } from '@xyflow/vue';
 import type { LaidOutNetwork, PlacedNode } from './expand.ts';
 
 /** How far a wire that crosses between two stages runs from a frame, as a share of the space there. */
@@ -103,7 +103,7 @@ export function leadAside(laid: LaidOutNetwork, rects: Map<string, Rect>, column
       ? {
           ...edge,
           data: {
-            ...edge.data,
+            ...edge.data!,
             way: besideWay(rects.get(edge.source)!, rects.get(edge.target)!, columns),
           },
         }

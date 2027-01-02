@@ -100,6 +100,10 @@ function menusBefore(list: Element): DOMRect[] {
 /** What the pointer can rest on and keep a control's tooltip: the list its item is in, or it. */
 export const heldIn = (anchor: HTMLElement) => anchor.closest<HTMLElement>(LIST) ?? anchor;
 
+/** Whether a control that the keyboard reached no longer shows, so that its tooltip has no place. */
+export const lostPlace = (anchor: HTMLElement, underPointer: boolean) =>
+  !underPointer && !anchor.checkVisibility();
+
 /** A point in the page, as the pointer's `clientX` and `clientY` give it. */
 export interface Point {
   x: number;

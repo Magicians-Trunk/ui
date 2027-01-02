@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BOX,
@@ -17,6 +16,7 @@ import {
 } from '../../test/staged-editor.ts';
 import type { Page } from '../../test/staged-editor.ts';
 import type { EditorNode, MovePlace, NodeKind, NodeRow } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 const PORTS = { inputs: [], outputs: [], flags: false };
 const KINDS: NodeKind[] = [
@@ -124,15 +124,13 @@ const boxOf = (page: Page, id: string) =>
   page.find<HTMLElement>(`[data-network] [data-node="${id}"]`).element;
 /** The middle of a step's box, as a point of the page. */
 function pointOf(page: Page, id: string) {
-  const node = page
-    .findComponent(VueFlow)
-    .props('nodes')!
+  const node = flowIn(page)
+    .props('nodes')
     .find((each) => each.id === id)!;
   const { x, y, zoom } = viewport(page);
-  const parent = page
-    .findComponent(VueFlow)
-    .props('nodes')!
-    .find((each) => each.id === node.parentNode)!;
+  const parent = flowIn(page)
+    .props('nodes')
+    .find((each) => each.id === node.parentId)!;
   return {
     x: x + (parent.position.x + node.position.x + BOX.width / 2) * zoom,
     y: y + (parent.position.y + node.position.y + BOX.height / 2) * zoom,

@@ -9,7 +9,8 @@ import { find, groupsOf, must } from './layout.ts';
 import type { Group, Layout, Rect } from './layout.ts';
 import { computeRects } from './layout-rects.ts';
 import type { Fit, Rects, StripRects } from './layout-rects.ts';
-import { showGroupRoom, showRoom } from './layout-resize.ts';
+import { landedHalf, showGroupRoom, showRoom } from './layout-resize.ts';
+import type { Landing } from './layout-resize.ts';
 
 /** What the code works out a wide window's geometry from. */
 export interface WindowFit {
@@ -28,21 +29,24 @@ export interface WindowFit {
   leastTab?: Fit['leastTab'];
   /** How the tab bars show their pinned tabs. */
   pinned?: Fit['pinned'];
+  /** Whether a group takes the room that a folded part beside it leaves. */
+  grows?: Fit['grows'];
 }
 
 /** What the layout draws a wide window by. */
-export const fitOf = ({ keep, fold, rem, rows, height, leastTab, pinned }: WindowFit): Fit => ({
+export const fitOf = ({ box: _box, keep, fold, ...sizes }: WindowFit): Fit => ({
   room: { keep, fold },
-  rem,
-  rows,
-  height,
-  leastTab,
-  pinned,
+  ...sizes,
 });
 
 /** Everything a wide window draws, where it draws it. */
 export function windowRects(layout: Layout, fit: WindowFit): Rects {
   return computeRects(layout, fit.box, fitOf(fit));
+}
+
+/** A drop's layout in a wide window, as the picture of the drop showed it (`landedHalf`). */
+export function landedIn(next: Layout, landing: Landing, fit: WindowFit): Layout {
+  return landedHalf(next, landing, fit.box, fitOf(fit));
 }
 
 /** Shows a panel beside a wide window, and makes room for its group as `showRoom` does. */

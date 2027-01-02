@@ -35,12 +35,13 @@
  * to box, and Tab stops at one box of each stage. A node with `moves` has a grip, which moves it to
  * one of the places that `placesOf` gives.
  */
-import { Panel, VueFlow, useVueFlow } from '@vue-flow/core';
-import type { Connection, Dimensions, NodeDragEvent, ViewportTransform } from '@vue-flow/core';
+import { Panel, VueFlow, setupVueFlow, storeToRefs, useVueFlowStore } from '@xyflow/vue';
+import type { Connection, Dimensions, NodeChangeset, NodeDragEvent, Viewport } from '@xyflow/vue';
 import { computed, nextTick, provide, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { useBoxesInView } from './box-in-view.ts';
 import { editorContextKey, formContextKey } from './editor-context.ts';
 import type { AskedRow, EditorContext, FormContext } from './editor-context.ts';
+import { nodeTypesOf } from './drawn-nodes.ts';
 import { useExpandInPlace } from './expand.ts';
 import { useCarrying } from './edge-pan.ts';
 import { formChanges } from './form-changes.ts';
@@ -49,16 +50,13 @@ import { useFormFocus } from './form-focus.ts';
 import { useGlide } from './glide.ts';
 import { listFormStyle, useShownForm } from './list-form.ts';
 import type { EditorForm } from './list-form.ts';
+import { useMeasuredNodes } from './measured-nodes.ts';
 import type { PlacedMove } from './move-place.ts';
 import { useStageUse } from './stage-use.ts';
-import { ZOOM_RANGE, groupsOn, inOrder, networkAt, positionOf } from './network.ts';
-import NodeEditorArrow from './NodeEditorArrow.vue';
-import NodeEditorFrame from './NodeEditorFrame.vue';
+import { FIT_OPTIONS, ZOOM_RANGE, groupsOn, inOrder, networkAt, positionOf } from './network.ts';
 import NodeEditorList from './NodeEditorList.vue';
 import NodeEditorMap from './NodeEditorMap.vue';
-import NodeEditorNode from './NodeEditorNode.vue';
 import NodeEditorPath from './NodeEditorPath.vue';
-import NodeEditorSlot from './NodeEditorSlot.vue';
 import NodeEditorStages from './NodeEditorStages.vue';
 import NodeEditorZoom from './NodeEditorZoom.vue';
 import { usePaneFit } from './pane-fit.ts';
@@ -112,7 +110,7 @@ const props = withDefaults(
      * press of its fit button, when a group opens, and each time the parent gives a new one.
      * Without it, the editor fits the nodes as Vue Flow measures them.
      */
-    fitViewport?: (pane: Dimensions) => ViewportTransform;
+    fitViewport?: (pane: Dimensions) => Viewport;
     /** What the fit button does, as its tooltip says it, where `fitViewport` shows less than all of it. */
     fitSays?: string;
     /**
@@ -176,7 +174,7 @@ const props = withDefaults(
     placesOf: () => [],
   },
 );
-defineSlots<{
+const slots = defineSlots<{
   /**
    * The body of a node, which the parent draws in place of the editor's own. It can run the
    * node's action, and give its keys to `keydown`, so Enter runs the action there too.
@@ -264,7 +262,8 @@ const pane = useTemplateRef<HTMLElement>('pane');
 const flowPane = useTemplateRef<HTMLElement>('flowPane');
 const shown = useShownForm(useTemplateRef<HTMLElement>('list'));
 const wireFrom = shallowRef<WireEnd>();
-const { dimensions, viewport } = useVueFlow();
+const { setNodes, viewport } = setupVueFlow();
+const { dimensions } = storeToRefs(useVueFlowStore());
 const far = useFar(props);
 /** The box that the person moves by its grip, at the place where it would land. */
 const placed = shallowRef<PlacedMove>();
@@ -277,6 +276,8 @@ const { flow, toggle, measure, forget, ownPlace, apart, ...drawn } = useExpandIn
   placed,
   flowPane,
 );
+const measuredNodes = useMeasuredNodes(flow);
+const nodeTypes = nodeTypesOf(slots);
 const glide = useGlide(flowPane);
 const view = useStageView(props, drawn, flowPane, glide, () => ({ selected, wireFrom, ...hand }));
 const gestures = usePaneGestures(props, flowPane, view.zoomByWheel, glide, flow);
@@ -307,6 +308,8 @@ defineExpose({
   zoomEnd,
   /** Goes to a box where the network shows, and leaves the focus where it is. */
   showBox: (node: string) => shown.value !== 'list' && view.showBox(node, true),
+  /** Goes to a box that is out of the pane, where the network shows, and leaves the focus where it is. */
+  revealBox: (node: string) => shown.value !== 'list' && view.revealBox(node),
   /** Goes at once to a box that shows, opens the heading of one of its rows, and puts the focus there. */
   showRow(node: string, name: string) {
     view.showBox(node, false);
@@ -413,6 +416,9 @@ const context: EditorContext & FormContext = {
 provide(editorContextKey, context);
 provide(formContextKey, context);
 
+/** Takes the sizes that Vue Flow measures, and a drag while it goes on. The next layout has the last word. */
+const changed = (changes: NodeChangeset) => setNodes((now) => changes.applyTo([...now]));
+
 const dragged = ({ node }: NodeDragEvent) => emit('move', node.id, ownPlace(node));
 
 /** Goes back out to the network `depth` groups down, the top network at 0. */
@@ -505,61 +511,24 @@ watch(() => path.value.join('/'), opened);
         @click="clicked"
       >
         <VueFlow
-          :nodes="flow.nodes"
+          :nodes="measuredNodes"
           :edges="flow.edges"
+          :node-types="nodeTypes"
           v-bind="FLOW_OPTIONS"
           :min-zoom="props.minZoom"
           :max-zoom="props.maxZoom"
           :nodes-draggable="props.readOnly === undefined && placeable"
           :nodes-connectable="props.readOnly === undefined"
           :is-valid-connection="takes"
-          :fit-view-on-init="props.fitViewport === undefined && !props.stages"
+          :fit-view="props.fitViewport === undefined && !props.stages"
+          :fit-view-options="FIT_OPTIONS"
           :pan-on-scroll="pans"
           :zoom-on-double-click="!props.stages"
           @connect="connected"
+          @nodes-change="changed"
           @node-drag-stop="dragged"
           @pane-click="letGo"
         >
-          <template #node-editor="{ data }">
-            <NodeEditorSlot :node="data.node.id" :colour="data.staged?.colour" />
-            <!-- A node with slots draws again with every other, so it gets none that are empty. -->
-            <NodeEditorNode
-              v-if="!$slots.node && !$slots.view && !$slots.contents"
-              :node="data.node"
-              :kind="data.kind"
-              :grown="data.grown"
-              :staged="data.staged"
-            />
-            <NodeEditorNode
-              v-else
-              :node="data.node"
-              :kind="data.kind"
-              :grown="data.grown"
-              :staged="data.staged"
-            >
-              <template v-if="$slots.node" #default="{ runAction, keydown }">
-                <slot
-                  name="node"
-                  :node="data.node"
-                  :kind="data.kind"
-                  :run-action="runAction"
-                  :keydown="keydown"
-                />
-              </template>
-              <template v-if="$slots.view" #view>
-                <slot name="view" :node="data.node" :kind="data.kind" />
-              </template>
-              <template v-if="$slots.contents" #contents>
-                <slot name="contents" :node="data.node" :kind="data.kind" />
-              </template>
-            </NodeEditorNode>
-          </template>
-          <template #node-frame="{ data }">
-            <NodeEditorFrame :node="data.node" :kind="data.kind" :look="data.staged" />
-          </template>
-          <template #node-arrow="{ data }">
-            <NodeEditorArrow :next="data.staged.next" :look="data.staged" />
-          </template>
           <Panel v-if="!props.stages" position="top-left">
             <NodeEditorPath :root-label="props.rootLabel" :groups="groups" @back="backTo" />
           </Panel>

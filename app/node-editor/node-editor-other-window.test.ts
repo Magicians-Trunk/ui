@@ -1,4 +1,3 @@
-import { VueFlow } from '@vue-flow/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDS, editor as gliding, node, press } from '../../test/gliding-editor.ts';
 import { asForeign, moveToWindow, otherWindow } from '../../test/other-window.ts';
@@ -21,6 +20,7 @@ import type { Page } from '../../test/staged-editor.ts';
 import { EDGE_SPEED } from './edge-pan.ts';
 import { formAround } from './rows-away.ts';
 import type { MovePlace, NodeSettings } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 /** A rem of the other window, which draws its text larger than the project window. */
 const LARGE = 2 * REM;
@@ -125,9 +125,8 @@ function writeIn(page: Page, id: string) {
   return field;
 }
 const drawnNode = (page: Page, id: string) =>
-  page
-    .findComponent(VueFlow)
-    .props('nodes')!
+  flowIn(page)
+    .props('nodes')
     .find((each) => each.id === id)!;
 
 describe('the focus in a window of its own', () => {
@@ -358,7 +357,7 @@ describe('a press and a key in a window of its own', () => {
 describe('the sizes in a window of its own', () => {
   it('go by the rem of that window, and by what its own observers see', async () => {
     const { page, other } = await inWindow();
-    const { width } = drawnNode(page, 'first-1').data.staged.size;
+    const { width } = drawnNode(page, 'first-1').data.staged!.size;
     expect(width).toBeCloseTo((BOX.width / REM) * LARGE);
     const watched = other.watched();
     expect(watched.some((each) => box(page, 'first-1').element.contains(each))).toBe(true);
@@ -416,7 +415,7 @@ describe('the sizes in a window of its own', () => {
     const stage = drawnNode(page, 'fourth').position.x;
     const at = drawnNode(page, 'first-1');
     const start = x + (stage + at.position.x) * zoom;
-    const end = start + at.data.staged.size.width * zoom;
+    const end = start + at.data.staged!.size.width * zoom;
     // A box wider than the view shows from its start.
     expect(end > PANE.width ? start : PANE.width - end).toBeCloseTo(LARGE);
   });

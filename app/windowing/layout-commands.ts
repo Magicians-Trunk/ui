@@ -5,7 +5,10 @@
  * the Trunk's reference panel, and the group the focus goes to by number or by side. Each is a pure function of the layout, or of the rects drawn from it.
  */
 import { find, groupsOf, must, splitAround } from './layout.ts';
+import { totalWeight, weightOf } from './layout-lengths.ts';
 import { normalize, unmaximize } from './layout-normalize.ts';
+import { giveRoom, keepShare, openNode } from './layout-rooms.ts';
+import type { Grows } from './layout-rooms.ts';
 import type { DropTarget, Group, Layout, LayoutNode, Side } from './layout.ts';
 import type { Rects } from './layout-rects.ts';
 
@@ -24,7 +27,12 @@ export function joinsAway(state: Layout, groupId: string, target: DropTarget): b
  * the window's edge, the group stands there as it is. A drop on itself changes nothing, nor does a
  * lasting group's onto other tabs, as it would go.
  */
-export function moveGroup(state: Layout, groupId: string, target: DropTarget): Layout {
+export function moveGroup(
+  state: Layout,
+  groupId: string,
+  target: DropTarget,
+  grows?: Grows,
+): Layout {
   if (target.kind === 'drawer' || joinsAway(state, groupId, target)) {
     return state;
   }
@@ -36,8 +44,14 @@ export function moveGroup(state: Layout, groupId: string, target: DropTarget): L
   if (node.type !== 'group' || !parent) {
     return state;
   }
+  const size = weightOf(parent, index);
+  const share = size / totalWeight(parent);
   parent.children.splice(index, 1);
   parent.sizes.splice(index, 1);
+  if (grows) {
+    keepShare(next, groupId, share);
+    giveRoom(parent, size, grows);
+  }
   if (target.kind === 'edge') {
     splitAround(next, { node: next.root, parent: undefined, index: -1 }, target.side, node);
     return normalize(next);
@@ -52,7 +66,7 @@ export function moveGroup(state: Layout, groupId: string, target: DropTarget): L
   }
   at.node.panels.splice(target.index ?? at.node.panels.length, 0, ...node.panels);
   at.node.active = node.active;
-  at.node.collapsed = false;
+  openNode(at.node, at.parent);
   return normalize(next);
 }
 

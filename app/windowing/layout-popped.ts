@@ -6,6 +6,7 @@
  */
 import { addPanel, allPanels, edges, find, groupsOf, locate, must, removePanel } from './layout.ts';
 import { take, WINDOW_ID } from './layout-ids.ts';
+import type { Grows } from './layout-rooms.ts';
 import type { Bounds, DropTarget, Layout, Popped } from './layout.ts';
 
 /** A drawer's name, as the place a panel came from. */
@@ -47,13 +48,14 @@ export function popOut(
   state: Layout,
   panel: string,
   bounds: Bounds | undefined = lastPlaceOf(state, panel),
+  grows?: Grows,
 ): Layout {
   if (!canPopOut(state, panel)) {
     return state;
   }
   const next = structuredClone(state);
   next.popped.push(poppedNew(next, panel, fromOf(state, panel), bounds));
-  return removePanel(next, panel);
+  return removePanel(next, panel, grows);
 }
 
 /** Where a panel in the window comes from: its group, or `drawer:` and its drawer's edge. */

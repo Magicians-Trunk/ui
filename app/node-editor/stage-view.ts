@@ -2,8 +2,8 @@
  * The view of a network of stages: the viewports that show every stage or the top of one, the
  * stage in the middle of the view, and a zoom that keeps the point under the pointer still.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Dimensions, Rect, Viewport, XYPosition } from '@xyflow/vue';
 import { computed } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 import type { LaidOutNetwork } from './expand.ts';
@@ -41,7 +41,7 @@ const SCROLL_SHARE = 0.1;
  * pane. The layout is as wide as the pane, so only its height can go past it, where the pane is wide
  * enough for titles of a size to read.
  */
-export const everyStage = (rem: number): ViewportTransform => ({
+export const everyStage = (rem: number): Viewport => ({
   x: EVERY_MARGIN * rem,
   y: EVERY_MARGIN * rem,
   zoom: EVERY_ZOOM,
@@ -59,7 +59,7 @@ export function topOf(
   range: ZoomRange,
   rem: number,
   direction: NetworkDirection = 'right',
-): ViewportTransform {
+): Viewport {
   const margin = STAGE_MARGIN.x * rem;
   const zoom = Math.min(
     1,
@@ -84,7 +84,7 @@ export function wholeOf(
   range: ZoomRange,
   rem: number,
   direction: NetworkDirection = 'right',
-): ViewportTransform {
+): Viewport {
   const top = topOf(pane, box, range, rem, direction);
   const margin = { x: STAGE_MARGIN.x * rem, y: STAGE_MARGIN.y * rem };
   const zoom = Math.min(
@@ -106,7 +106,7 @@ const EDGE = 1;
 
 /** Why the network zooms out no further, or none while a zoom out would show more of it. */
 function zoomEndOf(
-  { x, y, zoom }: ViewportTransform,
+  { x, y, zoom }: Viewport,
   pane: Dimensions,
   stages: Rect[],
   rem: number,
@@ -130,7 +130,7 @@ function zoomEndOf(
 
 /** The place in their order of the stage in the middle of the view, or -1 while the titles alone show. */
 export const stageInView = (
-  viewport: ViewportTransform,
+  viewport: Viewport,
   pane: Dimensions,
   stages: Rect[],
   direction: NetworkDirection = 'right',
@@ -180,13 +180,13 @@ export function carried(point: XYPosition, from: StageRects, to: StageRects): XY
 }
 
 /** What a viewport shows at `point`, which is in the pane's pixels. */
-const shownAt = ({ x, y, zoom }: ViewportTransform, point: XYPosition): XYPosition => ({
+const shownAt = ({ x, y, zoom }: Viewport, point: XYPosition): XYPosition => ({
   x: (point.x - x) / zoom,
   y: (point.y - y) / zoom,
 });
 
 /** What is at `point`, in the pane's pixels, in both layouts. */
-function anchorAt(now: ViewportTransform, point: XYPosition, { near, far }: Layouts): Anchor {
+function anchorAt(now: Viewport, point: XYPosition, { near, far }: Layouts): Anchor {
   const under = shownAt(now, point);
   return now.zoom < FAR_ZOOM
     ? { near: carried(under, far, near), far: under }
@@ -197,12 +197,7 @@ function anchorAt(now: ViewportTransform, point: XYPosition, { near, far }: Layo
  * The viewport at another zoom that keeps what is at `point`, in the pane's pixels, still. Where
  * the boxes swap between their forms and their titles, the point goes along with the nearest box.
  */
-function zoomedStages(
-  now: ViewportTransform,
-  point: XYPosition,
-  zoom: number,
-  layouts: Layouts,
-): ViewportTransform {
+function zoomedStages(now: Viewport, point: XYPosition, zoom: number, layouts: Layouts): Viewport {
   const isFar = zoom < FAR_ZOOM;
   if (now.zoom < FAR_ZOOM === isFar) {
     return zoomedAt(now, point, zoom);
@@ -251,7 +246,8 @@ function useStageZoom(
   rem: Readonly<Ref<number>>,
   glide: Glide,
 ) {
-  const { dimensions, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
 
   /** Zooms by a wheel with Ctrl held, as a pinch arrives, or with Command held. */
   function zoomByWheel(event: WheelEvent, point: XYPosition) {
@@ -289,11 +285,12 @@ function useStageZoom(
 /** Goes to every stage, and to the top of one. `stageTop` gives the viewport that shows the top of it. */
 function useStageGoals(
   layouts: Readonly<Ref<Layouts>>,
-  stageTop: (stage: Rect) => ViewportTransform,
+  stageTop: (stage: Rect) => Viewport,
   rem: Readonly<Ref<number>>,
   glide: Glide,
 ) {
-  const { dimensions, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
 
   /** Shows every stage, and with `glides` takes the box in the middle of the view straight there. */
   function showEvery(glides: boolean) {
@@ -330,7 +327,7 @@ export function useStageView(
   glide: Glide,
   use: () => InUse,
 ) {
-  const { dimensions } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   const near = computed(() => rectsOf(staged.near.value.nodes));
   const far = computed(() => rectsOf(staged.far.value.nodes));
   // Below the zoom that shows every stage, no title would be large enough to read.
@@ -354,7 +351,14 @@ export function useStageView(
     glide,
   );
   const measured = computed(() => props.stages && isMeasured(near.value, heads.value));
-  const showBox = useBoxView(layouts, measured, boxTop, (box) => went(box), glide, use);
+  const { showBox, revealBox } = useBoxView(
+    layouts,
+    measured,
+    boxTop,
+    (box) => went(box),
+    glide,
+    use,
+  );
 
   /** The place of a stage in the row, or -1 for one that is not there. */
   const placeOf = (stage: string | undefined) => near.value.ids.indexOf(stage ?? '');
@@ -363,7 +367,7 @@ export function useStageView(
    * The viewport that shows every stage. For no place, it is the first view, on the top of the stage
    * that the network opens on, or on every stage where it names none.
    */
-  function homeOf(place: 'every' | undefined): ViewportTransform {
+  function homeOf(place: 'every' | undefined): Viewport {
     const first = place === 'every' ? undefined : near.value.stages[placeOf(props.opensOn)];
     return first === undefined ? everyStage(rem.value) : stageTop(first);
   }
@@ -393,6 +397,8 @@ export function useStageView(
     showTop,
     /** Shows a whole box, or the top of one too tall for the pane, with a glide or at once. */
     showBox,
+    /** Shows a box as `showBox` does where it is out of the pane. One that shows moves nothing. */
+    revealBox,
     /** Goes to the top of a stage, and with `focus` puts the focus on its name. */
     goTo,
     ...zooms,

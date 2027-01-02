@@ -4,8 +4,8 @@
  * edge and one size. The boxes of a frame flow down its columns from the top, with the same gap
  * between each, and a frame can hold frames. A fat arrow stands between each stage and the next.
  */
-import { MarkerType } from '@vue-flow/core';
-import type { Dimensions, Edge, Node, Rect, XYPosition } from '@vue-flow/core';
+import { MarkerType } from '@xyflow/vue';
+import type { Dimensions, Edge, Node, Rect, XYPosition } from '@xyflow/vue';
 import type { HeldNode, LaidOutNetwork, PlacedNode } from './expand.ts';
 import { EDITOR_NODE_TYPE, MUTED_NODE, inOrder, kindOf, stageLine, toEdges } from './network.ts';
 import type { Network } from './network.ts';
@@ -13,9 +13,10 @@ import { columnsOf, sidesIn, uncovered } from './stage-columns.ts';
 import { leadAside, wireWay } from './stage-wires.ts';
 import type { EditorNode, EditorWire, NetworkDirection, NodeKind } from './types.ts';
 
-/** The Vue Flow node types that a frame and a fat arrow draw as. */
+/** The Vue Flow node type that a frame draws as. */
 export const FRAME_NODE_TYPE = 'frame';
-const ARROW_NODE_TYPE = 'arrow';
+/** The Vue Flow node type that a fat arrow draws as. */
+export const ARROW_NODE_TYPE = 'arrow';
 /** The Vue Flow edge type that a wire over stages draws as. */
 const WIRE_EDGE_TYPE = 'wire';
 
@@ -95,17 +96,17 @@ export interface StageLayout {
 }
 
 /** What a wire over stages carries. */
-export interface DrawnWire {
+export type DrawnWire = {
   /** Whether the wire goes from one stage to another, so it draws only on the lit path. */
   crosses: boolean;
   /** The points that the wire goes through, where it goes round boxes that stand in its way. */
   way?: XYPosition[];
-}
+};
 
 /** One frame laid out: what it holds, placed from its own corner, and its size. */
 interface FlowedFrame {
   nodes: Node<PlacedNode>[];
-  edges: Edge[];
+  edges: Edge<DrawnWire>[];
   holders: Map<string, HeldNode>;
   wires: EditorWire[];
   size: Dimensions;
@@ -243,9 +244,7 @@ function flowed(
       type: within === undefined ? EDITOR_NODE_TYPE : FRAME_NODE_TYPE,
       position: { x, y },
       class: node.muted === true ? MUTED_NODE : undefined,
-      parentNode: frame.id,
-      // Vue Flow keeps a level that a layout before gave, so each one gives its own.
-      zIndex: 0,
+      parentId: frame.id,
       sourcePosition: sides.output,
       targetPosition: sides.input,
       data: {
@@ -379,14 +378,16 @@ export interface StageRects {
   ids: string[];
   /** The place of each box, by its id. */
   boxes: Map<string, Rect>;
+  /** The place of each frame, by its id: every stage, and every frame that a stage holds. */
+  frames: Map<string, Rect>;
 }
 
 /** Where a node of a layout sits, from the layout's own corner. `every` holds the nodes by their ids. */
 function cornerOf(
-  { position, parentNode }: Node<PlacedNode>,
+  { position, parentId }: Node<PlacedNode>,
   every: Map<string, Node<PlacedNode>>,
 ): XYPosition {
-  const from = parentNode === undefined ? { x: 0, y: 0 } : cornerOf(every.get(parentNode)!, every);
+  const from = parentId === undefined ? { x: 0, y: 0 } : cornerOf(every.get(parentId)!, every);
   return { x: from.x + position.x, y: from.y + position.y };
 }
 
@@ -400,21 +401,24 @@ export function cornerIn(nodes: Node<PlacedNode>[], id: string): XYPosition {
 export function placesOf(nodes: Node<PlacedNode>[]): Map<string, Rect> {
   const every = new Map(nodes.map((node) => [node.id, node]));
   return new Map(
-    nodes.map((node) => [node.id, { ...cornerOf(node, every), ...node.data!.staged!.size }]),
+    nodes.map((node) => [node.id, { ...cornerOf(node, every), ...node.data.staged!.size }]),
   );
 }
 
-/** Reads where each stage and each box of a layout sits. */
+/** Reads where each stage, each box and each frame of a layout sits. */
 export function rectsOf(nodes: Node<PlacedNode>[]): StageRects {
   const places = placesOf(nodes);
-  const rects: StageRects = { stages: [], ids: [], boxes: new Map() };
+  const rects: StageRects = { stages: [], ids: [], boxes: new Map(), frames: new Map() };
   for (const { id, type, data } of nodes) {
     const rect = places.get(id)!;
-    if (data!.staged!.stage === true) {
+    if (data.staged!.stage === true) {
       rects.stages.push(rect);
       rects.ids.push(id);
     } else if (type === EDITOR_NODE_TYPE) {
       rects.boxes.set(id, rect);
+    }
+    if (type === FRAME_NODE_TYPE) {
+      rects.frames.set(id, rect);
     }
   }
   return rects;

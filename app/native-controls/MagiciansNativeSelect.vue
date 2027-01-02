@@ -7,6 +7,7 @@
  * field's ID, so the field's label names it: `useFormField` is the app's own auto-import, as a
  * layer's import of `@nuxt/ui` can reach another copy of it, whose field this select never finds.
  * Its closed box has the look of Nuxt UI's select, with the same arrow, and its list is the system's.
+ * Its longest choice sets its width, up to that of its place, and a width in its class goes before.
  * Its class goes to that box, and every other attribute that it gets goes to the `<select>`.
  */
 import {
@@ -58,7 +59,7 @@ async function chose() {
 </script>
 
 <template>
-  <span :class="['relative inline-flex', $attrs.class]">
+  <span :class="['relative inline-flex [:where(&)]:max-w-full [:where(&)]:min-w-0', $attrs.class]">
     <select
       :id="id"
       ref="select"

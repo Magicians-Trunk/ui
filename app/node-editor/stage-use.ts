@@ -2,8 +2,8 @@
  * What the person does over stages: they light a path, and move a box by its grip. The line at the
  * foot of the network says what the last of these did.
  */
-import { useVueFlow } from '@vue-flow/core';
-import type { XYPosition } from '@vue-flow/core';
+import { useVueFlow } from '@xyflow/vue';
+import type { XYPosition } from '@xyflow/vue';
 import { shallowRef, watch } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import type { Carrying } from './edge-pan.ts';
@@ -62,10 +62,10 @@ function useLine(props: { says: string; nodes: unknown }) {
 
 /** Where the things that the editor draws are in the network. */
 function usePlaces(flow: Readonly<Ref<LaidOutNetwork>>) {
-  const { screenToFlowCoordinate } = useVueFlow();
+  const { screenToFlowPosition } = useVueFlow();
   return {
     /** Where a point of the page is. */
-    pointAt: (at: XYPosition) => screenToFlowCoordinate(at),
+    pointAt: (at: XYPosition) => screenToFlowPosition(at),
     /** Where the corner of a node is. */
     cornerOf: (node: string) => cornerIn(flow.value.nodes, node),
   };

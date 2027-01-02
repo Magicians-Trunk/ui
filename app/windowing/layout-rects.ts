@@ -201,6 +201,11 @@ export interface Fit {
   leastTab?: (panels: readonly string[]) => number;
   /** How the tab bars show their pinned tabs, as the app gives it to each bar too. */
   pinned?: PinnedLook;
+  /**
+   * Whether a group takes the room that a folded part beside it leaves, as an editor area does. The
+   * other groups then keep their lengths. With nothing said, every group takes its share of it.
+   */
+  grows?: (group: Group) => boolean;
 }
 
 /** What the geometry measures by: the sizes in pixels, and the height each group's rows need. */
@@ -218,11 +223,13 @@ export interface Sizing {
   pinsOf: (panels: readonly string[]) => number;
   /** How many rows of tabs a bar of these panels has: 2 where the pinned ones have their own. */
   tabRows: (panels: readonly string[]) => 1 | 2;
+  /** Whether a part of the window has a group that takes the room of a folded part beside it. */
+  grows: (node: LayoutNode) => boolean;
 }
 
 /** The pixels a fit measures by, and the pins of `state`. */
 export function sizingOf(
-  { rem = BASE_REM, rows, height, leastTab, pinned }: Fit,
+  { rem = BASE_REM, rows, height, leastTab, pinned, grows = () => true }: Fit,
   state: Pick<Layout, 'pinned'>,
 ): Sizing {
   const px = pixels(rem);
@@ -242,6 +249,7 @@ export function sizingOf(
     pinnedTab: width === undefined ? undefined : width * rem,
     pinsOf,
     tabRows,
+    grows: (node) => groupsOf(node).some(grows),
   };
 }
 
@@ -308,14 +316,11 @@ function placeSplit(node: Split, rect: Rect, context: Placing): void {
   const { out, sizing } = context;
   const { px } = sizing;
   const row = node.dir === 'row';
-  const count = node.children.length;
   const total = row ? rect.w : rect.h;
   const open = openIn(node);
   const folded = squeezed(node, open, total, context.room, sizing);
   const shown = node.children.flatMap((_, i) => (open[i] && !folded.has(i) ? [i] : []));
-  const strips = (count - shown.length) * px.row;
-  const free = Math.max(0, total - (count - 1) * px.gutter - strips);
-  const sized = lengths(node, shown, free, sizing);
+  const sized = lengths(node, shown, total, sizing);
   const drawnNow = {
     node,
     lengthOf: (i: number) => sized[shown.indexOf(i)],

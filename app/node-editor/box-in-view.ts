@@ -1,6 +1,6 @@
 /** Whether a box of the network is in the pane, or near it. */
-import { useVueFlow } from '@vue-flow/core';
-import type { ViewportTransform } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Viewport } from '@xyflow/vue';
 import type { Ref } from 'vue';
 import { FAR_ZOOM } from './stage-layout.ts';
 
@@ -18,20 +18,22 @@ const meets = (start: number, length: number, pane: number) =>
  */
 export function useBoxesInView(
   props: { stages: boolean },
-  ends: Readonly<Ref<ViewportTransform[]>>,
+  ends: Readonly<Ref<Viewport[]>>,
 ): (node: string) => boolean {
-  const { dimensions, findNode } = useVueFlow();
+  const { getInternalNode } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   return (node) => {
-    const box = findNode(node);
+    const box = getInternalNode(node);
     if (box === undefined) {
       return true;
     }
-    const { computedPosition: at, dimensions: size } = box;
+    const at = box.internals.positionAbsolute;
+    const { width = 0, height = 0 } = box.measured;
     return ends.value.some(
       ({ x, y, zoom }) =>
         !(props.stages && zoom < FAR_ZOOM) &&
-        meets(at.x * zoom + x, size.width * zoom, dimensions.value.width) &&
-        meets(at.y * zoom + y, size.height * zoom, dimensions.value.height),
+        meets(at.x * zoom + x, width * zoom, dimensions.value.width) &&
+        meets(at.y * zoom + y, height * zoom, dimensions.value.height),
     );
   };
 }

@@ -30,6 +30,7 @@ import {
   PIN_ICON,
   PREVIEW_ICON,
 } from './tab-marks.ts';
+import { saysOnlyName } from '../tooltip/tooltip-words.ts';
 import { useNamesFit } from './useNamesFit.ts';
 import { useScrolledPress } from './useScrolledPress.ts';
 import { useTabsOverflow } from './useTabsOverflow.ts';
@@ -210,7 +211,10 @@ const closeLook = (tab: PanelTab) => [
 ];
 /** A tab's name where its symbol stands for it, which also says that it is a preview. */
 const symbolName = (tab: PanelTab) => (tab.preview ? `${tab.title} (preview)` : tab.title);
-/** A tab's tooltip: why it waits, or what it does. With its symbol alone, its name comes first. */
+/**
+ * A tab's tooltip: why it waits, or what it does. With its symbol alone, its name comes first, unless
+ * what it does is only to show that name.
+ */
 function tooltipOf(tab: PanelTab) {
   if (tab.refused !== undefined) {
     return tab.refused;
@@ -218,7 +222,10 @@ function tooltipOf(tab: PanelTab) {
   if (!isSymbol(tab) && !isCompact(tab)) {
     return tab.says ?? tab.title;
   }
-  return tab.says === undefined ? symbolName(tab) : `${symbolName(tab)}. ${tab.says}`;
+  if (tab.says === undefined || saysOnlyName(tab.says, tab.title)) {
+    return tab.preview ? symbolName(tab) : (tab.says ?? tab.title);
+  }
+  return `${symbolName(tab)}. ${tab.says}`;
 }
 
 /** Moves a tab a step along the bar, past the one beside it. */

@@ -27,6 +27,7 @@ const Node: z.ZodType<LayoutNode> = z.lazy(() =>
       dir: z.enum(['row', 'column']),
       children: z.array(Node),
       sizes: z.array(z.number()),
+      owed: z.number().positive().optional(),
     }),
   ]),
 );
@@ -61,6 +62,7 @@ export const LayoutShape: z.ZodType<Layout> = z.object({
   lastPlaces: z.record(z.string(), Bounds).optional(),
   ties: z.record(z.string(), z.string()).optional(),
   pinned: z.array(z.string()).optional(),
+  shares: z.record(z.string(), z.number().positive()).optional(),
 });
 
 /** Whether a layout holds each panel once at most, in the window or in a window of its own. */

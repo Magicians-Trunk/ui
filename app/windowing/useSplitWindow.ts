@@ -58,6 +58,11 @@ export interface SplitWindowOptions {
   leastTab?: WindowFit['leastTab'];
   /** How the tab bars show their pinned tabs. With nothing said, as other tabs. */
   pinned?: () => WindowFit['pinned'];
+  /**
+   * Whether a group takes the room that a folded part beside it leaves, as an editor area does. With
+   * nothing said, every group does.
+   */
+  grows?: WindowFit['grows'];
   /** The height, in rem, of the window's own title bar over the panels. With nothing said, none. */
   titleBar?: number;
 }

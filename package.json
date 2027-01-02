@@ -41,8 +41,7 @@
     "@jsonforms/vue": "^3.9.0",
     "@unovis/ts": "^1.8.1",
     "@unovis/vue": "^1.8.1",
-    "@vue-flow/core": "^1.48.2",
-    "@vue-flow/minimap": "^1.5.4",
+    "@xyflow/vue": "^2.1.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

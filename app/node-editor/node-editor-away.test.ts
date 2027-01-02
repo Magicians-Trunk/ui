@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { setupVueFlow } from '@xyflow/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import {
@@ -360,6 +361,7 @@ describe('the rows of a box that the person can not see', () => {
   it('stay in a box that the network does not hold', async () => {
     const held = defineComponent({
       setup: () => {
+        setupVueFlow();
         const inView = useBoxesInView({ stages: true }, shallowRef([]));
         return () => h('p', String(inView('none')));
       },

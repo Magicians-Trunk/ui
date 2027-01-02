@@ -3,12 +3,12 @@ import type { Ref } from 'vue';
 import { find, movePanel } from './layout.ts';
 import type { DropTarget, Layout, Rect } from './layout.ts';
 import { joinsAway, moveGroup } from './layout-commands.ts';
-import { windowRects } from './window-rects.ts';
+import { landedIn, windowRects } from './window-rects.ts';
 import type { WindowFit } from './window-rects.ts';
 import { dropTargetAt } from './layout-drag.ts';
 import type { DropHit, DropRules } from './layout-drag.ts';
 import { afterLeaving, groupOf } from './split-window.ts';
-import { carriedName, COPY_LEAVES, describeDrop, LEAVES } from './drag.ts';
+import { besideCarried, carriedName, COPY_LEAVES, describeDrop, LEAVES } from './drag.ts';
 import { movePanels, splitsItself } from './layout-several.ts';
 import type { DropPicture } from './drag.ts';
 import { followPress, isElement } from './follow-press.ts';
@@ -213,11 +213,15 @@ function dropFinder(options: PanelDragOptions) {
     const copies = copiesTo(options, what, at, hit?.target);
     const goes = what.kind === 'panel' && !copies ? what.panels : [];
     const stays = goes.reduce(afterLeaving, now);
+    const into = (id: string) => {
+      const own = what.kind === 'panel' && groupOf(now, what.panel)?.id === id;
+      return besideCarried(groupName(stays, id), named(what), own);
+    };
     const says = leaving(what, at)
       ? copies
         ? COPY_LEAVES
         : LEAVES
-      : describeDrop(hit, (id) => groupName(stays, id), copies);
+      : describeDrop(hit, into, copies);
     return {
       rect: hit?.rect,
       marker: hit?.marker,
@@ -258,7 +262,7 @@ function bringer(
     }
     const now = toRaw(layout.value);
     const hit = dropTargetAt(now, drawnTabs(windowRects(now, fit())), '', at.x, at.y, bringRules);
-    const says = describeDrop(hit, (id) => groupName(now, id));
+    const says = describeDrop(hit, (id) => besideCarried(groupName(now, id), title, false));
     picture.value = hit && { rect: hit.rect, marker: hit.marker, says, pointer, title };
     return hit?.target;
   };
@@ -278,18 +282,23 @@ const bringing = (
 
 /** Lands the carried tabs, or copies of them, and gives the panel that then shows. */
 function landAll(
-  { layout, land = movePanel, copies }: PanelDragOptions,
+  options: PanelDragOptions,
   { panel, panels }: CarriedTabs,
   target: DropTarget,
   copied: boolean,
 ) {
+  const { layout, fit, copies } = options;
+  const land = options.land ?? ((now, each, to) => movePanel(now, each, to, fit().grows));
   const was = new Map(
     panels.map((each) => [copied && copies!.may(each) ? copies!.make(each) : each, each]),
   );
   const lead = [...was].find(([, each]) => each === panel)![0];
-  layout.value = movePanels(toRaw(layout.value), [...was.keys()], target, lead, (now, each, to) =>
+  const before = toRaw(layout.value);
+  const next = movePanels(before, [...was.keys()], target, lead, (now, each, to) =>
     land(now, each, to, was.get(each)!),
   );
+  const dropped = groupOf(next, lead)?.id ?? '';
+  layout.value = landedIn(next, { before, dropped, target }, fit());
   return lead;
 }
 
@@ -350,7 +359,10 @@ export function usePanelDrag(options: PanelDragOptions) {
       return;
     }
     if (what.kind === 'group') {
-      layout.value = moveGroup(toRaw(layout.value), what.groupId, hit.target);
+      const { target } = hit;
+      const before = toRaw(layout.value);
+      const next = moveGroup(before, what.groupId, target, options.fit().grows);
+      layout.value = landedIn(next, { before, dropped: what.groupId, target }, options.fit());
       return;
     }
     const shows = landAll(options, what, hit.target, copiesTo(options, what, at, hit.target));

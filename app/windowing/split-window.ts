@@ -111,7 +111,7 @@ const holds = (node: LayoutNode, id: string) => groupsOf(node).some((group) => g
 /**
  * A sash's name, for what it resizes. Beside the kept group, it is the other side's, as "Secondary
  * Side Bar width". Between two others, it names both, as "Sash between History and Proposed
- * Changes".
+ * Changes", or, where both show one thing, as "Sash between two groups that show Install".
  */
 export function edgeName(
   layout: Layout,
@@ -132,9 +132,11 @@ export function edgeName(
     return { label: `${name} ${along}`, resizes: said, controls: paneId(far.id), folds: far.id };
   }
   const [one, two] = [nameOf(a), nameOf(b)];
+  const same = one.name === two.name;
+  const resizes = same ? `two groups that show ${one.said}` : `${one.said} and ${two.said}`;
   return {
-    label: `Sash between ${one.name} and ${two.name}`,
-    resizes: `${one.said} and ${two.said}`,
+    label: `Sash between ${same ? resizes : `${one.name} and ${two.name}`}`,
+    resizes,
     controls: paneId(a.id),
     folds: a.id,
   };

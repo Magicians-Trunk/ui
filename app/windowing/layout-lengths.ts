@@ -200,14 +200,46 @@ function whole(raw: number[], free: number): number[] {
   return out;
 }
 
+/** The sum of some lengths or weights. */
+export const sumOf = (parts: readonly number[]) => parts.reduce((sum, part) => sum + part, 0);
+
+/** The weight of a split's whole length: of all its children, less what the folded ones owe. */
+export const totalWeight = (node: Split) =>
+  sumOf(node.children.map((_, i) => weightOf(node, i))) - (node.owed ?? 0);
+
+/** The length that a split's children share, without the gutters between them. */
+export const sharedLength = (node: Split, total: number, { px }: Sizing) =>
+  Math.max(0, total - (node.children.length - 1) * px.gutter);
+
 /**
- * How much of `free` each shown child of a split takes: shares by weight on one scale, each no
- * less than its least. Short of room for every least, each takes its least's share.
+ * The weights that a split's shown children share its length by. A folded child leaves the room that
+ * its strip does not need to the children that grow (`Fit.grows`), so each other child keeps its
+ * length. Where the shown ones are all of one kind, they share it by their own weights.
  */
-export function lengths(node: Split, shown: number[], free: number, sizing: Sizing): number[] {
+function shownWeights(node: Split, shown: number[], shared: number, sizing: Sizing): number[] {
+  const weights = shown.map((i) => weightOf(node, i));
+  const grows = shown.map((i) => sizing.grows(must(node.children[i])));
+  if (!grows.includes(true) || !grows.includes(false)) {
+    return weights;
+  }
+  const growing = sumOf(weights.filter((_, k) => grows[k]));
+  const strips = (node.children.length - shown.length) * sizing.px.row;
+  const total = totalWeight(node);
+  const left = total - sumOf(weights) - (strips > 0 ? (total * strips) / shared : 0);
+  const more = Math.max(0, 1 + left / growing);
+  return weights.map((each, k) => (grows[k] ? each * more : each));
+}
+
+/**
+ * How much of a split's `total` length each shown child takes: shares by weight on one scale, each
+ * no less than its least. Short of room for every least, each takes its least's share.
+ */
+export function lengths(node: Split, shown: number[], total: number, sizing: Sizing): number[] {
+  const shared = sharedLength(node, total, sizing);
+  const free = Math.max(0, shared - (node.children.length - shown.length) * sizing.px.row);
   const children = shown.map((i) => must(node.children[i]));
   const lo = children.map((child) => leastOf(child, node.dir, sizing));
-  const weights = shown.map((i) => weightOf(node, i));
+  const weights = shownWeights(node, shown, shared, sizing);
   const sumLo = lo.reduce((a, b) => a + b, 0);
   if (sumLo >= free) {
     return whole(

@@ -1,6 +1,6 @@
 /** The one thing that the person carries, and the view that moves along with it near its edge. */
-import { useVueFlow } from '@vue-flow/core';
-import type { Dimensions, Rect, ViewportTransform, XYPosition } from '@vue-flow/core';
+import { storeToRefs, useVueFlow, useVueFlowStore } from '@xyflow/vue';
+import type { Dimensions, Rect, Viewport, XYPosition } from '@xyflow/vue';
 import { onBeforeUnmount } from 'vue';
 import type { Ref } from 'vue';
 import { remIn } from '../theme/rem.ts';
@@ -62,12 +62,12 @@ function upToEnd(
 
 /** Where a view goes, moved by so much over a network that takes up `box`, in a pane with a margin. */
 function movedBy(
-  { x, y, zoom }: ViewportTransform,
+  { x, y, zoom }: Viewport,
   by: XYPosition,
   { x: left, y: top, width, height }: Rect,
   pane: Dimensions,
   margin: number,
-): ViewportTransform {
+): Viewport {
   return {
     x: upToEnd(x, by.x, [left * zoom, (left + width) * zoom], margin, pane.width),
     y: upToEnd(y, by.y, [top * zoom, (top + height) * zoom], margin, pane.height),
@@ -86,7 +86,8 @@ export function useCarrying(
   glide: Glide,
   box: () => Rect,
 ): NetworkCarrying {
-  const { dimensions, viewport } = useVueFlow();
+  const { viewport } = useVueFlow();
+  const { dimensions } = storeToRefs(useVueFlowStore());
   let busy = false;
   let carried: Carried | undefined;
   /** Takes back the frame under way, from the window that it is of. */

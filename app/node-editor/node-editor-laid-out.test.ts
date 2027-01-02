@@ -1,6 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { VueFlow } from '@vue-flow/core';
-import type { Dimensions, ViewportTransform } from '@vue-flow/core';
+import type { Dimensions, Viewport } from '@xyflow/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import { askLessMotion } from '../../test/motion.ts';
@@ -17,6 +16,7 @@ import {
   toFlow,
 } from './network.ts';
 import type { EditorNode, EditorWire, NodeKind } from './types.ts';
+import { flowIn } from '../../test/flow-in.ts';
 
 /** A network that its app lays out: each node sits below the one it waits on. */
 const KINDS: NodeKind[] = [
@@ -127,8 +127,7 @@ async function laidOut(props: Record<string, unknown> = {}, lessMotion = true) {
 }
 type Page = Awaited<ReturnType<typeof laidOut>>;
 const button = (page: Page, name: string) => page.find(`button[aria-label="${name}"]`);
-const viewport = (page: Page) =>
-  page.find('.vue-flow__transformationpane').attributes('style') ?? '';
+const viewport = (page: Page) => page.find('.vue-flow__viewport').attributes('style') ?? '';
 const fitted = ({ x, y, zoom }: typeof FIT) => `translate(${x}px,${y}px) scale(${zoom})`;
 
 /** The zoom that the network draws at. */
@@ -153,14 +152,14 @@ describe('a network its app lays out', () => {
 
   it('keeps each node where the app put it', async () => {
     const page = await laidOut();
-    expect(page.findComponent(VueFlow).props('nodesDraggable')).toBe(false);
+    expect(flowIn(page).props('nodesDraggable')).toBe(false);
   });
 
   it('zooms as far as the app says, or as far as the editor does', async () => {
     const page = await laidOut({ minZoom: 0.04, maxZoom: 3 });
-    expect(page.findComponent(VueFlow).props()).toMatchObject({ minZoom: 0.04, maxZoom: 3 });
+    expect(flowIn(page).props()).toMatchObject({ minZoom: 0.04, maxZoom: 3 });
     const plain = await laidOut();
-    expect(plain.findComponent(VueFlow).props()).toMatchObject({
+    expect(flowIn(plain).props()).toMatchObject({
       minZoom: ZOOM_RANGE.min,
       maxZoom: ZOOM_RANGE.max,
     });
@@ -168,11 +167,11 @@ describe('a network its app lays out', () => {
 
   it("fits by the app's layout when ready, on Fit, when a group opens and with each new fit", async () => {
     measurePane(1200, 600);
-    const fit = vi.fn<(pane: Dimensions) => ViewportTransform>(() => FIT);
+    const fit = vi.fn<(pane: Dimensions) => Viewport>(() => FIT);
     const page = await laidOut({ fitViewport: fit });
     expect(fit).toHaveBeenCalledWith(expect.objectContaining({ width: 1200, height: 600 }));
     expect(viewport(page)).toContain(fitted(FIT));
-    expect(page.findComponent(VueFlow).props('fitViewOnInit')).toBe(false);
+    expect(flowIn(page).props('fitView')).toBe(false);
     await button(page, 'Zoom in').trigger('click');
     expect(viewport(page)).not.toContain(fitted(FIT));
     await button(page, 'Fit the network').trigger('click');
